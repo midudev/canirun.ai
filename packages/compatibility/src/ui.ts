@@ -16,23 +16,35 @@ export function formatChipName(chip: string): string {
 
 // ── Select Width Measurement ──────────────────────────────
 
-let _measureEl: HTMLSpanElement | null = null;
+let _measureCtx: CanvasRenderingContext2D | null | undefined;
+let _cachedSelectFont: string | null = null;
 
-function getMeasureEl(): HTMLSpanElement {
-  if (!_measureEl) {
-    _measureEl = document.createElement("span");
-    _measureEl.style.cssText = "visibility:hidden;position:absolute;white-space:nowrap;pointer-events:none";
+function getMeasureCtx(): CanvasRenderingContext2D | null {
+  if (_measureCtx === undefined) {
+    try {
+      const canvas = document.createElement("canvas");
+      _measureCtx = canvas.getContext("2d");
+    } catch {
+      _measureCtx = null;
+    }
   }
-  if (!_measureEl.isConnected) document.body.appendChild(_measureEl);
-  return _measureEl;
+  return _measureCtx;
 }
 
 export function fitSelectWidth(select: HTMLSelectElement): void {
-  const el = getMeasureEl();
   const text = select.options[select.selectedIndex]?.textContent ?? "";
-  el.style.font = getComputedStyle(select).font;
-  el.textContent = text;
-  select.style.width = `${el.offsetWidth + 28}px`;
+  const ctx = getMeasureCtx();
+  if (ctx) {
+    if (!_cachedSelectFont) {
+      _cachedSelectFont = getComputedStyle(select).font || '500 13px ui-monospace, monospace';
+    }
+    ctx.font = _cachedSelectFont;
+    const width = Math.ceil(ctx.measureText(text).width);
+    select.style.width = `${width + 28}px`;
+    return;
+  }
+  // Fallback when Canvas 2D is unavailable
+  select.style.width = `${Math.max(4, text.length + 3)}ch`;
 }
 
 // ── Numeric Select Population ─────────────────────────────
@@ -201,6 +213,7 @@ export function appendDeviceOptgroups(
   storedDevice?: string,
 ): void {
   const grouped = buildGroupedDeviceOptions();
+  const frag = document.createDocumentFragment();
   for (const cat of DEVICE_CATEGORY_ORDER) {
     const items = grouped[cat];
     if (!items?.length) continue;
@@ -213,6 +226,7 @@ export function appendDeviceOptgroups(
       if (item.value === storedDevice) opt.selected = true;
       optgroup.appendChild(opt);
     }
-    select.appendChild(optgroup);
+    frag.appendChild(optgroup);
   }
+  select.appendChild(frag);
 }

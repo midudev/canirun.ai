@@ -2,11 +2,51 @@
 import Layout from "@/layouts/Layout.astro";
 import NavHeader from "@/components/NavHeader.astro";
 import Footer from "@/components/Footer.astro";
+import Breadcrumbs from "@/components/Breadcrumbs.astro";
+
+const pageUrl = "https://canirun.ai/docs";
+const title = "Local AI docs: VRAM, quantization & GGUF | CanIRun.ai";
+const description = "What VRAM, quantization, MoE and GGUF mean when you run open AI models locally. Practical definitions for local LLMs.";
 ---
 
-<Layout title="Local AI docs: VRAM, quantization & GGUF | CanIRun.ai" description="What VRAM, quantization, MoE and GGUF mean when you run open AI models locally. Practical definitions for local LLMs.">
+<Layout title={title} description={description} type="article">
+  <Fragment slot="head">
+    <script type="application/ld+json" set:html={JSON.stringify({
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Home", item: "https://canirun.ai" },
+            { "@type": "ListItem", position: 2, name: "Docs", item: pageUrl },
+          ],
+        },
+        {
+          "@type": "TechArticle",
+          headline: "Local AI docs: VRAM, quantization and GGUF",
+          description,
+          url: pageUrl,
+          author: { "@type": "Person", name: "midudev", url: "https://midu.dev" },
+          publisher: { "@type": "Organization", "@id": "https://canirun.ai/#organization", name: "CanIRun.ai", url: "https://canirun.ai" },
+        },
+        {
+          "@type": "DefinedTermSet",
+          name: "Local AI glossary",
+          url: pageUrl,
+          hasDefinedTerm: [
+            { "@type": "DefinedTerm", name: "Parameters", description: "The number of weights in an AI model, typically measured in billions (e.g. 7B, 70B)." },
+            { "@type": "DefinedTerm", name: "Quantization", description: "Reducing the bit-width precision of model weights (such as Q4_K_M or Q8_0) to lower VRAM usage and increase speed." },
+            { "@type": "DefinedTerm", name: "VRAM", description: "Video RAM on a GPU (or unified memory on Apple Silicon) used to hold model weights and KV cache during inference." },
+            { "@type": "DefinedTerm", name: "GGUF", description: "Binary file format used by llama.cpp, Ollama, LM Studio, and runai to store quantized open-weight models." },
+            { "@type": "DefinedTerm", name: "Mixture of Experts (MoE)", description: "Model architecture where all experts are loaded into memory but only a subset are active per token." },
+          ],
+        },
+      ],
+    })}></script>
+  </Fragment>
   <NavHeader />
   <main class="mx-auto max-w-3xl px-4 py-12 sm:px-6">
+    <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Docs" }]} />
     <header class="mb-10 text-center">
       <h1 class="font-pixel text-2xl tracking-tight text-accent sm:text-3xl">Local AI docs: VRAM, quantization and GGUF</h1>
       <p class="mt-2 text-base text-muted">
@@ -117,10 +157,10 @@ import Footer from "@/components/Footer.astro";
           <table class="w-full text-base">
             <thead>
               <tr class="border-b border-edge bg-surface-card text-left text-xs uppercase tracking-wider text-muted">
-                <th class="px-4 py-2.5">Format</th>
-                <th class="px-4 py-2.5">Bits</th>
-                <th class="px-4 py-2.5">Quality</th>
-                <th class="px-4 py-2.5">Notes</th>
+                <th scope="col" class="px-4 py-2.5">Format</th>
+                <th scope="col" class="px-4 py-2.5">Bits</th>
+                <th scope="col" class="px-4 py-2.5">Quality</th>
+                <th scope="col" class="px-4 py-2.5">Notes</th>
               </tr>
             </thead>
             <tbody class="text-sm">

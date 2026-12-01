@@ -2,15 +2,19 @@
 
 > Detect your hardware and see which open AI models you can run locally.
 
-CanIRun.ai grades open-weight chat, coding, image and video models against your GPU, Apple Silicon or other device. Scores use estimated speed, VRAM headroom and model quality.
+CanIRun.ai grades open-weight chat, coding, image, video and decision models against your GPU, Apple Silicon, phone or single-board computer. Scores use estimated token speed, VRAM headroom and model quality.
 
 ## Start here
 
-- [Can I run AI locally?](https://canirun.ai/): Best-pick models for the detected machine
-- [Local AI models you can run](https://canirun.ai/models): Full filterable catalog
+- [Can I run AI locally?](https://canirun.ai/): Auto-detect your hardware and see the best open models that fit
+- [Local AI models you can run](https://canirun.ai/models): Full filterable catalog of open-weight models
 - [Local AI models by device](https://canirun.ai/devices): RTX, Radeon, Intel Arc, Apple Silicon, phones, Raspberry Pi
-- [How detection works](https://canirun.ai/why): Hardware APIs and scoring
-- [Docs](https://canirun.ai/docs): Quantization, VRAM, MoE, GGUF
+- [Compare two devices](https://canirun.ai/compare): Side-by-side local AI comparison for any two GPUs or Macs
+- [Local AI tier list](https://canirun.ai/tier): Shareable S-to-F tier list for your GPU or Mac
+- [WebGPU AI Playground](https://canirun.ai/playground): Run open LLMs directly in your browser with WebGPU
+- [runai CLI](https://canirun.ai/runai): Hardware-aware CLI to download and run local GGUF models with llama.cpp
+- [How detection works](https://canirun.ai/why): Hardware detection APIs, bandwidth formulas and scoring methodology
+- [Docs](https://canirun.ai/docs): Quantization, VRAM, MoE, GGUF and context length explained
 
 ## Browse by task
 
@@ -18,6 +22,7 @@ CanIRun.ai grades open-weight chat, coding, image and video models against your 
 - [Local coding models](https://canirun.ai/models/coding)
 - [Local image generation](https://canirun.ai/models/image)
 - [Local video generation](https://canirun.ai/models/video)
+- [Local decision models](https://canirun.ai/models/decision)
 - [Small on-device LLMs](https://canirun.ai/models/lightweight)
 
 ## Browse by VRAM
@@ -27,3 +32,20 @@ CanIRun.ai grades open-weight chat, coding, image and video models against your 
 - [16GB VRAM](https://canirun.ai/vram/16gb)
 - [24GB VRAM](https://canirun.ai/vram/24gb)
 - [32GB+ VRAM](https://canirun.ai/vram/32gb)
+
+## Popular model labs
+
+- [Alibaba (Qwen)](https://canirun.ai/company/alibaba)
+- [Meta (Llama / Muse)](https://canirun.ai/company/meta)
+- [Google (Gemma)](https://canirun.ai/company/google)
+- [DeepSeek](https://canirun.ai/company/deepseek)
+- [OpenAI (gpt-oss)](https://canirun.ai/company/openai)
+- [Mistral AI](https://canirun.ai/company/mistral-ai)
+- [Microsoft (Phi)](https://canirun.ai/company/microsoft)
+- [Black Forest Labs (FLUX)](https://canirun.ai/company/black-forest-labs)
+
+## Public JSON API
+
+- `GET https://canirun.ai/api/models` — Full model catalog metadata
+- `GET https://canirun.ai/api/compatibility` — Compatibility evaluation for a hardware profile
+- `GET https://canirun.ai/api/recommend` — Recommended local models for a device

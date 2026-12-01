@@ -1,0 +1,29 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import NavHeader from "@/components/NavHeader.astro";
+import Footer from "@/components/Footer.astro";
+---
+
+<Layout
+  title="Page not found | CanIRun.ai"
+  description="The page you are looking for could not be found on CanIRun.ai. Browse local AI models, devices, and VRAM guides."
+  noindex={true}
+>
+  <NavHeader />
+  <main class="mx-auto flex min-h-[65vh] max-w-2xl flex-col items-center justify-center px-4 py-16 text-center sm:px-6">
+    <p class="font-mono text-xs uppercase tracking-widest text-muted">Error 404</p>
+    <h1 class="mt-3 font-pixel text-3xl tracking-tight text-accent sm:text-4xl">
+      Page not found
+    </h1>
+    <p class="mt-4 max-w-md text-base leading-relaxed text-secondary">
+      That model, device, or guide URL doesn't exist. You can detect your hardware on the homepage or browse the catalog below.
+    </p>
+    <nav aria-label="Helpful links" class="mt-8 flex flex-wrap justify-center gap-2.5">
+      <a href="/" class="nav-pill">Detect my hardware</a>
+      <a href="/models" class="nav-pill">Browse all models</a>
+      <a href="/devices" class="nav-pill">Browse devices</a>
+      <a href="/docs" class="nav-pill">Read docs</a>
+    </nav>
+    <Footer class="mt-20" />
+  </main>
+</Layout>

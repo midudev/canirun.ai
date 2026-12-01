@@ -28,12 +28,14 @@ interface Props {
   company: CompanyInfo
   class?: string
   decorative?: boolean
+  sprite?: boolean
 }
 
 const {
   company,
   class: className = "size-7",
   decorative = true,
+  sprite = false,
 } = Astro.props
 
 const LOGOS: Record<CompanyLogoKey, typeof LogoQwen> = {
@@ -81,7 +83,13 @@ const initials =
 >
   {
     Logo ? (
-      <Logo class="size-[62%]" />
+      sprite && company.logo ? (
+        <svg class="size-[62%]" aria-hidden="true">
+          <use href={`#cl-${company.logo}`} />
+        </svg>
+      ) : (
+        <Logo class="size-[62%]" />
+      )
     ) : (
       <span class="font-pixel text-[0.42em] tracking-tight text-accent">
         {initials}

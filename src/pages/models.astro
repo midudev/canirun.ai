@@ -50,6 +50,12 @@ const description = `Browse ${modelCount} open LLMs, coding, image and video mod
               "@type": "ItemList",
               name: "Open AI models you can run locally",
               numberOfItems: modelCount,
+              itemListElement: models.slice(0, 30).map((model, index) => ({
+                "@type": "ListItem",
+                position: index + 1,
+                url: `https://canirun.ai/model/${model.id}`,
+                name: model.name,
+              })),
             },
           },
         ],

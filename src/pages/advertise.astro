@@ -6,7 +6,30 @@ import Footer from "@/components/Footer.astro";
 const PAYPAL_CLIENT_ID = "ARepW6o2yp0OO13yXEIRaWYJ_AlWzGVF2bGCdnQ2h54YFUyATFm892Ihpz2ZEy4iDocKllZz8RbwTLbb";
 ---
 
-<Layout title="Advertise on CanIRun.ai" description="Reach developers and AI enthusiasts. Advertise your product on CanIRun.ai.">
+<Layout
+  title="Advertise on CanIRun.ai | Reach Local AI Developers"
+  description="Reach developers and AI enthusiasts who run open models locally. Sponsor banner placements across CanIRun.ai."
+>
+  <Fragment slot="head">
+    <script type="application/ld+json" set:html={JSON.stringify({
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Home", item: "https://canirun.ai" },
+            { "@type": "ListItem", position: 2, name: "Advertise", item: "https://canirun.ai/advertise" },
+          ],
+        },
+        {
+          "@type": "WebPage",
+          name: "Advertise on CanIRun.ai",
+          url: "https://canirun.ai/advertise",
+          description: "Reach developers and AI enthusiasts who run open models locally.",
+        },
+      ],
+    })}></script>
+  </Fragment>
   <NavHeader />
   <main class="mx-auto max-w-3xl px-4 py-12 sm:px-6">
     <header class="mb-10 text-center">

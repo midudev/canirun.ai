@@ -6,7 +6,7 @@ import HomePreFooter from "@/components/HomePreFooter.astro";
 ---
 
 <Layout
-  title="Can I run AI locally? Best models for your GPU"
+  title="Can I run AI locally? Best models for your GPU | CanIRun.ai"
   description="Detect your GPU or Mac and see which open LLMs, coding, image and video models you can run locally. VRAM requirements, speed estimates and grades."
 >
   <Fragment slot="head">
@@ -14,11 +14,28 @@ import HomePreFooter from "@/components/HomePreFooter.astro";
       "@context": "https://schema.org",
       "@graph": [
         {
+          "@type": "Organization",
+          "@id": "https://canirun.ai/#organization",
+          "name": "CanIRun.ai",
+          "url": "https://canirun.ai",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://canirun.ai/og/home.jpg",
+            "width": 1200,
+            "height": 630
+          },
+          "sameAs": [
+            "https://github.com/midudev/canirun.ai",
+            "https://midu.dev"
+          ]
+        },
+        {
           "@type": "WebSite",
           "@id": "https://canirun.ai/#website",
           "name": "CanIRun.ai",
           "url": "https://canirun.ai",
           "description": "Detect your hardware and see which open AI models you can run locally.",
+          "publisher": { "@id": "https://canirun.ai/#organization" },
           "potentialAction": {
             "@type": "SearchAction",
             "target": "https://canirun.ai/models?q={search_term_string}",
@@ -32,6 +49,7 @@ import HomePreFooter from "@/components/HomePreFooter.astro";
           "description": "Detect your GPU or Mac and see which open LLMs, coding, image and video models you can run locally.",
           "applicationCategory": "DeveloperApplication",
           "operatingSystem": "Web Browser",
+          "isAccessibleForFree": true,
           "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
           "creator": { "@type": "Person", "name": "midudev", "url": "https://midu.dev" }
         }

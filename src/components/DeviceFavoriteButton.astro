@@ -3,9 +3,10 @@ import IconStar from "@/icons/star.svg"
 
 interface Props {
   name: string
+  sprite?: boolean
 }
 
-const { name } = Astro.props
+const { name, sprite = false } = Astro.props
 ---
 
 <button
@@ -15,5 +16,13 @@ const { name } = Astro.props
   aria-label={`Add ${name} to favorites`}
   data-label={name}
 >
-  <IconStar class="size-4" />
+  {
+    sprite ? (
+      <svg class="size-4" aria-hidden="true">
+        <use href="#icon-star" />
+      </svg>
+    ) : (
+      <IconStar class="size-4" />
+    )
+  }
 </button>

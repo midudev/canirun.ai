@@ -2,14 +2,44 @@
 import Layout from "@/layouts/Layout.astro";
 import NavHeader from "@/components/NavHeader.astro";
 import Footer from "@/components/Footer.astro";
+import Breadcrumbs from "@/components/Breadcrumbs.astro";
 import { getActiveParamsBillions, models } from "@/data/models";
 import IconDownload from "@/icons/download.svg";
 import IconCopy from "@/icons/copy.svg";
+
+const pageUrl = "https://canirun.ai/tier";
+const title = "Local AI tier list for your GPU | CanIRun.ai";
+const description = "See which open models your machine can run, ranked S to F. Share a local AI tier list for your GPU or Mac.";
 ---
 
-<Layout title="Local AI tier list for your GPU | CanIRun.ai" description="See which open models your machine can run, ranked S to F. Share a local AI tier list for your GPU or Mac.">
+<Layout title={title} description={description}>
+  <Fragment slot="head">
+    <script type="application/ld+json" set:html={JSON.stringify({
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Home", item: "https://canirun.ai" },
+            { "@type": "ListItem", position: 2, name: "Tier List", item: pageUrl },
+          ],
+        },
+        {
+          "@type": "WebApplication",
+          name: "CanIRun.ai Local AI Tier List",
+          url: pageUrl,
+          description,
+          applicationCategory: "DeveloperApplication",
+          operatingSystem: "Web Browser",
+          isAccessibleForFree: true,
+          offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+        },
+      ],
+    })}></script>
+  </Fragment>
   <NavHeader />
   <main class="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+    <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Tier List" }]} />
     <header class="mb-6 text-center">
       <h1 class="font-pixel text-3xl tracking-tight text-accent sm:text-4xl">Tier List</h1>
       <p class="mt-2 text-base text-muted">Your hardware vs every model. Classic tier list format.</p>
@@ -641,9 +671,12 @@ import IconCopy from "@/icons/copy.svg";
     });
   }
 
-  // ── Image export (snapdom) ────────────────────────────────
+  // ── Image export (snapdom, lazy-loaded on click) ──────────
 
-  import { snapdom } from "@zumer/snapdom";
+  async function loadSnapdom() {
+    const { snapdom } = await import("@zumer/snapdom");
+    return snapdom;
+  }
 
   function setButtonLoading(btn: HTMLElement) {
     const original = btn.innerHTML;
@@ -672,6 +705,7 @@ import IconCopy from "@/icons/copy.svg";
       const originalHTML = setButtonLoading(btn);
 
       try {
+        const snapdom = await loadSnapdom();
         const element = document.getElementById("tier-list")!;
         await snapdom.download(element, {
           scale: 2,
@@ -692,6 +726,7 @@ import IconCopy from "@/icons/copy.svg";
       const originalHTML = setButtonLoading(btn);
 
       try {
+        const snapdom = await loadSnapdom();
         const element = document.getElementById("tier-list")!;
         const blob = await snapdom.toBlob(element, {
           scale: 2,

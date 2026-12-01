@@ -2,11 +2,12 @@
 import Layout from "@/layouts/Layout.astro"
 import NavHeader from "@/components/NavHeader.astro"
 import Footer from "@/components/Footer.astro"
+import Breadcrumbs from "@/components/Breadcrumbs.astro"
 import IconSearch from "@/icons/search.svg"
-import IconArrowLeft from "@/icons/arrow-left.svg"
 import DeviceFavorites from "@/components/DeviceFavorites.astro"
 import DeviceFavoriteButton from "@/components/DeviceFavoriteButton.astro"
 import VendorLogo from "@/components/VendorLogo.astro"
+import VendorLogoSprite from "@/components/VendorLogoSprite.astro"
 import {
   formatMemory,
   getDeviceFamilies,
@@ -106,13 +107,13 @@ const faqs = [
   <NavHeader />
 
   <main class="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-    <a
-      href="/models"
-      class="mb-8 inline-flex items-center gap-1.5 font-mono text-[13px] text-muted transition-colors hover:text-accent"
-    >
-      <IconArrowLeft class="size-3.5" />
-      Back to models
-    </a>
+    <VendorLogoSprite />
+    <Breadcrumbs
+      items={[
+        { label: "Home", href: "/" },
+        { label: "Devices" },
+      ]}
+    />
 
     <header class="mb-10 border-b border-edge/50 pb-10">
       <p class="mb-2 font-mono text-xs uppercase tracking-widest text-muted">
@@ -165,7 +166,7 @@ const faqs = [
                 class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-edge/70 bg-surface-card px-3 py-2 font-mono text-[13px] text-secondary transition-colors hover:border-accent/30 hover:text-accent"
               >
                 {family.vendors[0] && (
-                  <VendorLogo vendor={family.vendors[0]} class="size-5 rounded" />
+                  <VendorLogo vendor={family.vendors[0]} class="size-5 rounded" sprite />
                 )}
                 {family.name}
                 <span class="text-muted">{family.count}</span>
@@ -193,6 +194,7 @@ const faqs = [
                     vendor={family.vendors[0]}
                     class="mt-0.5 size-10 rounded-lg"
                     decorative={false}
+                    sprite
                   />
                 )
               }
@@ -200,7 +202,7 @@ const faqs = [
                 family.vendors.length > 1 && (
                   <span class="mt-0.5 flex -space-x-1.5">
                     {family.vendors.map((vendor) => (
-                      <VendorLogo vendor={vendor} class="size-8 rounded-lg" />
+                      <VendorLogo vendor={vendor} class="size-8 rounded-lg" sprite />
                     ))}
                   </span>
                 )
@@ -244,7 +246,7 @@ const faqs = [
                           href={`/device/${device.slug}`}
                           class="group flex min-h-16 items-center justify-between gap-3 rounded-lg border border-edge/70 bg-surface-card py-3 pr-12 pl-4 transition-colors hover:border-accent/30 hover:bg-surface-hover"
                         >
-                          <VendorLogo vendor={device.vendor} class="size-8 rounded-md" />
+                          <VendorLogo vendor={device.vendor} class="size-8 rounded-md" sprite />
                           <span class="min-w-0 flex-1">
                             <span class="block truncate font-pixel text-sm text-primary transition-colors group-hover:text-accent">
                               {device.name}
@@ -259,7 +261,7 @@ const faqs = [
                             </span>
                           )}
                         </a>
-                        <DeviceFavoriteButton name={device.name} />
+                        <DeviceFavoriteButton name={device.name} sprite />
                       </li>
                     )
                   })}
@@ -373,3 +375,10 @@ const faqs = [
 
   document.addEventListener("astro:page-load", initDeviceSearch)
 </script>
+
+<style>
+  .device-family {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 420px;
+  }
+</style>

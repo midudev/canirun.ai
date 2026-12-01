@@ -14,12 +14,14 @@ interface Props {
   vendor: DeviceVendor
   class?: string
   decorative?: boolean
+  sprite?: boolean
 }
 
 const {
   vendor,
   class: className = "size-8",
   decorative = true,
+  sprite = false,
 } = Astro.props
 
 const LOGOS: Record<DeviceVendor, typeof LogoApple> = {
@@ -46,8 +48,21 @@ const LABELS: Record<DeviceVendor, string> = {
   raspberry: "Raspberry Pi",
 }
 
+const VIEWBOXES: Record<DeviceVendor, string> = {
+  apple: "0 0 814 1000",
+  nvidia: "0 0 24 24",
+  amd: "0 0 512 123",
+  intel: "0 0 512 216",
+  qualcomm: "0 0 24 24",
+  arm: "0 0 4332.3 1318.7",
+  samsung: "0 0 7051.402 1080",
+  google: "0 0 24 24",
+  raspberry: "0 0 256 327",
+}
+
 const Logo = LOGOS[vendor]
 const label = LABELS[vendor]
+const viewBox = VIEWBOXES[vendor]
 const monochrome = vendor === "apple" || vendor === "amd" || vendor === "arm"
 const wide = vendor === "amd" || vendor === "intel" || vendor === "arm" || vendor === "samsung"
 ---
@@ -62,10 +77,25 @@ const wide = vendor === "amd" || vendor === "intel" || vendor === "arm" || vendo
   role={decorative ? undefined : "img"}
   aria-label={decorative ? undefined : `${label} logo`}
 >
-  <Logo
-    class:list={[
-      wide ? "h-auto w-[86%]" : "size-[62%]",
-      monochrome && "fill-current",
-    ]}
-  />
+  {
+    sprite ? (
+      <svg
+        viewBox={viewBox}
+        class:list={[
+          wide ? "h-auto w-[86%]" : "size-[62%]",
+          monochrome && "fill-current",
+        ]}
+        aria-hidden="true"
+      >
+        <use href={`#vl-${vendor}`} />
+      </svg>
+    ) : (
+      <Logo
+        class:list={[
+          wide ? "h-auto w-[86%]" : "size-[62%]",
+          monochrome && "fill-current",
+        ]}
+      />
+    )
+  }
 </span>

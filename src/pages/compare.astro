@@ -2,20 +2,46 @@
 import Layout from "@/layouts/Layout.astro";
 import NavHeader from "@/components/NavHeader.astro";
 import Footer from "@/components/Footer.astro";
-import { models } from "@/data/models";
+import Breadcrumbs from "@/components/Breadcrumbs.astro";
+import { getActiveParamsBillions, models } from "@/data/models";
 import IconGpu from "@/icons/gpu.svg";
 
 const sortedModels = [...models].sort(
   (a, b) => a.paramsBillions - b.paramsBillions
 );
+const pageUrl = "https://canirun.ai/compare";
+const title = "Compare local AI models on two devices | CanIRun.ai";
+const description = "Compare how open LLMs run on two GPUs or Macs side by side. VRAM, speed and compatibility for local AI.";
 ---
 
-<Layout
-  title="Compare local AI models on two devices | CanIRun.ai"
-  description="Compare how open LLMs run on two GPUs or Macs side by side. VRAM, speed and compatibility for local AI."
->
+<Layout title={title} description={description}>
+  <Fragment slot="head">
+    <script type="application/ld+json" set:html={JSON.stringify({
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Home", item: "https://canirun.ai" },
+            { "@type": "ListItem", position: 2, name: "Compare", item: pageUrl },
+          ],
+        },
+        {
+          "@type": "WebApplication",
+          name: "CanIRun.ai Device Comparison",
+          url: pageUrl,
+          description,
+          applicationCategory: "DeveloperApplication",
+          operatingSystem: "Web Browser",
+          isAccessibleForFree: true,
+          offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+        },
+      ],
+    })}></script>
+  </Fragment>
   <NavHeader />
   <main class="mx-auto max-w-6xl px-4 pb-20 pt-10 sm:px-6">
+    <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Compare" }]} />
     <header class="mb-10 text-center">
       <h1 class="font-pixel text-3xl tracking-tight text-accent sm:text-4xl">
         Compare local AI on two devices
@@ -28,7 +54,7 @@ const sortedModels = [...models].sort(
     <!-- Device Selectors -->
     <section class="mb-10 grid grid-cols-1 gap-4 sm:grid-cols-2">
       <div class="rounded-lg border border-edge/60 bg-surface-card p-4">
-        <label class="mb-2 flex items-center gap-2 font-mono text-[13px] text-muted uppercase tracking-wider">
+        <label for="device-a" class="mb-2 flex items-center gap-2 font-mono text-[13px] text-muted uppercase tracking-wider">
           <IconGpu class="h-3.5 w-3.5 shrink-0" />
           Device A
         </label>
@@ -37,7 +63,7 @@ const sortedModels = [...models].sort(
         </select>
       </div>
       <div class="rounded-lg border border-edge/60 bg-surface-card p-4">
-        <label class="mb-2 flex items-center gap-2 font-mono text-[13px] text-muted uppercase tracking-wider">
+        <label for="device-b" class="mb-2 flex items-center gap-2 font-mono text-[13px] text-muted uppercase tracking-wider">
           <IconGpu class="h-3.5 w-3.5 shrink-0" />
           Device B
         </label>
@@ -110,6 +136,8 @@ const sortedModels = [...models].sort(
           return (
           <a href={`/model/${model.id}`} class="compare-row group" data-compare-id={model.id}
             data-sort-params={model.paramsBillions}
+            data-active-params={getActiveParamsBillions(model)}
+            data-memory-profile={model.memoryProfile ?? "autoregressive"}
             data-sort-name={model.name.toLowerCase()}
             data-sort-release={model.releaseDate || "0000-00"}
             data-sort-context={model.contextLength}
@@ -152,7 +180,6 @@ const sortedModels = [...models].sort(
   } from "@/lib/hardware";
   import type { HardwareInfo, Grade, GradeInfo } from "@/lib/hardware";
   import { appendDeviceOptgroups, formatChipName } from "@/lib/hardware-ui";
-  import { getEvaluationOptions, models } from "@/data/models";
 
   const DEFAULT_DEVICE_B = "apple:m5 max";
 
@@ -288,16 +315,16 @@ const sortedModels = [...models].sort(
 
     const rows = document.querySelectorAll<HTMLElement>("[data-compare-id]");
     rows.forEach(row => {
-      const modelId = row.dataset.compareId;
-      const model = models.find(m => m.id === modelId);
-      if (!model) return;
+      const vramGB = parseFloat(row.dataset.sortVram || "0");
+      const paramsBillions = parseFloat(row.dataset.sortParams || "0");
+      if (!vramGB) return;
 
-      const q4 = model.quants.find(q => q.name === "Q4_K_M") || model.quants[0];
-      if (!q4) return;
-
-      const options = getEvaluationOptions(model);
-      const evalA = evaluateModelComplete(q4.vramGB, hwA, model.paramsBillions, options);
-      const evalB = evaluateModelComplete(q4.vramGB, hwB, model.paramsBillions, options);
+      const options = {
+        activeParamsBillions: parseFloat(row.dataset.activeParams || "0") || paramsBillions,
+        memoryProfile: (row.dataset.memoryProfile === "diffusion" ? "diffusion" : "autoregressive") as "autoregressive" | "diffusion",
+      };
+      const evalA = evaluateModelComplete(vramGB, hwA, paramsBillions, options);
+      const evalB = evaluateModelComplete(vramGB, hwB, paramsBillions, options);
 
       const sideA = row.querySelector<HTMLElement>('[data-side="a"]')!;
       const sideB = row.querySelector<HTMLElement>('[data-side="b"]')!;
@@ -590,6 +617,11 @@ const sortedModels = [...models].sort(
     border: 1px solid var(--color-edge);
     border-radius: 0.5rem;
     overflow: hidden;
+  }
+
+  #compare-rows > a {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 48px;
   }
 
   #compare-rows > a:last-child {

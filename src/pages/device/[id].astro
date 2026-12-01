@@ -3,9 +3,11 @@ import Layout from "@/layouts/Layout.astro";
 import NavHeader from "@/components/NavHeader.astro";
 import ModelListContent from "@/components/ModelListContent.astro";
 import VendorLogo from "@/components/VendorLogo.astro";
-import { getDeviceListing } from "@/lib/devices";
+import Breadcrumbs from "@/components/Breadcrumbs.astro";
+import SeoFaq from "@/components/SeoFaq.astro";
+import { formatMemory, getDeviceListing, getDeviceListings } from "@/lib/devices";
 import { getAllDeviceSlugs } from "@/lib/device-slugs";
-import IconArrowLeft from "@/icons/arrow-left.svg";
+import { VRAM_PAGES } from "@/lib/seo-pages";
 
 export function getStaticPaths() {
   return getAllDeviceSlugs().map((d) => ({
@@ -16,11 +18,48 @@ export function getStaticPaths() {
 
 const { deviceKey, deviceName } = Astro.props;
 const device = getDeviceListing(deviceKey);
+const pageUrl = `https://canirun.ai/device/${Astro.params.id}`;
+const memoryLabel = device ? formatMemory(device) : null;
+const matchingVramPage = device?.memoryGB
+  ? VRAM_PAGES.reduce((closest, candidate) =>
+      Math.abs(candidate.gb - device.memoryGB!) < Math.abs(closest.gb - device.memoryGB!)
+        ? candidate
+        : closest,
+    )
+  : undefined;
+
+const relatedDevices = device
+  ? getDeviceListings()
+      .filter((item) => item.category === device.category && item.slug !== device.slug)
+      .slice(0, 6)
+  : [];
+
+const deviceFaqs = [
+  {
+    question: `Can ${deviceName} run local AI models?`,
+    answer: memoryLabel
+      ? `Yes. With ${memoryLabel}${device?.bandwidth ? ` and ${device.bandwidth} GB/s of memory bandwidth` : ""}, ${deviceName} can run open-weight LLMs and local AI models that fit within its memory budget. Models above are graded from S to F based on estimated speed and memory headroom.`
+      : `Yes. ${deviceName} can run open-weight AI models that fit within its available memory. Models on this page are graded from S to F based on estimated token speed and memory headroom.`,
+  },
+  {
+    question: `What size LLM fits on ${deviceName}?`,
+    answer:
+      device?.memoryGB && device.memoryGB >= 24
+        ? `With ${memoryLabel}, ${deviceName} comfortably handles 14B–30B+ dense models at Q4_K_M quantization, mid-size mixture-of-experts, and local image generation.`
+        : device?.memoryGB && device.memoryGB >= 12
+          ? `With ${memoryLabel}, ${deviceName} comfortably runs 7B–14B models at Q4_K_M and compact image models, leaving room for context.`
+          : `Smaller 1B–9B models at Q4_K_M quantization are the best fit for ${deviceName}, keeping inference responsive without spilling heavily into system RAM.`,
+  },
+  {
+    question: `How do I run a recommended model on ${deviceName}?`,
+    answer: `Open any S, A, or B graded model on this page and copy its runai, Ollama, or LM Studio command. CanIRun.ai recommends a quantization that matches ${deviceName}'s memory.`,
+  },
+];
 ---
 
 <Layout
   title={`Best local AI models for ${deviceName} | CanIRun.ai`}
-  description={`Which open LLMs, image and video models can ${deviceName} run locally? VRAM, speed estimates and compatibility grades.`}
+  description={`Which open LLMs, coding, image and video models can ${deviceName}${memoryLabel ? ` (${memoryLabel})` : ""} run locally? VRAM, speed estimates and compatibility grades.`}
 >
   <Fragment slot="head">
     <script type="application/ld+json" set:html={JSON.stringify({
@@ -31,18 +70,24 @@ const device = getDeviceListing(deviceKey);
           itemListElement: [
             { "@type": "ListItem", position: 1, name: "Home", item: "https://canirun.ai" },
             { "@type": "ListItem", position: 2, name: "Devices", item: "https://canirun.ai/devices" },
-            { "@type": "ListItem", position: 3, name: deviceName, item: `https://canirun.ai/device/${Astro.params.id}` },
+            { "@type": "ListItem", position: 3, name: deviceName, item: pageUrl },
           ],
         },
         {
-          "@type": "WebApplication",
+          "@type": "CollectionPage",
+          "@id": `${pageUrl}#page`,
           name: `Local AI models for ${deviceName}`,
-          url: `https://canirun.ai/device/${Astro.params.id}`,
-          description: `Which open AI models can ${deviceName} run locally?`,
-          applicationCategory: "DeveloperApplication",
-          operatingSystem: "Web Browser",
-          offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-          creator: { "@type": "Person", name: "midudev", url: "https://midu.dev" },
+          url: pageUrl,
+          description: `Open LLMs, coding, image and video models graded for ${deviceName}.`,
+          isPartOf: { "@type": "WebSite", "@id": "https://canirun.ai/#website", name: "CanIRun.ai", url: "https://canirun.ai" },
+        },
+        {
+          "@type": "FAQPage",
+          mainEntity: deviceFaqs.map((faq) => ({
+            "@type": "Question",
+            name: faq.question,
+            acceptedAnswer: { "@type": "Answer", text: faq.answer },
+          })),
         },
       ],
     })}></script>
@@ -50,13 +95,15 @@ const device = getDeviceListing(deviceKey);
   <NavHeader />
   <ModelListContent deviceKey={deviceKey}>
     <header slot="header" class="page-hero">
-      <a
-        href="/devices"
-        class="mb-5 inline-flex items-center gap-1.5 font-mono text-[13px] text-muted transition-colors hover:text-primary"
-      >
-        <IconArrowLeft class="h-3 w-3" />
-        all devices
-      </a>
+      <div class="mb-2 flex justify-center">
+        <Breadcrumbs
+          items={[
+            { label: "Home", href: "/" },
+            { label: "Devices", href: "/devices" },
+            { label: deviceName },
+          ]}
+        />
+      </div>
       {
         device && (
           <div class="mb-5 flex justify-center">
@@ -72,8 +119,51 @@ const device = getDeviceListing(deviceKey);
         Local AI models for {deviceName}
       </h1>
       <p class="page-hero-lede">
-        Open LLMs, coding, image and video models graded for {deviceName}.
+        Open LLMs, coding, image and video models graded for {deviceName}{memoryLabel ? ` (${memoryLabel})` : ""}.
       </p>
+      {
+        matchingVramPage && (
+          <nav aria-label="Related guides" class="page-hero-links">
+            <a href={`/vram/${matchingVramPage.slug}`} class="nav-pill">
+              Best models for {matchingVramPage.gb} GB VRAM
+            </a>
+            <a href={`/compare`} class="nav-pill">
+              Compare {deviceName}
+            </a>
+          </nav>
+        )
+      }
     </header>
+    <div slot="prefooter" class="mt-16">
+      {
+        relatedDevices.length > 0 && (
+          <section aria-labelledby="related-devices-title" class="border-t border-edge/40 pt-12">
+            <h2 id="related-devices-title" class="font-pixel text-lg text-primary">
+              More {device?.category} devices
+            </h2>
+            <ul class="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {relatedDevices.map((item) => (
+                <li>
+                  <a
+                    href={`/device/${item.slug}`}
+                    class="group flex items-center justify-between gap-3 rounded-xl border border-edge/70 bg-surface-card px-4 py-3 transition-colors hover:border-accent/30 hover:bg-surface-hover"
+                  >
+                    <span class="truncate text-sm font-medium text-primary transition-colors group-hover:text-accent">
+                      {item.name}
+                    </span>
+                    {formatMemory(item) && (
+                      <span class="shrink-0 font-mono text-[11px] text-muted">
+                        {formatMemory(item)}
+                      </span>
+                    )}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )
+      }
+      <SeoFaq title={`${deviceName} local AI FAQ`} faqs={deviceFaqs} />
+    </div>
   </ModelListContent>
 </Layout>

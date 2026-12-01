@@ -1,14 +1,41 @@
 ---
 import Layout from "@/layouts/Layout.astro";
+import "@/styles/playground.css";
 import NavHeader from "@/components/NavHeader.astro";
 
 export const prerender = true;
+
+const pageUrl = "https://canirun.ai/playground";
+const title = "WebGPU AI Playground — Run LLMs in your browser | CanIRun.ai";
+const description = "Run open AI models directly in your browser with WebGPU acceleration. Chat with local LLMs, switch models, and keep your conversations private.";
 ---
 
-<Layout
-  title="Playground — Run AI models in your browser | CanIRun.ai"
-  description="Run AI models directly in your browser with WebGPU acceleration. Chat with local LLMs, switch models, and keep your conversations private."
->
+<Layout title={title} description={description}>
+  <Fragment slot="head">
+    <script type="application/ld+json" set:html={JSON.stringify({
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Home", item: "https://canirun.ai" },
+            { "@type": "ListItem", position: 2, name: "Playground", item: pageUrl },
+          ],
+        },
+        {
+          "@type": "WebApplication",
+          name: "CanIRun.ai WebGPU Playground",
+          url: pageUrl,
+          description,
+          applicationCategory: "DeveloperApplication",
+          operatingSystem: "Web Browser",
+          browserRequirements: "Requires WebGPU support",
+          isAccessibleForFree: true,
+          offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+        },
+      ],
+    })}></script>
+  </Fragment>
   <div class="flex flex-col h-dvh overflow-hidden">
     <NavHeader />
 
@@ -133,7 +160,7 @@ export const prerender = true;
           <div id="pg-welcome" class="flex flex-col items-center justify-center h-full px-4 py-12 text-center">
             <div class="max-w-md space-y-6">
               <div class="space-y-2">
-                <h1 class="font-pixel text-lg text-accent">playground</h1>
+                <h1 class="font-pixel text-lg text-accent">WebGPU AI Playground</h1>
                 <p class="text-sm text-secondary leading-relaxed">
                   Run AI models directly in your browser with WebGPU.
                   No servers, no API keys — everything stays on your device.

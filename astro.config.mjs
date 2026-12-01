@@ -31,6 +31,9 @@ const LATIN_UNICODE_RANGE = [
 // https://astro.build/config
 export default defineConfig({
   site: 'https://canirun.ai',
+  build: {
+    inlineStylesheets: 'always',
+  },
   adapter: cloudflare({
     // OG images (satori + resvg + sharp) are prerendered at build time and need native Node modules.
     prerenderEnvironment: 'node',
@@ -87,26 +90,51 @@ export default defineConfig({
   ],
   integrations: [
     sitemap({
-      filter: (page) => !page.includes('/api/') && !page.includes('/og/'),
+      filter: (page) =>
+        !page.includes('/api/') &&
+        !page.includes('/og/') &&
+        !page.endsWith('/404') &&
+        !page.endsWith('/404/'),
       serialize(item) {
-        const url = item.url;
-        if (url === 'https://canirun.ai/') {
-          return { ...item, priority: 1, changefreq: 'daily' };
+        const normalizedUrl =
+          item.url.length > 'https://canirun.ai/'.length && item.url.endsWith('/')
+            ? item.url.slice(0, -1)
+            : item.url;
+        const lastmod = new Date().toISOString();
+        if (normalizedUrl === 'https://canirun.ai/') {
+          return { ...item, url: normalizedUrl, lastmod, priority: 1.0, changefreq: 'daily' };
         }
         if (
-          url === 'https://canirun.ai/models' ||
-          url.includes('/models/') ||
-          url.includes('/vram/')
+          normalizedUrl === 'https://canirun.ai/models' ||
+          normalizedUrl.includes('/models/') ||
+          normalizedUrl.includes('/vram/')
         ) {
-          return { ...item, priority: 0.9, changefreq: 'weekly' };
+          return { ...item, url: normalizedUrl, lastmod, priority: 0.9, changefreq: 'weekly' };
         }
-        if (url.includes('/device') || url.includes('/company/')) {
-          return { ...item, priority: 0.8, changefreq: 'weekly' };
+        if (
+          normalizedUrl === 'https://canirun.ai/devices' ||
+          normalizedUrl.includes('/device/') ||
+          normalizedUrl.includes('/company/')
+        ) {
+          return { ...item, url: normalizedUrl, lastmod, priority: 0.8, changefreq: 'weekly' };
         }
-        if (url.includes('/model/')) {
-          return { ...item, priority: 0.7, changefreq: 'weekly' };
+        if (
+          normalizedUrl.includes('/model/') ||
+          normalizedUrl === 'https://canirun.ai/compare' ||
+          normalizedUrl === 'https://canirun.ai/tier' ||
+          normalizedUrl === 'https://canirun.ai/playground' ||
+          normalizedUrl === 'https://canirun.ai/runai'
+        ) {
+          return { ...item, url: normalizedUrl, lastmod, priority: 0.7, changefreq: 'weekly' };
         }
-        return { ...item, priority: 0.5, changefreq: 'monthly' };
+        if (
+          normalizedUrl === 'https://canirun.ai/docs' ||
+          normalizedUrl === 'https://canirun.ai/why' ||
+          normalizedUrl.includes('/license/')
+        ) {
+          return { ...item, url: normalizedUrl, lastmod, priority: 0.6, changefreq: 'monthly' };
+        }
+        return { ...item, url: normalizedUrl, lastmod, priority: 0.3, changefreq: 'monthly' };
       },
     }),
   ],

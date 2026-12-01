@@ -2,20 +2,50 @@
 import Layout from "@/layouts/Layout.astro"
 import NavHeader from "@/components/NavHeader.astro"
 import Footer from "@/components/Footer.astro"
+import Breadcrumbs from "@/components/Breadcrumbs.astro"
 import IconTerminal from "@/icons/terminal.svg"
 import IconCopy from "@/icons/copy.svg"
 
 const installCommand = "curl -fsSL https://canirun.ai/runai/install.sh | bash"
 const uninstallCommand = "curl -fsSL https://canirun.ai/runai/uninstall.sh | bash"
+const pageUrl = "https://canirun.ai/runai"
+const title = "runai — Run local AI models in one command | CanIRun.ai"
+const description = "Install runai to download and run local AI models with hardware-aware quantization via llama.cpp on macOS, Linux and WSL."
 ---
 
 <Layout
-  title="runai — Run local AI models"
-  description="Install runai to download and run local AI models with hardware-aware quantization."
+  title={title}
+  description={description}
 >
+  <Fragment slot="head">
+    <script type="application/ld+json" set:html={JSON.stringify({
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Home", item: "https://canirun.ai" },
+            { "@type": "ListItem", position: 2, name: "runai", item: pageUrl },
+          ],
+        },
+        {
+          "@type": "SoftwareApplication",
+          name: "runai",
+          description,
+          url: pageUrl,
+          applicationCategory: "DeveloperApplication",
+          operatingSystem: "macOS, Linux, WSL",
+          isAccessibleForFree: true,
+          offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+          author: { "@type": "Person", name: "midudev", url: "https://midu.dev" },
+        },
+      ],
+    })}></script>
+  </Fragment>
   <NavHeader />
   <main class="mx-auto flex min-h-[70vh] max-w-3xl items-center px-4 py-16 sm:px-6">
     <article class="w-full">
+      <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "runai" }]} />
       <p class="mb-3 inline-flex items-center gap-2 font-mono text-sm text-accent">
         <IconTerminal class="size-4" aria-hidden="true" />
         Local AI, one command away

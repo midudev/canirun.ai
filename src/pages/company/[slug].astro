@@ -3,7 +3,8 @@ import Layout from "@/layouts/Layout.astro"
 import NavHeader from "@/components/NavHeader.astro"
 import Footer from "@/components/Footer.astro"
 import CompanyLogo from "@/components/CompanyLogo.astro"
-import IconArrowLeft from "@/icons/arrow-left.svg"
+import Breadcrumbs from "@/components/Breadcrumbs.astro"
+import SeoFaq from "@/components/SeoFaq.astro"
 import IconMoe from "@/icons/moe.svg"
 import IconThinking from "@/icons/thinking.svg"
 import IconTool from "@/icons/tool.svg"
@@ -46,6 +47,20 @@ const useCases = USE_CATEGORIES
   .map((cat) => cat.label)
 const companyUrl = `https://canirun.ai/company/${company.slug}`
 const description = `${company.brand} models you can run locally — ${companyModels.length} open ${familyLabel} checkpoints by ${company.name}. Compare VRAM, size and hardware requirements.`
+const lightestModel = companyModels[0]
+const largestModel = companyModels[companyModels.length - 1]
+const companyFaqs = [
+  {
+    question: `Can I run ${company.brand} models locally?`,
+    answer: lightestModel
+      ? `Yes. ${company.name} publishes ${companyModels.length} open-weight ${familyLabel} ${companyModels.length === 1 ? "model" : "models"} on CanIRun.ai, starting at ${lightestModel.name} (${lightestModel.minRamGB} GB min RAM)${largestModel && largestModel.id !== lightestModel.id ? ` up to ${largestModel.name} (${largestModel.recommendedRamGB} GB recommended)` : ""}.`
+      : `Yes. ${company.name} publishes open-weight models you can download and run locally with runai, Ollama or LM Studio.`,
+  },
+  {
+    question: `How do I check which ${company.brand} model fits my GPU?`,
+    answer: `Open any ${company.brand} model card on this page to see exact Q4_K_M to F16 VRAM requirements, estimated tokens per second, and an S-to-F compatibility grade for your GPU or Mac.`,
+  },
+]
 ---
 
 <Layout
@@ -70,10 +85,29 @@ const description = `${company.brand} models you can run locally — ${companyMo
               {
                 "@type": "ListItem",
                 position: 2,
+                name: "Models",
+                item: "https://canirun.ai/models",
+              },
+              {
+                "@type": "ListItem",
+                position: 3,
                 name: company.name,
                 item: companyUrl,
               },
             ],
+          },
+          {
+            "@type": "CollectionPage",
+            "@id": `${companyUrl}#page`,
+            name: `${company.brand} models you can run locally`,
+            url: companyUrl,
+            description,
+            isPartOf: {
+              "@type": "WebSite",
+              "@id": "https://canirun.ai/#website",
+              name: "CanIRun.ai",
+              url: "https://canirun.ai",
+            },
           },
           {
             "@type": "Organization",
@@ -95,6 +129,14 @@ const description = `${company.brand} models you can run locally — ${companyMo
               name: model.name,
             })),
           },
+          {
+            "@type": "FAQPage",
+            mainEntity: companyFaqs.map((faq) => ({
+              "@type": "Question",
+              name: faq.question,
+              acceptedAnswer: { "@type": "Answer", text: faq.answer },
+            })),
+          },
         ],
       })}
     ></script>
@@ -103,13 +145,13 @@ const description = `${company.brand} models you can run locally — ${companyMo
   <NavHeader />
 
   <main class="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-    <a
-      href="/models"
-      class="mb-8 inline-flex items-center gap-1.5 font-mono text-[13px] text-muted transition-colors hover:text-accent"
-    >
-      <IconArrowLeft class="size-3.5" />
-      Back to models
-    </a>
+    <Breadcrumbs
+      items={[
+        { label: "Home", href: "/" },
+        { label: "Models", href: "/models" },
+        { label: company.name },
+      ]}
+    />
 
     <header class="mb-10 border-b border-edge/50 pb-10">
       <div class="flex items-start gap-4 sm:items-center">
@@ -262,6 +304,7 @@ const description = `${company.brand} models you can run locally — ${companyMo
       </div>
     </section>
 
+    <SeoFaq title={`${company.brand} local AI FAQ`} faqs={companyFaqs} />
     <Footer class="mt-16" />
   </main>
 </Layout>

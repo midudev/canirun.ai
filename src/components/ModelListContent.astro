@@ -19,26 +19,32 @@ import IconSearch from "@/icons/search.svg"
 import IconGrid from "@/icons/grid.svg"
 import IconGridDots from "@/icons/grid-dots.svg"
 import IconList from "@/icons/list.svg"
-import IconMoe from "@/icons/moe.svg"
-import IconTool from "@/icons/tool.svg"
-import IconThinking from "@/icons/thinking.svg"
+import IconChat from "@/icons/chat.svg"
 import IconVision from "@/icons/vision.svg"
 import IconVideo from "@/icons/video.svg"
-import IconStar from "@/icons/star.svg"
-import IconLicense from "@/icons/license.svg"
-import IconLock from "@/icons/lock.svg"
-import IconUnlock from "@/icons/unlock.svg"
-import IconChat from "@/icons/chat.svg"
-import IconCheck from "@/icons/check.svg"
 import IconEdgeDevice from "@/icons/edge-device.svg"
+import rawIconMoe from "@/icons/moe.svg?raw"
+import rawIconTool from "@/icons/tool.svg?raw"
+import rawIconThinking from "@/icons/thinking.svg?raw"
+import rawIconVision from "@/icons/vision.svg?raw"
+import rawIconVideo from "@/icons/video.svg?raw"
+import rawIconStar from "@/icons/star.svg?raw"
+import rawIconLicense from "@/icons/license.svg?raw"
+import rawIconLock from "@/icons/lock.svg?raw"
+import rawIconUnlock from "@/icons/unlock.svg?raw"
+import rawIconChat from "@/icons/chat.svg?raw"
+import rawIconCheck from "@/icons/check.svg?raw"
+import { svgToSymbol } from "@/lib/svg-sprite"
 import CompanyLogo from "@/components/CompanyLogo.astro"
+import CompanyLogoSprite from "@/components/CompanyLogoSprite.astro"
 import {
   getCompanyByProvider,
   getCompanyHref,
+  type CompanyLogoKey,
 } from "@/data/companies"
 import { getModelTitleTransitionName } from "@/lib/view-transitions"
 import { AA_BENCHMARKS, getAaBenchmark } from "@/data/aa-benchmarks"
-import { USE_CATEGORIES, getModelUseCategories } from "@/lib/use-categories"
+import { USE_CATEGORIES, getModelUseCategories, matchesUseCategory } from "@/lib/use-categories"
 import { deviceKeyToSlug } from "@/lib/device-slugs"
 import { getDeviceListing } from "@/lib/devices"
 
@@ -72,17 +78,89 @@ const hfStatsTyped = hfStats as Record<
 const sortedModels = [...models].sort(
   (a, b) => a.paramsBillions - b.paramsBillions,
 )
-const featuredModels = sortedModels.filter(
-  (m) => m.featured && isCurrentInLineage(m, models),
-)
-const otherModels = sortedModels.filter(
-  (m) => !(m.featured && isCurrentInLineage(m, models)),
-)
+const browseModels =
+  mode === "browse" && useFilter !== "all"
+    ? sortedModels.filter((m) =>
+        matchesUseCategory(m.useCase, m.paramsBillions, useFilter),
+      )
+    : sortedModels
+const featuredModels =
+  mode === "browse"
+    ? browseModels.filter((m) => m.featured && isCurrentInLineage(m, models))
+    : []
+const otherModels =
+  mode === "browse"
+    ? browseModels.filter((m) => !(m.featured && isCurrentInLineage(m, models)))
+    : []
 
 // Cards open on Q4_K_M, wherever it sits: models with real GGUF sizes list
 // fewer quants, so it is not always the third one.
 const defaultQuantIndex = (model: (typeof models)[number]) =>
   Math.max(0, model.quants.findIndex((q) => q.name === "Q4_K_M"))
+
+// Compact payload for recs mode (/ and /device/[id]) so we never ship 1.6 MB of hidden cards.
+const recPayload =
+  mode === "recs"
+    ? (() => {
+        const companyCounts: Record<string, number> = {}
+        for (const m of models) {
+          const slug = getCompanyByProvider(m.provider)?.slug
+          if (slug) companyCounts[slug] = (companyCounts[slug] || 0) + 1
+        }
+        const recModels = sortedModels
+          .filter((m) => isCurrentInLineage(m, models))
+          .map((m) => {
+            const q = m.quants[defaultQuantIndex(m)] || m.quants[0]
+            return {
+              id: m.id,
+              name: m.name,
+              uses: m.useCase,
+              params: m.paramsBillions,
+              activeParams: getActiveParamsBillions(m),
+              memoryProfile:
+                m.memoryProfile === "diffusion" ? "diffusion" : "autoregressive",
+              provider: m.provider,
+              arch: m.architecture,
+              release: m.releaseDate || "",
+              downloads: hfStatsTyped[m.id]?.downloads || 0,
+              featured: Boolean(m.featured),
+              thinking: Boolean(m.thinking),
+              tools: Boolean(m.tools),
+              vramGB: q.vramGB,
+              aa: getAaBenchmark(m.id)?.intelligence ?? null,
+            }
+          })
+        return { models: recModels, companyCounts }
+      })()
+    : null
+
+const browseCompanyLogos: CompanyLogoKey[] =
+  mode === "browse"
+    ? [
+        ...new Set(
+          browseModels
+            .map((m) => getCompanyByProvider(m.provider)?.logo)
+            .filter((k): k is CompanyLogoKey => Boolean(k)),
+        ),
+      ]
+    : []
+
+const browseIconSprite =
+  mode === "browse"
+    ? [
+        svgToSymbol("ic-moe", rawIconMoe),
+        svgToSymbol("ic-tool", rawIconTool),
+        svgToSymbol("ic-thinking", rawIconThinking),
+        svgToSymbol("ic-vision", rawIconVision),
+        svgToSymbol("ic-video", rawIconVideo),
+        svgToSymbol("ic-star", rawIconStar),
+        svgToSymbol("ic-license", rawIconLicense),
+        svgToSymbol("ic-lock", rawIconLock),
+        svgToSymbol("ic-unlock", rawIconUnlock),
+        svgToSymbol("ic-chat", rawIconChat),
+        svgToSymbol("ic-check", rawIconCheck),
+      ].join("")
+    : ""
 
 const providers = [...new Set(models.map((m) => m.provider))].sort()
 
@@ -92,12 +170,12 @@ function aaTooltip(preliminary?: boolean): string {
 
 function getModelModality(useCase: string[]): {
   label: "Text" | "Image" | "Video" | "Decision"
-  Icon: typeof IconChat
+  iconId: string
 } {
-  if (useCase.includes("video")) return { label: "Video", Icon: IconVideo }
-  if (useCase.includes("image")) return { label: "Image", Icon: IconVision }
-  if (useCase.includes("decision")) return { label: "Decision", Icon: IconCheck }
-  return { label: "Text", Icon: IconChat }
+  if (useCase.includes("video")) return { label: "Video", iconId: "ic-video" }
+  if (useCase.includes("image")) return { label: "Image", iconId: "ic-vision" }
+  if (useCase.includes("decision")) return { label: "Decision", iconId: "ic-check" }
+  return { label: "Text", iconId: "ic-chat" }
 }
 
 function licenseTooltip(license: string): string {
@@ -271,7 +349,8 @@ function timeAgo(dateStr: string | null): string {
   </section>
 
   <!-- Summary — one sentence + quiet grade breakdown -->
-  <div id="summary-bar" class:list={["mb-9 invisible", { hidden: mode === "recs" }]}>
+  {mode === "browse" && (
+  <div id="summary-bar" class="mb-9 invisible">
     <p
       class="text-center text-[15px] leading-relaxed text-secondary"
       aria-live="polite"
@@ -367,6 +446,7 @@ function timeAgo(dateStr: string | null): string {
       </span>
     </div>
   </div>
+  )}
 
   <!-- Mode switch — Best picks vs Browse all (own URLs) -->
   <div id="view-mode-tabs" class="mb-8 flex justify-center">
@@ -400,10 +480,13 @@ function timeAgo(dateStr: string | null): string {
   </div>
 
   <!-- Recommendations — skeletons reserve the list height before detection -->
+  {mode === "recs" && (
+  <>
+  <script type="application/json" id="rec-models-data" set:html={JSON.stringify(recPayload)} />
   <section
     id="recommendations"
-    class:list={["mb-10", { hidden: mode !== "recs" }]}
-    aria-busy={mode === "recs" ? "true" : undefined}
+    class="mb-10"
+    aria-busy="true"
   >
     <p class="rec-device-line mb-7 text-center text-sm text-secondary">
       Top open models for{" "}
@@ -452,9 +535,14 @@ function timeAgo(dateStr: string | null): string {
       </p>
     </div>
   </section>
+  </>
+  )}
 
   <!-- Browse all — full filterable catalog -->
-  <div id="browse-section" class:list={[{ hidden: mode !== "browse" }]}>
+  {mode === "browse" && (
+  <div id="browse-section">
+    <CompanyLogoSprite keys={browseCompanyLogos} />
+    <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden" set:html={browseIconSprite} />
     <div class="filter-bar">
       <div class="filter-top">
         <label class="filter-search">
@@ -539,7 +627,7 @@ function timeAgo(dateStr: string | null): string {
           <article
             data-model-id={model.id}
             data-model-name={model.name}
-            data-quants={JSON.stringify(model.quants)}
+            data-quants={model.quants.map((q) => q.vramGB).join(",")}
             data-selected-quant={defaultQuantIndex(model)}
             data-params={model.paramsBillions}
             data-active-params={getActiveParamsBillions(model)}
@@ -579,13 +667,14 @@ function timeAgo(dateStr: string | null): string {
                           <CompanyLogo
                             company={getCompanyByProvider(model.provider)!}
                             class="size-5"
+                            sprite
                           />
                         </span>
                       )
                     }
                     <h3
                       class="truncate font-pixel text-base text-primary"
-                      style={`view-transition-name: ${getModelTitleTransitionName(model.id)};`}
+                      data-vt-name={getModelTitleTransitionName(model.id)}
                     >
                       {model.name}
                     </h3>
@@ -602,9 +691,9 @@ function timeAgo(dateStr: string | null): string {
                         ]}
                       >
                         {getLicenseTier(model.license) === "open" ? (
-                          <IconUnlock class="size-3.5" aria-hidden="true" />
+                          <svg class="size-3.5" aria-hidden="true"><use href="#ic-unlock" /></svg>
                         ) : (
-                          <IconLock class="size-3.5" aria-hidden="true" />
+                          <svg class="size-3.5" aria-hidden="true"><use href="#ic-lock" /></svg>
                         )}
                       </span>
                     )}
@@ -617,7 +706,7 @@ function timeAgo(dateStr: string | null): string {
                           class="shrink-0 rounded border border-info/20 bg-info/5 p-0.5 text-info h-5 w-5 inline-flex items-center justify-center"
                           title="Mixture of Experts"
                         >
-                          <IconMoe class="h-3 w-3" />
+                          <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-moe" /></svg>
                         </span>
                       )}
                       {model.tools && (
@@ -625,7 +714,7 @@ function timeAgo(dateStr: string | null): string {
                           class="shrink-0 rounded border border-purple-400/30 bg-purple-400/10 p-0.5 text-purple-400 h-5 w-5 inline-flex items-center justify-center"
                           title="Tool Use"
                         >
-                          <IconTool class="h-3 w-3" />
+                          <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-tool" /></svg>
                         </span>
                       )}
                       {model.thinking && (
@@ -633,7 +722,7 @@ function timeAgo(dateStr: string | null): string {
                           class="shrink-0 rounded border border-sky-400/30 bg-sky-400/10 p-0.5 text-sky-400 h-5 w-5 inline-flex items-center justify-center"
                           title="Thinking / Reasoning"
                         >
-                          <IconThinking class="h-3 w-3" />
+                          <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-thinking" /></svg>
                         </span>
                       )}
                       {model.useCase.includes("vision") && (
@@ -641,7 +730,7 @@ function timeAgo(dateStr: string | null): string {
                           class="shrink-0 rounded border border-rose-400/30 bg-rose-400/10 p-0.5 text-rose-400 h-5 w-5 inline-flex items-center justify-center"
                           title="Vision"
                         >
-                          <IconVision class="h-3 w-3" />
+                          <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-vision" /></svg>
                         </span>
                       )}
                       {model.useCase.includes("image") && (
@@ -649,7 +738,7 @@ function timeAgo(dateStr: string | null): string {
                           class="shrink-0 rounded border border-rose-400/30 bg-rose-400/10 p-0.5 text-rose-400 h-5 w-5 inline-flex items-center justify-center"
                           title="Image generation"
                         >
-                          <IconVision class="h-3 w-3" />
+                          <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-vision" /></svg>
                         </span>
                       )}
                       {model.useCase.includes("video") && (
@@ -657,14 +746,14 @@ function timeAgo(dateStr: string | null): string {
                           class="shrink-0 rounded border border-orange-400/30 bg-orange-400/10 p-0.5 text-orange-400 h-5 w-5 inline-flex items-center justify-center"
                           title="Video generation"
                         >
-                          <IconVideo class="h-3 w-3" />
+                          <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-video" /></svg>
                         </span>
                       )}
                       <span
                         class="shrink-0 rounded border border-yellow-400/30 bg-yellow-400/10 p-0.5 text-yellow-400 h-5 w-5 inline-flex items-center justify-center"
                         title="Popular"
                       >
-                        <IconStar class="h-3 w-3" />
+                        <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-star" /></svg>
                       </span>
                       {model.license &&
                         (() => {
@@ -687,7 +776,7 @@ function timeAgo(dateStr: string | null): string {
                               class={`hidden lg:inline-flex h-5 items-center gap-1 rounded border px-1.5 font-mono text-[11px] leading-none cursor-pointer transition-opacity hover:opacity-80 ${colors}`}
                               title={hint}
                             >
-                              <IconLicense class="h-2.5 w-2.5 shrink-0" />
+                              <svg class="h-2.5 w-2.5 shrink-0" aria-hidden="true"><use href="#ic-license" /></svg>
                               {model.license}
                             </span>
                           )
@@ -725,13 +814,13 @@ function timeAgo(dateStr: string | null): string {
               </div>
               {
                 (() => {
-                  const { label, Icon } = getModelModality(model.useCase)
+                  const { label, iconId } = getModelModality(model.useCase)
                   return (
                     <span
                       data-model-type
                       class="hidden items-center gap-1 font-mono text-[11px] text-muted"
                     >
-                      <Icon class="size-3 shrink-0" aria-hidden="true" />
+                      <svg class="size-3 shrink-0" aria-hidden="true"><use href={`#${iconId}`} /></svg>
                       {label}
                     </span>
                   )
@@ -905,7 +994,7 @@ function timeAgo(dateStr: string | null): string {
           <article
             data-model-id={model.id}
             data-model-name={model.name}
-            data-quants={JSON.stringify(model.quants)}
+            data-quants={model.quants.map((q) => q.vramGB).join(",")}
             data-selected-quant={defaultQuantIndex(model)}
             data-params={model.paramsBillions}
             data-active-params={getActiveParamsBillions(model)}
@@ -942,13 +1031,14 @@ function timeAgo(dateStr: string | null): string {
                           <CompanyLogo
                             company={getCompanyByProvider(model.provider)!}
                             class="size-5"
+                            sprite
                           />
                         </span>
                       )
                     }
                     <h3
                       class="truncate font-pixel text-base text-primary"
-                      style={`view-transition-name: ${getModelTitleTransitionName(model.id)};`}
+                      data-vt-name={getModelTitleTransitionName(model.id)}
                     >
                       {model.name}
                     </h3>
@@ -965,9 +1055,9 @@ function timeAgo(dateStr: string | null): string {
                         ]}
                       >
                         {getLicenseTier(model.license) === "open" ? (
-                          <IconUnlock class="size-3.5" aria-hidden="true" />
+                          <svg class="size-3.5" aria-hidden="true"><use href="#ic-unlock" /></svg>
                         ) : (
-                          <IconLock class="size-3.5" aria-hidden="true" />
+                          <svg class="size-3.5" aria-hidden="true"><use href="#ic-lock" /></svg>
                         )}
                       </span>
                     )}
@@ -980,7 +1070,7 @@ function timeAgo(dateStr: string | null): string {
                           class="shrink-0 rounded border border-info/20 bg-info/5 p-0.5 text-info h-5 w-5 inline-flex items-center justify-center"
                           title="Mixture of Experts"
                         >
-                          <IconMoe class="h-3 w-3" />
+                          <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-moe" /></svg>
                         </span>
                       )}
                       {model.tools && (
@@ -988,7 +1078,7 @@ function timeAgo(dateStr: string | null): string {
                           class="shrink-0 rounded border border-purple-400/30 bg-purple-400/10 p-0.5 text-purple-400 h-5 w-5 inline-flex items-center justify-center"
                           title="Tool Use"
                         >
-                          <IconTool class="h-3 w-3" />
+                          <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-tool" /></svg>
                         </span>
                       )}
                       {model.thinking && (
@@ -996,7 +1086,7 @@ function timeAgo(dateStr: string | null): string {
                           class="shrink-0 rounded border border-sky-400/30 bg-sky-400/10 p-0.5 text-sky-400 h-5 w-5 inline-flex items-center justify-center"
                           title="Thinking / Reasoning"
                         >
-                          <IconThinking class="h-3 w-3" />
+                          <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-thinking" /></svg>
                         </span>
                       )}
                       {model.useCase.includes("vision") && (
@@ -1004,7 +1094,7 @@ function timeAgo(dateStr: string | null): string {
                           class="shrink-0 rounded border border-rose-400/30 bg-rose-400/10 p-0.5 text-rose-400 h-5 w-5 inline-flex items-center justify-center"
                           title="Vision"
                         >
-                          <IconVision class="h-3 w-3" />
+                          <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-vision" /></svg>
                         </span>
                       )}
                       {model.useCase.includes("image") && (
@@ -1012,7 +1102,7 @@ function timeAgo(dateStr: string | null): string {
                           class="shrink-0 rounded border border-rose-400/30 bg-rose-400/10 p-0.5 text-rose-400 h-5 w-5 inline-flex items-center justify-center"
                           title="Image generation"
                         >
-                          <IconVision class="h-3 w-3" />
+                          <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-vision" /></svg>
                         </span>
                       )}
                       {model.useCase.includes("video") && (
@@ -1020,7 +1110,7 @@ function timeAgo(dateStr: string | null): string {
                           class="shrink-0 rounded border border-orange-400/30 bg-orange-400/10 p-0.5 text-orange-400 h-5 w-5 inline-flex items-center justify-center"
                           title="Video generation"
                         >
-                          <IconVideo class="h-3 w-3" />
+                          <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-video" /></svg>
                         </span>
                       )}
                       {model.license &&
@@ -1044,7 +1134,7 @@ function timeAgo(dateStr: string | null): string {
                               class={`hidden lg:inline-flex h-5 items-center gap-1 rounded border px-1.5 font-mono text-[11px] leading-none cursor-pointer transition-opacity hover:opacity-80 ${colors}`}
                               title={hint}
                             >
-                              <IconLicense class="h-2.5 w-2.5 shrink-0" />
+                              <svg class="h-2.5 w-2.5 shrink-0" aria-hidden="true"><use href="#ic-license" /></svg>
                               {model.license}
                             </span>
                           )
@@ -1082,13 +1172,13 @@ function timeAgo(dateStr: string | null): string {
               </div>
               {
                 (() => {
-                  const { label, Icon } = getModelModality(model.useCase)
+                  const { label, iconId } = getModelModality(model.useCase)
                   return (
                     <span
                       data-model-type
                       class="hidden items-center gap-1 font-mono text-[11px] text-muted"
                     >
-                      <Icon class="size-3 shrink-0" aria-hidden="true" />
+                      <svg class="size-3 shrink-0" aria-hidden="true"><use href={`#${iconId}`} /></svg>
                       {label}
                     </span>
                   )
@@ -1261,6 +1351,7 @@ function timeAgo(dateStr: string | null): string {
     </button>
   </div>
   </div>
+  )}
   <!-- /browse-section -->
 
   <slot name="prefooter" />
@@ -1930,16 +2021,27 @@ function timeAgo(dateStr: string | null): string {
     })
   }
 
+  const quantsCache = new WeakMap<HTMLElement, number[]>()
+
+  function getCardQuants(card: HTMLElement): number[] {
+    let quants = quantsCache.get(card)
+    if (!quants) {
+      const raw = card.dataset.quants || ""
+      quants = raw ? raw.split(",").map(Number) : []
+      quantsCache.set(card, quants)
+    }
+    return quants
+  }
+
   function updateModelCard(
     card: HTMLElement,
     hw: HardwareInfo,
     quantIndex: number = 0,
   ) {
-    const quants = JSON.parse(card.dataset.quants || "[]")
-    const quant = quants[quantIndex] || quants[0]
-    if (!quant) return
+    const quants = getCardQuants(card)
+    const vram = quants[quantIndex] ?? quants[0]
+    if (vram === undefined || !Number.isFinite(vram)) return
 
-    const vram = quant.vramGB
     const params = parseFloat(card.dataset.params || "0")
     const activeParams = parseFloat(card.dataset.activeParams || "0")
     const {
@@ -2099,13 +2201,16 @@ function timeAgo(dateStr: string | null): string {
   }
 
   function updateAllCards(hw: HardwareInfo) {
+    if (recMode === "recs") {
+      buildRecommendations()
+      return
+    }
     $$("[data-model-id]").forEach((card) => {
       const qi = parseInt(card.dataset.selectedQuant || "0")
       updateModelCard(card, hw, qi)
     })
     updateSummary()
     sortAndAnimateCards()
-    if (recMode === "recs") buildRecommendations()
   }
 
   function updateSummary() {
@@ -2160,79 +2265,75 @@ function timeAgo(dateStr: string | null): string {
       "cannot-run": 4,
     }
 
-    function sortComparator(a: HTMLElement, b: HTMLElement): number {
-      const cardA = a.querySelector<HTMLElement>("[data-model-id]")!
-      const cardB = b.querySelector<HTMLElement>("[data-model-id]")!
+    type SortEntry = {
+      link: HTMLElement
+      card: HTMLElement
+      numKey: number
+      strKey: string
+      statusOrd: number
+      score: number
+      params: number
+    }
+
+    function extractEntry(link: HTMLElement): SortEntry {
+      const card = link.querySelector<HTMLElement>("[data-model-id]")!
+      const params = parseFloat(card.dataset.params || "0")
+      const statusOrd = order[card.dataset.status || "unknown"] ?? 2
+      const score = parseInt(card.dataset.score || "0")
+      let numKey = 0
+      let strKey = ""
 
       switch (currentSort) {
         case "aa": {
-          const aaA = Number.parseInt(cardA.dataset.aa || "", 10)
-          const aaB = Number.parseInt(cardB.dataset.aa || "", 10)
-          const nA = Number.isFinite(aaA) ? aaA : -1
-          const nB = Number.isFinite(aaB) ? aaB : -1
-          if (nA !== nB) return nB - nA
-          return (
-            parseFloat(cardA.dataset.params || "0") -
-            parseFloat(cardB.dataset.params || "0")
-          )
+          const aa = Number.parseInt(card.dataset.aa || "", 10)
+          numKey = Number.isFinite(aa) ? aa : -1
+          break
         }
-        case "params-asc":
-          return (
-            parseFloat(cardA.dataset.params || "0") -
-            parseFloat(cardB.dataset.params || "0")
-          )
-        case "params-desc":
-          return (
-            parseFloat(cardB.dataset.params || "0") -
-            parseFloat(cardA.dataset.params || "0")
-          )
-        case "release": {
-          const ra = cardA.dataset.release || ""
-          const rb = cardB.dataset.release || ""
-          return rb.localeCompare(ra)
-        }
+        case "release":
+          strKey = card.dataset.release || ""
+          break
         case "context":
-          return (
-            parseInt(cardB.dataset.context || "0") -
-            parseInt(cardA.dataset.context || "0")
-          )
+          numKey = parseInt(card.dataset.context || "0")
+          break
         case "toks": {
-          const tokA =
-            cardA.querySelector<HTMLElement>("[data-tok-speed]")?.textContent ||
-            ""
-          const tokB =
-            cardB.querySelector<HTMLElement>("[data-tok-speed]")?.textContent ||
-            ""
-          const tA = parseInt(tokA.replace(/[^0-9]/g, "")) || 0
-          const tB = parseInt(tokB.replace(/[^0-9]/g, "")) || 0
-          return tB - tA
+          const tokEl = card.querySelector<HTMLElement>("[data-tok-speed]")
+          numKey = tokEl?.dataset.tok ? parseInt(tokEl.dataset.tok, 10) || 0 : 0
+          break
         }
         case "vram": {
-          const qA = JSON.parse(cardA.dataset.quants || "[]")
-          const qB = JSON.parse(cardB.dataset.quants || "[]")
-          const vA =
-            qA[parseInt(cardA.dataset.selectedQuant || "0")]?.vramGB || 0
-          const vB =
-            qB[parseInt(cardB.dataset.selectedQuant || "0")]?.vramGB || 0
-          return vA - vB
+          const q = getCardQuants(card)
+          numKey = q[parseInt(card.dataset.selectedQuant || "0")] || 0
+          break
         }
-        case "downloads": {
-          const dA = parseInt(cardA.dataset.downloads || "0")
-          const dB = parseInt(cardB.dataset.downloads || "0")
-          return dB - dA
-        }
-        default: {
-          const sa = order[cardA.dataset.status || "unknown"] ?? 2
-          const sb = order[cardB.dataset.status || "unknown"] ?? 2
-          if (sa !== sb) return sa - sb
-          const scoreA = parseInt(cardA.dataset.score || "0")
-          const scoreB = parseInt(cardB.dataset.score || "0")
-          if (scoreA !== scoreB) return scoreB - scoreA
-          return (
-            parseFloat(cardA.dataset.params || "0") -
-            parseFloat(cardB.dataset.params || "0")
-          )
-        }
+        case "downloads":
+          numKey = parseInt(card.dataset.downloads || "0")
+          break
+      }
+
+      return { link, card, numKey, strKey, statusOrd, score, params }
+    }
+
+    function sortComparator(a: SortEntry, b: SortEntry): number {
+      switch (currentSort) {
+        case "aa":
+          if (a.numKey !== b.numKey) return b.numKey - a.numKey
+          return a.params - b.params
+        case "params-asc":
+          return a.params - b.params
+        case "params-desc":
+          return b.params - a.params
+        case "release":
+          return b.strKey.localeCompare(a.strKey)
+        case "context":
+        case "toks":
+        case "downloads":
+          return b.numKey - a.numKey
+        case "vram":
+          return a.numKey - b.numKey
+        default:
+          if (a.statusOrd !== b.statusOrd) return a.statusOrd - b.statusOrd
+          if (a.score !== b.score) return b.score - a.score
+          return a.params - b.params
       }
     }
 
@@ -2240,17 +2341,18 @@ function timeAgo(dateStr: string | null): string {
     for (const gridId of ["#models-grid", "#models-grid-rest"]) {
       const grid = $(gridId)
       if (!grid) continue
-      const links = Array.from(grid.children) as HTMLElement[]
-      links.sort(sortComparator)
-      links.forEach((link) => {
-        const card = link.querySelector<HTMLElement>("[data-model-id]")
-        if (card) {
-          card.style.animationDelay = `${animIdx * 25}ms`
+      const entries = (Array.from(grid.children) as HTMLElement[]).map(extractEntry)
+      entries.sort(sortComparator)
+      const frag = document.createDocumentFragment()
+      for (const { link, card } of entries) {
+        if (animIdx < 18) {
+          card.style.animationDelay = `${animIdx * 20}ms`
           card.classList.add("fade-in")
         }
-        grid.appendChild(link)
+        frag.appendChild(link)
         animIdx++
-      })
+      }
+      grid.appendChild(frag)
     }
   }
 
@@ -2312,7 +2414,80 @@ function timeAgo(dateStr: string | null): string {
     aa: number | null
   }
 
+  interface RecRawModel {
+    id: string
+    name: string
+    uses: string[]
+    params: number
+    activeParams: number
+    memoryProfile: "autoregressive" | "diffusion"
+    provider: string
+    arch: string
+    release: string
+    downloads: number
+    featured: boolean
+    thinking: boolean
+    tools: boolean
+    vramGB: number
+    aa: number | null
+  }
+
+  let recRawModels: RecRawModel[] = []
+  let recCompanyCounts: Record<string, number> = {}
+
+  function loadRecData() {
+    const el = document.getElementById("rec-models-data")
+    if (!el?.textContent) {
+      recRawModels = []
+      recCompanyCounts = {}
+      return
+    }
+    try {
+      const parsed = JSON.parse(el.textContent)
+      recRawModels = parsed.models || []
+      recCompanyCounts = parsed.companyCounts || {}
+    } catch {
+      recRawModels = []
+      recCompanyCounts = {}
+    }
+  }
+
   function collectRecModels(): RecModel[] {
+    if (recRawModels.length > 0 && currentHW) {
+      return recRawModels.map((m): RecModel => {
+        const { status, toksPerSec, score, grade } = evaluateModelComplete(
+          m.vramGB,
+          currentHW,
+          m.params,
+          {
+            activeParamsBillions: m.activeParams,
+            memoryProfile: m.memoryProfile,
+          },
+        )
+        const toks = toksPerSec !== null && status !== "cannot-run" ? toksPerSec : 0
+        return {
+          id: m.id,
+          name: m.name,
+          href: `/model/${m.id}`,
+          uses: m.uses,
+          params: m.params,
+          provider: m.provider,
+          arch: m.arch,
+          release: m.release,
+          downloads: m.downloads,
+          featured: m.featured,
+          thinking: m.thinking,
+          tools: m.tools,
+          vision: m.uses.includes("vision"),
+          grade,
+          status,
+          score,
+          toks,
+          vram: Number(m.vramGB).toFixed(1),
+          aa: m.aa,
+        }
+      })
+    }
     return $$("#models-grid > a, #models-grid-rest > a")
       .map((link): RecModel | null => {
         const c = link.querySelector<HTMLElement>("[data-model-id]")
@@ -2659,22 +2834,36 @@ function timeAgo(dateStr: string | null): string {
     resetBtn?.addEventListener("click", resetAllFilters)
   }
 
-  // ── Quant Switching ────────────────────────────────────────
+  // ── Quant Switching & Dynamic View Transitions ──────────────
 
   function setupQuantButtons() {
-    $$("[data-quant-btn]").forEach((btn) => {
-      btn.addEventListener("click", (e) => {
+    const browse = $("#browse-section")
+    if (!browse) return
+    browse.addEventListener("click", (e) => {
+      const target = e.target as Element | null
+      const btn = target?.closest<HTMLElement>("[data-quant-btn]")
+      if (btn) {
         e.preventDefault()
         e.stopPropagation()
         const card = btn.closest<HTMLElement>("[data-model-id]")
         if (!card || !currentHW) return
         const qi = parseInt(btn.dataset.quantBtn || "0")
         updateModelCard(card, currentHW, qi)
-      })
+        return
+      }
+      // Set view-transition-name only on the clicked card title to avoid 147 simultaneous layers.
+      const card = target?.closest<HTMLElement>("[data-model-id]")
+      const title = card?.querySelector<HTMLElement>("[data-vt-name]")
+      if (title?.dataset.vtName) {
+        title.style.viewTransitionName = title.dataset.vtName
+      }
     })
   }
 
+  let licenseLinksWired = false
   function setupLicenseLinks() {
+    if (licenseLinksWired) return
+    licenseLinksWired = true
     document.addEventListener("click", (e) => {
       const badge = (e.target as Element).closest<HTMLElement>(
         "[data-license-link]",
@@ -2686,7 +2875,10 @@ function timeAgo(dateStr: string | null): string {
     })
   }
 
+  let companyLinksWired = false
   function setupCompanyLinks() {
+    if (companyLinksWired) return
+    companyLinksWired = true
     document.addEventListener("click", (e) => {
       const companyLink = (e.target as Element).closest<HTMLElement>(
         "[data-company-link]",
@@ -2758,9 +2950,9 @@ function timeAgo(dateStr: string | null): string {
       if (!popup) return
       activeTrigger = trigger
 
-      const count = document.querySelectorAll(
-        `[data-company-slug="${company.slug}"]`,
-      ).length
+      const count =
+        recCompanyCounts[company.slug] ??
+        document.querySelectorAll(`[data-company-slug="${company.slug}"]`).length
       const name = popup.querySelector<HTMLElement>(".company-preview-name")
       const brand = popup.querySelector<HTMLElement>(".company-preview-brand")
       const countEl = popup.querySelector<HTMLElement>(".company-preview-count")
@@ -2838,11 +3030,15 @@ function timeAgo(dateStr: string | null): string {
 
     currentHW = applyOverrides(detectedHW, pageOverrides ?? undefined)
     updateHardwarePanel(currentHW)
+    // Yield to the main thread so the hardware bar paints before card/rec scoring.
+    await new Promise<void>((resolve) => setTimeout(resolve, 0))
     updateAllCards(currentHW)
-    applyFilters()
+    if (recMode === "browse") applyFilters()
   }
 
   // ── Search ───────────────────────────────────────────────
+
+  let searchKeyWired = false
 
   function setupSearch() {
     const input = $<HTMLInputElement>("#search-input")
@@ -2854,21 +3050,26 @@ function timeAgo(dateStr: string | null): string {
       syncFiltersToURL()
     })
 
-    document.addEventListener("keydown", (e) => {
-      if (
-        e.key === "/" &&
-        document.activeElement !== input &&
-        !(document.activeElement instanceof HTMLInputElement) &&
-        !(document.activeElement instanceof HTMLTextAreaElement) &&
-        !(document.activeElement instanceof HTMLSelectElement)
-      ) {
-        e.preventDefault()
-        input.focus()
-      }
-      if (e.key === "Escape" && document.activeElement === input) {
-        input.blur()
-      }
-    })
+    if (!searchKeyWired) {
+      searchKeyWired = true
+      document.addEventListener("keydown", (e) => {
+        const curInput = $<HTMLInputElement>("#search-input")
+        if (!curInput) return
+        if (
+          e.key === "/" &&
+          document.activeElement !== curInput &&
+          !(document.activeElement instanceof HTMLInputElement) &&
+          !(document.activeElement instanceof HTMLTextAreaElement) &&
+          !(document.activeElement instanceof HTMLSelectElement)
+        ) {
+          e.preventDefault()
+          curInput.focus()
+        }
+        if (e.key === "Escape" && document.activeElement === curInput) {
+          curInput.blur()
+        }
+      })
+    }
   }
 
   // ── Sort ─────────────────────────────────────────────────
@@ -2943,7 +3144,11 @@ function timeAgo(dateStr: string | null): string {
 
   // ── Keyboard Navigation ─────────────────────────────────
 
+  let keyboardNavWired = false
+
   function setupKeyboardNav() {
+    if (keyboardNavWired) return
+    keyboardNavWired = true
     let focusedCardIndex = -1
 
     function getVisibleLinks(): HTMLElement[] {
@@ -2977,6 +3182,7 @@ function timeAgo(dateStr: string | null): string {
     }
 
     document.addEventListener("keydown", (e) => {
+      if (!$("#models-grid")) return
       const active = document.activeElement
       if (
         active instanceof HTMLInputElement ||
@@ -3016,12 +3222,18 @@ function timeAgo(dateStr: string | null): string {
 
   // ── Popstate (back/forward navigation) ─────────────────
 
-  function setupPopstate() {
-    window.addEventListener("popstate", () => {
-      if (!$("#models-grid")) return
+  let popstateWired = false
 
-      readFiltersFromURL()
-      applyFilters()
+  function setupPopstate() {
+    if (popstateWired) return
+    popstateWired = true
+    window.addEventListener("popstate", () => {
+      if (!$("#results")) return
+
+      if (recMode === "browse") {
+        readFiltersFromURL()
+        applyFilters()
+      }
 
       const path = window.location.pathname
       const deviceMatch = path.match(/^\/device\/([^/]+)/)
@@ -3361,8 +3573,10 @@ function timeAgo(dateStr: string | null): string {
   // ── Boot ───────────────────────────────────────────────
 
   document.addEventListener("astro:page-load", () => {
-    if (!$("#models-grid")) return
+    const resultsEl = document.getElementById("results")
+    if (!resultsEl) return
 
+    pageOverrides = null
     activeStatusFilter = "all"
     activeUseFilter = "all"
     activeProviderFilter = "all"
@@ -3371,10 +3585,9 @@ function timeAgo(dateStr: string | null): string {
     searchQuery = ""
     currentSort = "score"
     viewMode = (localStorage.getItem("viewMode") as ViewMode) || "list"
-    const resultsEl = document.getElementById("results")
-    const pageMode = resultsEl?.dataset.mode
+    const pageMode = resultsEl.dataset.mode
     recMode = pageMode === "browse" ? "browse" : "recs"
-    const pageUse = resultsEl?.dataset.useFilter
+    const pageUse = resultsEl.dataset.useFilter
     if (pageUse && pageUse !== "all") activeUseFilter = pageUse
 
     const params = new URLSearchParams(window.location.search)
@@ -3406,29 +3619,36 @@ function timeAgo(dateStr: string | null): string {
       }
     }
 
-    readFiltersFromURL()
-    if (pageUse && pageUse !== "all") {
-      activeUseFilter = pageUse
-      const useSelect = $<HTMLSelectElement>("#filter-use")
-      if (useSelect) useSelect.value = pageUse
+    if (recMode === "recs") {
+      loadRecData()
+    } else {
+      recRawModels = []
+      recCompanyCounts = {}
+      readFiltersFromURL()
+      if (pageUse && pageUse !== "all") {
+        activeUseFilter = pageUse
+        const useSelect = $<HTMLSelectElement>("#filter-use")
+        if (useSelect) useSelect.value = pageUse
+      }
+      setupQuantButtons()
+      setupFilters()
+      setupSearch()
+      setupSort()
+      setupViewToggle()
+      setupKeyboardNav()
+      applyViewMode()
+      applyFilters()
     }
 
-    setupQuantButtons()
-    setupFilters()
-    setupSearch()
-    setupSort()
-    setupViewToggle()
-    setupKeyboardNav()
     setupHardwareEditing()
     setupLicenseLinks()
     setupCompanyLinks()
     setupCompanyPreview()
     setupPopstate()
     setupSpeedPreview()
-    applyViewMode()
-    applyFilters()
     applyRecMode()
-    init()
+    // Defer WebGL/WebGPU hardware detection off the astro:page-load critical task.
+    setTimeout(() => { init() }, 0)
   })
 </script>
 
@@ -3446,6 +3666,12 @@ function timeAgo(dateStr: string | null): string {
 
   .fade-in {
     animation: fadeIn 0.25s ease-out both;
+  }
+
+  #models-grid > a,
+  #models-grid-rest > a {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 72px;
   }
 
   .model-card[data-status="can-run-slow"] {

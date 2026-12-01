@@ -1,9 +1,12 @@
 ---
 import Layout from "@/layouts/Layout.astro"
+import "@/styles/model-readme.css"
 import NavHeader from "@/components/NavHeader.astro"
 import { models, getActiveParamsBillions, isDiffusionModel, isCommercialLicense, getLicenseTier, getLineageSuccessor } from "@/data/models"
-import { getLicenseSlug } from "@/data/licenses"
+import { getLicenseSlug, LICENSE_BY_ID } from "@/data/licenses"
 import ollamaReadmes from "@/data/ollama-readmes.json"
+import Footer from "@/components/Footer.astro"
+import { VRAM_PAGES } from "@/lib/seo-pages"
 import { AA_BENCHMARKS, getAaBenchmark } from "@/data/aa-benchmarks"
 import IconMoe from "@/icons/moe.svg"
 import IconTool from "@/icons/tool.svg"
@@ -47,7 +50,10 @@ const ollamaHref = ollamaSlug
   : undefined
 const successor = getLineageSuccessor(model, models)
 const aa = getAaBenchmark(model.id)
-const readme = (ollamaReadmes as Record<string, string>)[model.id] || null
+const rawReadme = (ollamaReadmes as Record<string, string>)[model.id] || null
+const readme = rawReadme
+  ? rawReadme.replace(/<(\/?)h1(\b[^>]*)>/gi, "<$1h3$2>")
+  : null
 const company = getCompanyByProvider(model.provider)
 const companyHref = getCompanyHref(model.provider)
 const runaiCommand = `runai run ${model.id}`
@@ -65,6 +71,33 @@ const licenseHint = licenseTier === "open"
     : `${model.license} — Restrictive license`
 
 const q4 = model.quants.find((quant) => quant.name === "Q4_K_M")
+const q4VramGB = q4?.vramGB ?? model.minRamGB
+const licenseInfo = model.license
+  ? LICENSE_BY_ID.get(getLicenseSlug(model.license))
+  : undefined
+const matchingVramPage =
+  VRAM_PAGES.find((tier) => tier.gb >= q4VramGB) ?? VRAM_PAGES[VRAM_PAGES.length - 1]
+
+const relatedModels = models
+  .filter((candidate) => candidate.id !== model.id)
+  .map((candidate) => {
+    let score = 0
+    if (candidate.provider === model.provider) score += 3
+    if (candidate.family === model.family) score += 4
+    if (candidate.useCase.some((u) => model.useCase.includes(u))) score += 2
+    const paramDiff = Math.abs(candidate.paramsBillions - model.paramsBillions)
+    score -= Math.min(3, paramDiff / Math.max(1, model.paramsBillions))
+    return { candidate, score }
+  })
+  .sort((a, b) => b.score - a.score)
+  .slice(0, 6)
+  .map((item) => item.candidate)
+
+const pageTitle =
+  `Can I run ${model.name} locally? VRAM & specs | CanIRun.ai`.length <= 64
+    ? `Can I run ${model.name} locally? VRAM & specs | CanIRun.ai`
+    : `Can I run ${model.name} locally? | CanIRun.ai`
+
 const modelFaqs = [
   {
     question: `Can I run ${model.name} locally?`,
@@ -80,9 +113,10 @@ const modelFaqs = [
 ---
 
 <Layout
-  title={`Can I run ${model.name} locally? VRAM & hardware`}
+  title={pageTitle}
   description={`${model.name} by ${model.provider}: ${model.minRamGB} GB min, ${model.recommendedRamGB} GB recommended. Check if your GPU or Mac can run it locally.`}
   image={`/og/${model.id}.jpg`}
+  imageAlt={`${model.name} by ${model.provider} — local AI VRAM and hardware requirements on CanIRun.ai`}
 >
   <Fragment slot="head">
     <script type="application/ld+json" set:html={JSON.stringify({
@@ -104,9 +138,14 @@ const modelFaqs = [
           "name": model.name,
           "description": model.description,
           "url": `https://canirun.ai/model/${model.id}`,
+          "sameAs": [model.url],
+          "image": `https://canirun.ai/og/${model.id}.jpg`,
           "applicationCategory": "DeveloperApplication",
           "operatingSystem": "Cross-platform",
-          "author": { "@type": "Organization", "name": model.provider },
+          "isAccessibleForFree": true,
+          ...(model.releaseDate ? { "datePublished": model.releaseDate } : {}),
+          ...(licenseInfo ? { "license": licenseInfo.url } : {}),
+          "author": { "@type": "Organization", "name": model.provider, ...(company ? { "url": company.website } : {}) },
           "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
           "memoryRequirements": `${model.recommendedRamGB} GB RAM recommended`,
           "softwareRequirements": `Minimum ${model.minRamGB} GB RAM`
@@ -392,11 +431,11 @@ const modelFaqs = [
                 <tr
                   class="border-b border-edge bg-surface-card text-left text-xs uppercase tracking-wider text-muted"
                 >
-                  <th class="px-4 py-2.5">Quant</th>
-                  <th class="px-4 py-2.5">Bits</th>
-                  <th class="px-4 py-2.5">VRAM</th>
-                  <th class="px-4 py-2.5">Quality</th>
-                  <th class="px-4 py-2.5">Status</th>
+                  <th scope="col" class="px-4 py-2.5">Quant</th>
+                  <th scope="col" class="px-4 py-2.5">Bits</th>
+                  <th scope="col" class="px-4 py-2.5">VRAM</th>
+                  <th scope="col" class="px-4 py-2.5">Quality</th>
+                  <th scope="col" class="px-4 py-2.5">Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -448,12 +487,12 @@ const modelFaqs = [
       <aside class="w-full shrink-0 lg:w-80">
         <!-- Compatibility -->
         <div class="pb-8 mb-8 border-b border-edge/20">
-          <h3
+          <h2
             class="mb-3 inline-flex items-center gap-1.5 font-pixel text-sm text-accent"
           >
             <IconCpu class="h-3.5 w-3.5" />
             Your Hardware
-          </h3>
+          </h2>
           <div
             id="hw-compat"
             class="space-y-2 font-mono text-[13px]"
@@ -467,10 +506,10 @@ const modelFaqs = [
 
         <!-- Install -->
         <div class="pb-8 mb-8 border-b border-edge/20">
-          <h3 class="mb-3 inline-flex items-center gap-1.5 font-pixel text-sm text-accent">
+          <h2 class="mb-3 inline-flex items-center gap-1.5 font-pixel text-sm text-accent">
             <IconTerminal class="h-3.5 w-3.5" />
             Run this model
-          </h3>
+          </h2>
           <div class="rounded-lg border border-accent/30 bg-accent/5 p-3">
             <div class="mb-2 flex items-center justify-between gap-3">
               <a
@@ -578,12 +617,12 @@ const modelFaqs = [
 
         <!-- Key specs -->
         <div class="pb-8 mb-8 border-b border-edge/20">
-          <h3
+          <h2
             class="mb-3 inline-flex items-center gap-1.5 font-pixel text-sm text-accent"
           >
             <IconEdit class="h-3.5 w-3.5" />
             Specs
-          </h3>
+          </h2>
           <dl class="space-y-2 font-mono text-[13px]">
             <div class="flex justify-between">
               <dt class="text-muted">Parameters</dt>
@@ -666,10 +705,10 @@ const modelFaqs = [
         {
           aa && (
             <div class="pb-8 mb-8 border-b border-edge/20">
-              <h3 class="mb-3 inline-flex items-center gap-1.5 font-pixel text-sm text-accent">
+              <h2 class="mb-3 inline-flex items-center gap-1.5 font-pixel text-sm text-accent">
                 <IconBarChart class="h-3.5 w-3.5" />
                 Benchmarks
-              </h3>
+              </h2>
               <a
                 href={aa.aaUrl}
                 target="_blank"
@@ -716,7 +755,50 @@ const modelFaqs = [
 
       </aside>
     </div>
+    {
+      relatedModels.length > 0 && (
+        <section class="mt-14 border-t border-edge/40 pt-10" aria-labelledby="related-models-title">
+          <div class="flex flex-wrap items-baseline justify-between gap-3">
+            <h2 id="related-models-title" class="font-pixel text-lg text-primary">
+              Similar local models
+            </h2>
+            <a
+              href={`/vram/${matchingVramPage.slug}`}
+              class="font-mono text-xs text-accent underline decoration-accent/30 underline-offset-2 hover:text-primary"
+            >
+              More models for {matchingVramPage.gb} GB VRAM →
+            </a>
+          </div>
+          <ul class="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {relatedModels.map((item) => {
+              const itemVram = item.quants.find((q) => q.name === "Q4_K_M")?.vramGB ?? item.minRamGB
+              return (
+                <li>
+                  <a
+                    href={`/model/${item.id}`}
+                    class="group flex items-center justify-between gap-3 rounded-lg border border-edge/70 bg-surface-card px-4 py-3 transition-colors hover:border-accent/30 hover:bg-surface-hover"
+                  >
+                    <span class="min-w-0">
+                      <span class="block truncate font-pixel text-sm text-primary transition-colors group-hover:text-accent">
+                        {item.name}
+                      </span>
+                      <span class="mt-0.5 block truncate font-mono text-[11px] text-muted">
+                        {item.provider} · {item.activeParams ?? item.params}
+                      </span>
+                    </span>
+                    <span class="shrink-0 font-mono text-[11px] text-secondary">
+                      {itemVram} GB
+                    </span>
+                  </a>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )
+    }
     <SeoFaq title={`Can I run ${model.name} locally?`} faqs={modelFaqs} />
+    <Footer />
   </main>
 </Layout>
 

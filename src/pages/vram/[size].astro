@@ -5,9 +5,10 @@ import Footer from "@/components/Footer.astro"
 import SeoFaq from "@/components/SeoFaq.astro"
 import Breadcrumbs from "@/components/Breadcrumbs.astro"
 import CompanyLogo from "@/components/CompanyLogo.astro"
+import CompanyLogoSprite from "@/components/CompanyLogoSprite.astro"
 import { VRAM_PAGES } from "@/lib/seo-pages"
 import { models } from "@/data/models"
-import { getCompanyByProvider } from "@/data/companies"
+import { getCompanyByProvider, type CompanyLogoKey } from "@/data/companies"
 
 export function getStaticPaths() {
   return VRAM_PAGES.map((page) => ({
@@ -29,6 +30,14 @@ function q4Vram(model: (typeof models)[number]): number {
 const fitting = models
   .filter((model) => q4Vram(model) <= page.gb)
   .sort((a, b) => a.paramsBillions - b.paramsBillions)
+
+const logoKeys: CompanyLogoKey[] = [
+  ...new Set(
+    fitting
+      .map((m) => getCompanyByProvider(m.provider)?.logo)
+      .filter((k): k is CompanyLogoKey => Boolean(k)),
+  ),
+]
 
 const pageUrl = `https://canirun.ai/vram/${page.slug}`
 ---
@@ -69,6 +78,12 @@ const pageUrl = `https://canirun.ai/vram/${page.slug}`
             name: page.h1,
             url: pageUrl,
             description: page.description,
+            isPartOf: {
+              "@type": "WebSite",
+              "@id": "https://canirun.ai/#website",
+              name: "CanIRun.ai",
+              url: "https://canirun.ai",
+            },
             mainEntity: {
               "@type": "ItemList",
               name: page.h1,
@@ -96,6 +111,7 @@ const pageUrl = `https://canirun.ai/vram/${page.slug}`
 
   <NavHeader />
   <main class="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+    <CompanyLogoSprite keys={logoKeys} />
     <Breadcrumbs
       items={[
         { label: "Home", href: "/" },
@@ -125,6 +141,15 @@ const pageUrl = `https://canirun.ai/vram/${page.slug}`
           {page.exampleLabel}
         </a>
       </p>
+      <nav aria-label="Other VRAM tiers" class="mt-6 flex flex-wrap gap-2">
+        {
+          VRAM_PAGES.filter((tier) => tier.slug !== page.slug).map((tier) => (
+            <a href={`/vram/${tier.slug}`} class="nav-pill">
+              {tier.gb} GB VRAM
+            </a>
+          ))
+        }
+      </nav>
     </header>
 
     <ul class="grid gap-2 sm:grid-cols-2">
@@ -140,7 +165,7 @@ const pageUrl = `https://canirun.ai/vram/${page.slug}`
               >
                 {company && (
                   <span class="shrink-0">
-                    <CompanyLogo company={company} class="size-8 rounded-md" />
+                    <CompanyLogo company={company} class="size-8 rounded-md" sprite />
                   </span>
                 )}
                 <span class="min-w-0 flex-1">

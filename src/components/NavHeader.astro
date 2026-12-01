@@ -135,6 +135,9 @@ function isActive(href: string) {
 </div>
 
 <script>
+  let navEscapeWired = false;
+  let currentShutMenu: (() => void) | null = null;
+
   function initNavHeader() {
     const toggle = document.getElementById("menu-toggle");
     const menu = document.getElementById("mobile-menu");
@@ -163,6 +166,7 @@ function isActive(href: string) {
       }, 300);
     }
 
+    currentShutMenu = shut;
     toggle.addEventListener("click", open);
     close.addEventListener("click", shut);
 
@@ -170,11 +174,15 @@ function isActive(href: string) {
       link.addEventListener("click", shut);
     });
 
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && menu!.getAttribute("aria-hidden") === "false") {
-        shut();
-      }
-    });
+    if (!navEscapeWired) {
+      navEscapeWired = true;
+      document.addEventListener("keydown", (e) => {
+        const m = document.getElementById("mobile-menu");
+        if (e.key === "Escape" && m?.getAttribute("aria-hidden") === "false") {
+          currentShutMenu?.();
+        }
+      });
+    }
   }
 
   function updateBuildTime() {

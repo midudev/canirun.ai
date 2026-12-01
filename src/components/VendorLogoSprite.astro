@@ -1,0 +1,37 @@
+---
+import { svgToSymbol } from "@/lib/svg-sprite"
+import type { DeviceVendor } from "@/lib/devices"
+import rawAmd from "@/icons/vendors/amd.svg?raw"
+import rawApple from "@/icons/vendors/apple.svg?raw"
+import rawArm from "@/icons/vendors/arm.svg?raw"
+import rawGoogle from "@/icons/companies/google.svg?raw"
+import rawIntel from "@/icons/vendors/intel.svg?raw"
+import rawNvidia from "@/icons/companies/nvidia.svg?raw"
+import rawQualcomm from "@/icons/vendors/qualcomm.svg?raw"
+import rawRaspberry from "@/icons/vendors/raspberry.svg?raw"
+import rawSamsung from "@/icons/vendors/samsung.svg?raw"
+import rawStar from "@/icons/star.svg?raw"
+
+const ALL_RAW: Record<DeviceVendor, string> = {
+  apple: rawApple,
+  nvidia: rawNvidia,
+  amd: rawAmd,
+  intel: rawIntel,
+  qualcomm: rawQualcomm,
+  arm: rawArm,
+  samsung: rawSamsung,
+  google: rawGoogle,
+  raspberry: rawRaspberry,
+}
+
+const symbols =
+  (Object.entries(ALL_RAW) as [DeviceVendor, string][])
+    .map(([key, raw]) => svgToSymbol(`vl-${key}`, raw))
+    .join("") + svgToSymbol("icon-star", rawStar)
+---
+
+<svg
+  aria-hidden="true"
+  style="position:absolute;width:0;height:0;overflow:hidden"
+  set:html={symbols}
+/>

@@ -2,6 +2,7 @@
 import Layout from "@/layouts/Layout.astro"
 import NavHeader from "@/components/NavHeader.astro"
 import Footer from "@/components/Footer.astro"
+import Breadcrumbs from "@/components/Breadcrumbs.astro"
 import IconSearch from "@/icons/search.svg"
 import IconArrowFlow from "@/icons/arrow-flow.svg"
 import IconGpu from "@/icons/gpu.svg"
@@ -86,10 +87,34 @@ const codeHF = `<span class="text-muted">// Fetch model stats from HuggingFace A
 
 <Layout
   title="How we detect your GPU and score local AI | CanIRun.ai"
-  description="How CanIRun.ai detects your hardware and scores AI models. APIs, algorithms, and methodology explained."
+  description="How CanIRun.ai detects your hardware and scores AI models. Browser APIs, VRAM formulas, bandwidth algorithms, and methodology explained."
+  type="article"
 >
+  <Fragment slot="head">
+    <script type="application/ld+json" set:html={JSON.stringify({
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Home", item: "https://canirun.ai" },
+            { "@type": "ListItem", position: 2, name: "Methodology", item: "https://canirun.ai/why" },
+          ],
+        },
+        {
+          "@type": "TechArticle",
+          headline: "How we detect your GPU and score local AI",
+          description: "How CanIRun.ai detects your hardware and scores AI models. Browser APIs, VRAM formulas, bandwidth algorithms, and methodology explained.",
+          url: "https://canirun.ai/why",
+          author: { "@type": "Person", name: "midudev", url: "https://midu.dev" },
+          publisher: { "@type": "Organization", "@id": "https://canirun.ai/#organization", name: "CanIRun.ai", url: "https://canirun.ai" },
+        },
+      ],
+    })}></script>
+  </Fragment>
   <NavHeader />
   <main class="mx-auto max-w-3xl px-4 py-12 sm:px-6">
+    <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Methodology" }]} />
     <header class="mb-10 text-center">
       <h1 class="font-pixel text-2xl tracking-tight text-accent sm:text-3xl">
         How we detect your GPU and score local AI

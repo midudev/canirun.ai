@@ -2,6 +2,7 @@
 import Layout from "@/layouts/Layout.astro";
 import NavHeader from "@/components/NavHeader.astro";
 import Footer from "@/components/Footer.astro";
+import Breadcrumbs from "@/components/Breadcrumbs.astro";
 import IconLicense from "@/icons/license.svg";
 import IconCheck from "@/icons/check.svg";
 import { ALL_LICENSES, LICENSE_BY_ID, type LicenseInfo } from "@/data/licenses";
@@ -29,22 +30,52 @@ const tierDot = license.tier === "open"
     : "bg-orange-400";
 
 const licenseModels = models.filter((m) => m.license === license.name);
+const pageUrl = `https://canirun.ai/license/${license.id}`;
+const pageTitle = `${license.name} license — Commercial use for local AI | CanIRun.ai`;
+const pageDescription = `${license.fullName}: ${license.summary} What you can and cannot do with ${license.name}-licensed local AI models.`;
 ---
 
 <Layout
-  title={`${license.name} license — can I use this model commercially?`}
-  description={`${license.fullName}: ${license.summary} What you can and cannot do with ${license.name}-licensed local AI models.`}
+  title={pageTitle}
+  description={pageDescription}
+  type="article"
 >
+  <Fragment slot="head">
+    <script
+      type="application/ld+json"
+      set:html={JSON.stringify({
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "BreadcrumbList",
+            itemListElement: [
+              { "@type": "ListItem", position: 1, name: "Home", item: "https://canirun.ai" },
+              { "@type": "ListItem", position: 2, name: "Models", item: "https://canirun.ai/models" },
+              { "@type": "ListItem", position: 3, name: license.name, item: pageUrl },
+            ],
+          },
+          {
+            "@type": "TechArticle",
+            headline: `${license.name} license for local AI models`,
+            description: pageDescription,
+            url: pageUrl,
+            author: { "@type": "Person", name: "midudev", url: "https://midu.dev" },
+            publisher: { "@type": "Organization", "@id": "https://canirun.ai/#organization", name: "CanIRun.ai", url: "https://canirun.ai" },
+            about: { "@type": "CreativeWork", name: license.fullName, url: license.url },
+          },
+        ],
+      })}
+    ></script>
+  </Fragment>
   <NavHeader />
   <main class="mx-auto max-w-3xl px-4 py-12 sm:px-6">
-    <!-- Back link -->
-    <a
-      href="/models"
-      class="mb-8 inline-flex items-center gap-1.5 font-mono text-[13px] text-muted transition-colors hover:text-accent"
-    >
-      <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><polyline points="12 19 5 12 12 5"/></svg>
-      Back to models
-    </a>
+    <Breadcrumbs
+      items={[
+        { label: "Home", href: "/" },
+        { label: "Models", href: "/models" },
+        { label: license.name },
+      ]}
+    />
 
     <!-- Header -->
     <header class="mb-10">
