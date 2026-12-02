@@ -45,7 +45,11 @@ import {
   type CompanyLogoKey,
 } from "@/data/companies"
 import { getModelTitleTransitionName } from "@/lib/view-transitions"
-import { AA_BENCHMARKS, getAaBenchmark } from "@/data/aa-benchmarks"
+import {
+  formatBenchmarkScore,
+  getAaBenchmark,
+  type AaBenchmarkEntry,
+} from "@/data/aa-benchmarks"
 import { USE_CATEGORIES, getModelUseCategories, matchesUseCategory } from "@/lib/use-categories"
 import { deviceKeyToSlug } from "@/lib/device-slugs"
 import { getDeviceListing } from "@/lib/devices"
@@ -130,7 +134,11 @@ const recPayload =
               thinking: Boolean(m.thinking),
               tools: Boolean(m.tools),
               vramGB: q.vramGB,
-              aa: getAaBenchmark(m.id)?.intelligence ?? null,
+              aa: getAaBenchmark(m.id)?.normalizedScore ?? null,
+              aaLabel: (() => {
+                const b = getAaBenchmark(m.id)
+                return b ? `${formatBenchmarkScore(b)} ${b.badge}` : ""
+              })(),
             }
           })
         return { models: recModels, companyCounts }
@@ -167,8 +175,8 @@ const browseIconSprite =
 
 const providers = [...new Set(models.map((m) => m.provider))].sort()
 
-function aaTooltip(preliminary?: boolean): string {
-  return `Artificial Analysis Intelligence Index ${AA_BENCHMARKS.version}${preliminary ? " (preliminary)" : ""}. Score is for the full / API model.`
+function aaTooltip(aa: AaBenchmarkEntry): string {
+  return `${aa.benchmarkName} (${aa.source})${aa.preliminary ? " — preliminary" : ""}. Score is for the full / API model.`
 }
 
 function getModelModality(useCase: string[]): {
@@ -649,7 +657,7 @@ function timeAgo(dateStr: string | null): string {
           aria-label="Sort models"
         >
           <option value="score">Sort by Score (DESC)</option>
-          <option value="aa">Sort by AA (DESC)</option>
+          <option value="aa">Sort by Benchmark (DESC)</option>
           <option value="params-asc">Sort by Params (ASC)</option>
           <option value="params-desc">Sort by Params (DESC)</option>
           <option value="release">Sort by Newest (DESC)</option>
@@ -691,7 +699,11 @@ function timeAgo(dateStr: string | null): string {
               isCommercialLicense(model.license) ? "true" : "false"
             }
             data-downloads={hfStatsTyped[model.id]?.downloads || 0}
-            data-aa={getAaBenchmark(model.id)?.intelligence ?? ""}
+            data-aa={getAaBenchmark(model.id)?.normalizedScore ?? ""}
+            data-aa-label={(() => {
+              const b = getAaBenchmark(model.id)
+              return b ? `${formatBenchmarkScore(b)} ${b.badge}` : ""
+            })()}
             class="model-card list-mode group relative flex h-full flex-col rounded-lg border border-edge/60 bg-surface-card transition-colors hover:bg-surface-hover"
           >
             <div data-card-body class="flex flex-col p-4 pb-3">
@@ -880,12 +892,12 @@ function timeAgo(dateStr: string | null): string {
                       <span
                         data-aa-score
                         class="inline-flex items-center gap-1 text-muted"
-                        data-tooltip={aaTooltip(aa.preliminary)}
+                        data-tooltip={aaTooltip(aa)}
                         tabindex="0"
-                        aria-label={`Artificial Analysis score ${aa.intelligence}${aa.preliminary ? ", preliminary" : ""}`}
+                        aria-label={`${aa.benchmarkName} score ${formatBenchmarkScore(aa)} ${aa.badge}${aa.preliminary ? ", preliminary" : ""}`}
                       >
                         <span class="text-secondary">
-                          {aa.intelligence}
+                          {formatBenchmarkScore(aa)}
                           {aa.preliminary && (
                             <abbr
                               title="Preliminary score"
@@ -895,7 +907,7 @@ function timeAgo(dateStr: string | null): string {
                             </abbr>
                           )}
                         </span>{" "}
-                        AA
+                        {aa.badge}
                       </span>
                       <span data-aa-sep class="text-edge/40">
                         ·
@@ -1055,7 +1067,11 @@ function timeAgo(dateStr: string | null): string {
               isCommercialLicense(model.license) ? "true" : "false"
             }
             data-downloads={hfStatsTyped[model.id]?.downloads || 0}
-            data-aa={getAaBenchmark(model.id)?.intelligence ?? ""}
+            data-aa={getAaBenchmark(model.id)?.normalizedScore ?? ""}
+            data-aa-label={(() => {
+              const b = getAaBenchmark(model.id)
+              return b ? `${formatBenchmarkScore(b)} ${b.badge}` : ""
+            })()}
             class="model-card list-mode group relative flex h-full flex-col rounded-lg border border-edge/60 bg-surface-card transition-colors hover:bg-surface-hover"
           >
             <div data-card-body class="flex flex-col p-4 pb-3">
@@ -1238,12 +1254,12 @@ function timeAgo(dateStr: string | null): string {
                       <span
                         data-aa-score
                         class="inline-flex items-center gap-1 text-muted"
-                        data-tooltip={aaTooltip(aa.preliminary)}
+                        data-tooltip={aaTooltip(aa)}
                         tabindex="0"
-                        aria-label={`Artificial Analysis score ${aa.intelligence}${aa.preliminary ? ", preliminary" : ""}`}
+                        aria-label={`${aa.benchmarkName} score ${formatBenchmarkScore(aa)} ${aa.badge}${aa.preliminary ? ", preliminary" : ""}`}
                       >
                         <span class="text-secondary">
-                          {aa.intelligence}
+                          {formatBenchmarkScore(aa)}
                           {aa.preliminary && (
                             <abbr
                               title="Preliminary score"
@@ -1253,7 +1269,7 @@ function timeAgo(dateStr: string | null): string {
                             </abbr>
                           )}
                         </span>{" "}
-                        AA
+                        {aa.badge}
                       </span>
                       <span data-aa-sep class="text-edge/40">
                         ·
@@ -2383,7 +2399,7 @@ function timeAgo(dateStr: string | null): string {
 
       switch (currentSort) {
         case "aa": {
-          const aa = Number.parseInt(card.dataset.aa || "", 10)
+          const aa = Number.parseFloat(card.dataset.aa || "")
           numKey = Number.isFinite(aa) ? aa : -1
           break
         }
@@ -2510,6 +2526,7 @@ function timeAgo(dateStr: string | null): string {
     toks: number
     vram: string
     aa: number | null
+    aaLabel: string
   }
 
   interface RecRawModel {
@@ -2528,6 +2545,7 @@ function timeAgo(dateStr: string | null): string {
     tools: boolean
     vramGB: number
     aa: number | null
+    aaLabel: string
   }
 
   let recRawModels: RecRawModel[] = []
@@ -2583,6 +2601,7 @@ function timeAgo(dateStr: string | null): string {
           toks,
           vram: Number(m.vramGB).toFixed(1),
           aa: m.aa,
+          aaLabel: m.aaLabel,
         }
       })
     }
@@ -2612,7 +2631,8 @@ function timeAgo(dateStr: string | null): string {
           score: parseInt(c.dataset.score || "0"),
           toks: tokEl?.dataset.tok ? parseInt(tokEl.dataset.tok) : 0,
           vram: c.querySelector("[data-vram-val]")?.textContent?.trim() || "",
-          aa: c.dataset.aa ? parseInt(c.dataset.aa) : null,
+          aa: c.dataset.aa ? parseFloat(c.dataset.aa) : null,
+          aaLabel: c.dataset.aaLabel || "",
         }
       })
       .filter((m): m is RecModel => m !== null)
@@ -2666,7 +2686,7 @@ function timeAgo(dateStr: string | null): string {
         ? `<span ${companyHref ? `data-company-link="${companyHref}"` : ""} data-company-preview="${m.provider}" class="rec-logo">${companyLogoMark(company)}</span>`
         : ""
     const vram = m.vram ? `${m.vram} GB` : ""
-    const aa = m.aa != null ? `${m.aa} AA` : ""
+    const aa = m.aaLabel || ""
     return `<a href="${m.href}" class="rec-card">
       <span class="rec-grade" style="color:${gi.color}">${gi.letter}</span>
       <span class="rec-name">${companyLogoHTML}<span class="rec-name-text">${m.name}</span></span>

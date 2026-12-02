@@ -570,6 +570,21 @@ export function serializeModel(model: AIModel) {
     lineage: model.lineage ?? null,
     supersededBy: getLineageSuccessor(model, models)?.id ?? null,
     intelligenceIndex: getAaBenchmark(model.id)?.intelligence ?? null,
+    benchmark: (() => {
+      const b = getAaBenchmark(model.id);
+      if (!b) return null;
+      return {
+        score: b.score,
+        normalizedScore: b.normalizedScore,
+        modality: b.modality,
+        name: b.benchmarkName,
+        badge: b.badge,
+        source: b.source,
+        url: b.aaUrl,
+        ...(b.preliminary ? { preliminary: true } : {}),
+        ...(b.secondary ? { secondary: b.secondary } : {}),
+      };
+    })(),
     quants: model.quants,
   };
 }

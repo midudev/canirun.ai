@@ -7,7 +7,7 @@ import { getLicenseSlug, LICENSE_BY_ID } from "@/data/licenses"
 import ollamaReadmes from "@/data/ollama-readmes.json"
 import Footer from "@/components/Footer.astro"
 import { VRAM_PAGES } from "@/lib/seo-pages"
-import { AA_BENCHMARKS, getAaBenchmark } from "@/data/aa-benchmarks"
+import { formatBenchmarkScore, getAaBenchmark } from "@/data/aa-benchmarks"
 import IconMoe from "@/icons/moe.svg"
 import IconTool from "@/icons/tool.svg"
 import IconThinking from "@/icons/thinking.svg"
@@ -718,10 +718,19 @@ const modelFaqs = [
                 class="block rounded-lg border border-edge bg-surface-card/30 p-4 transition-colors hover:border-accent/40"
               >
                 <p class="font-pixel text-3xl leading-none text-primary">
-                  {aa.intelligence}
+                  {formatBenchmarkScore(aa)}
+                  {aa.badge === "Elo" ? (
+                    <span class="ml-1.5 font-mono text-sm font-normal text-muted">
+                      Elo
+                    </span>
+                  ) : aa.badge === "GPQA" || aa.badge === "VBench" || aa.badge === "HLE" || aa.badge === "HumanEval" ? (
+                    <span class="ml-0.5 font-mono text-base font-normal text-muted">
+                      %
+                    </span>
+                  ) : null}
                   {aa.preliminary && (
                     <abbr
-                      title="Preliminary score from Artificial Analysis"
+                      title="Preliminary or alternate-version score"
                       class="ml-0.5 text-lg text-muted no-underline"
                     >
                       *
@@ -729,7 +738,7 @@ const modelFaqs = [
                   )}
                 </p>
                 <p class="mt-2 font-mono text-[11px] leading-relaxed text-secondary">
-                  Artificial Analysis Intelligence Index {AA_BENCHMARKS.version}
+                  {aa.benchmarkName}
                 </p>
                 {aa.preliminary && (
                   <p class="mt-1 font-mono text-[11px] text-muted">
@@ -737,15 +746,34 @@ const modelFaqs = [
                   </p>
                 )}
               </a>
+              {aa.secondary && (
+                <a
+                  href={aa.secondary.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="mt-2 block rounded-lg border border-edge/70 bg-surface-card/20 px-4 py-3 transition-colors hover:border-accent/40"
+                >
+                  <div class="flex items-baseline justify-between gap-2">
+                    <span class="font-mono text-[11px] text-secondary">
+                      {aa.secondary.index}
+                    </span>
+                    <span class="font-mono text-sm font-medium text-primary">
+                      {aa.secondary.unit === "Elo"
+                        ? `${Math.round(aa.secondary.score)} Elo`
+                        : aa.secondary.score}
+                    </span>
+                  </div>
+                </a>
+              )}
               <p class="mt-2 font-mono text-[11px] text-muted">
                 Source:{" "}
                 <a
-                  href="https://artificialanalysis.ai"
+                  href={aa.aaUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   class="underline decoration-current/30 underline-offset-2 hover:text-primary hover:decoration-current"
                 >
-                  Artificial Analysis
+                  {aa.source}
                 </a>
               </p>
               <p class="mt-1 text-[11px] leading-relaxed text-muted">

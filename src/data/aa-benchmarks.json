@@ -1,190 +1,1839 @@
 {
-  "source": "Artificial Analysis",
-  "index": "Intelligence Index",
-  "version": "v4.1.1",
-  "retrievedAt": "2026-08-20",
+  "source": "Artificial Analysis, Jev Decision Index & VBench",
+  "index": "Reference Benchmarks",
+  "version": "2026-12",
+  "retrievedAt": "2026-12-02",
   "sourceUrl": "https://artificialanalysis.ai/leaderboards/models",
+  "benchmarks": {
+    "text": {
+      "name": "GPQA Diamond",
+      "badge": "GPQA",
+      "unit": "%",
+      "source": "Artificial Analysis",
+      "url": "https://artificialanalysis.ai/evaluations/gpqa-diamond"
+    },
+    "image": {
+      "name": "AA Image Arena (T2I)",
+      "badge": "Elo",
+      "unit": "Elo",
+      "source": "Artificial Analysis",
+      "url": "https://artificialanalysis.ai/image/leaderboard/text-to-image"
+    },
+    "video": {
+      "name": "VBench",
+      "badge": "VBench",
+      "unit": "%",
+      "source": "VBench",
+      "url": "https://huggingface.co/spaces/Vchitect/VBench_Leaderboard"
+    },
+    "decision": {
+      "name": "Jev Decision Index 0.4.1",
+      "badge": "DI",
+      "unit": "pts",
+      "source": "Jev Decision Index",
+      "url": "https://huggingface.co/spaces/multimodalart/jev-decision-index"
+    }
+  },
   "models": {
+    "kimi-k3.1-pro": {
+      "score": 94.2,
+      "normalizedScore": 94.2,
+      "intelligence": 94.2,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Moonshot AI",
+      "aaName": "Kimi K3.1 Pro",
+      "aaUrl": "https://huggingface.co/moonshotai/Kimi-K3.1-Pro",
+      "secondary": {
+        "score": 46.6,
+        "index": "Artificial Analysis Intelligence Index v5.0.2",
+        "source": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/models/kimi-k3-1-pro"
+      }
+    },
+    "minimax-m3.1-flash": {
+      "score": 29.1,
+      "normalizedScore": 94,
+      "intelligence": 29.1,
+      "modality": "text",
+      "badge": "AA",
+      "benchmarkName": "AA Intelligence Index v5.0.2",
+      "source": "Artificial Analysis",
+      "aaName": "MiniMax-M3.1-Flash",
+      "aaUrl": "https://artificialanalysis.ai/models/minimax-m3-1-flash"
+    },
     "kimi-k3": {
-      "intelligence": 60,
-      "aaName": "Kimi K3 (max)",
+      "score": 93.5,
+      "normalizedScore": 93.5,
+      "intelligence": 93.5,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "kimi-k3",
       "aaUrl": "https://artificialanalysis.ai/models/kimi-k3"
     },
     "qwen3.8-2.4t-a95b": {
-      "intelligence": 58,
+      "score": 93.5,
+      "normalizedScore": 93.5,
+      "intelligence": 93.5,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
       "aaName": "Qwen3.8 2.4T A95B",
       "aaUrl": "https://artificialanalysis.ai/models/qwen3-8-2-4t-a95b"
     },
-    "glm-5.2": {
-      "intelligence": 53,
-      "aaName": "GLM-5.2 (max)",
-      "aaUrl": "https://artificialanalysis.ai/models/glm-5-2"
+    "minimax-m3": {
+      "score": 92.9,
+      "normalizedScore": 92.9,
+      "intelligence": 92.9,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "MiniMax-M3",
+      "aaUrl": "https://artificialanalysis.ai/models/minimax-m3",
+      "secondary": {
+        "score": 19,
+        "index": "Artificial Analysis Intelligence Index v5.0.2",
+        "source": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/models/minimax-m3"
+      }
+    },
+    "deepseek-v4-pro": {
+      "score": 92.8,
+      "normalizedScore": 92.8,
+      "intelligence": 92.8,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "DeepSeek V4 Pro 0813",
+      "aaUrl": "https://artificialanalysis.ai/models/deepseek-v4-pro",
+      "secondary": {
+        "score": 23.1,
+        "index": "Artificial Analysis Intelligence Index v5.0.2",
+        "source": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/models/deepseek-v4-pro"
+      }
+    },
+    "qwen3.8-flash-next": {
+      "score": 92.3,
+      "normalizedScore": 92.3,
+      "intelligence": 92.3,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "Qwen3.8-Flash-Next",
+      "aaUrl": "https://artificialanalysis.ai/models/qwen3-8-flash-next",
+      "secondary": {
+        "score": 28.5,
+        "index": "Artificial Analysis Intelligence Index v5.0.2",
+        "source": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/models/qwen3-8-flash-next"
+      }
+    },
+    "deepseek-v4.1-flash": {
+      "score": 92.2,
+      "normalizedScore": 92.2,
+      "intelligence": 92.2,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Moonshot AI / DeepSeek",
+      "aaName": "DeepSeek V4.1 Flash 1017",
+      "aaUrl": "https://artificialanalysis.ai/models/deepseek-v4-1-flash-1017",
+      "secondary": {
+        "score": 32.4,
+        "index": "Artificial Analysis Intelligence Index v5.0.2",
+        "source": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/models/deepseek-v4-1-flash-1017"
+      }
+    },
+    "glm-5.3": {
+      "score": 91.7,
+      "normalizedScore": 91.7,
+      "intelligence": 91.7,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "GLM-5.3",
+      "aaUrl": "https://artificialanalysis.ai/models/glm-5-3",
+      "secondary": {
+        "score": 31.6,
+        "index": "Artificial Analysis Intelligence Index v5.0.2",
+        "source": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/models/glm-5-3"
+      }
+    },
+    "glm-5.3-flash": {
+      "score": 91.2,
+      "normalizedScore": 91.2,
+      "intelligence": 91.2,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "GLM-5.3-Flash",
+      "aaUrl": "https://artificialanalysis.ai/models/glm-5-3-flash",
+      "secondary": {
+        "score": 27.7,
+        "index": "Artificial Analysis Intelligence Index v5.0.2",
+        "source": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/models/glm-5-3-flash"
+      }
+    },
+    "kimi-k2.6": {
+      "score": 91.1,
+      "normalizedScore": 91.1,
+      "intelligence": 91.1,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "kimi-k2-6",
+      "aaUrl": "https://artificialanalysis.ai/models/kimi-k2-6"
     },
     "qwen3.8-27b": {
-      "intelligence": 52,
+      "score": 90.5,
+      "normalizedScore": 90.5,
+      "intelligence": 90.5,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
       "aaName": "Qwen3.8 27B",
-      "aaUrl": "https://artificialanalysis.ai/models/qwen3-8-27b"
+      "aaUrl": "https://artificialanalysis.ai/models/qwen3-8-27b",
+      "secondary": {
+        "score": 20.1,
+        "index": "Artificial Analysis Intelligence Index v5.0.2",
+        "source": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/models/qwen3-8-27b"
+      }
     },
-    "minimax-m3": {
-      "intelligence": 45,
-      "aaName": "MiniMax-M3",
-      "aaUrl": "https://artificialanalysis.ai/models/minimax-m3"
+    "mistral-large-4": {
+      "score": 90,
+      "normalizedScore": 90,
+      "intelligence": 90,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Mistral AI / Epoch AI",
+      "aaName": "Mistral Large 4",
+      "aaUrl": "https://artificialanalysis.ai/models/mistral-large-4",
+      "preliminary": true,
+      "secondary": {
+        "score": 26.1,
+        "index": "Artificial Analysis Intelligence Index v5.0.2",
+        "source": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/models/mistral-large-4"
+      }
     },
     "hy3": {
-      "intelligence": 42,
-      "aaName": "Hy3",
+      "score": 89.7,
+      "normalizedScore": 89.7,
+      "intelligence": 89.7,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "hy3",
       "aaUrl": "https://artificialanalysis.ai/models/hy3"
     },
-    "qwen3.6-27b": {
-      "intelligence": 38,
-      "aaName": "Qwen3.6 27B",
-      "aaUrl": "https://artificialanalysis.ai/models/qwen3-6-27b"
+    "kimi-k2.7-code": {
+      "score": 89.6,
+      "normalizedScore": 89.6,
+      "intelligence": 89.6,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "Kimi K2.7 Code",
+      "aaUrl": "https://artificialanalysis.ai/models/kimi-k2-7-code"
     },
-    "muse-glimmer-30b": {
-      "intelligence": 35,
-      "aaName": "Muse Glimmer (high)",
-      "aaUrl": "https://artificialanalysis.ai/models/muse-glimmer"
+    "glm-5.2": {
+      "score": 89.5,
+      "normalizedScore": 89.5,
+      "intelligence": 89.5,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "glm-5-2",
+      "aaUrl": "https://artificialanalysis.ai/models/glm-5-2"
     },
-    "longcat-2.0": {
-      "intelligence": 34,
-      "aaName": "LongCat 2.0",
-      "aaUrl": "https://artificialanalysis.ai/models/longcat-2-0"
+    "deepseek-v4-flash": {
+      "score": 89.4,
+      "normalizedScore": 89.4,
+      "intelligence": 89.4,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "deepseek-v4-flash-0420",
+      "aaUrl": "https://artificialanalysis.ai/models/deepseek-v4-flash-0420"
     },
     "qwen3.5-397b-a17b": {
-      "intelligence": 34,
+      "score": 89.3,
+      "normalizedScore": 89.3,
+      "intelligence": 89.3,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
       "aaName": "Qwen3.5 397B A17B",
       "aaUrl": "https://artificialanalysis.ai/models/qwen3-5-397b-a17b"
     },
+    "ornith-1.5-35b-a3b": {
+      "score": 89.2,
+      "normalizedScore": 89.2,
+      "intelligence": 89.2,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "DeepReinforce",
+      "aaName": "Ornith-1.5-35B-A3B",
+      "aaUrl": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B"
+    },
+    "muse-spark-open": {
+      "score": 89,
+      "normalizedScore": 89,
+      "intelligence": 89,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "Muse Spark Open",
+      "aaUrl": "https://artificialanalysis.ai/models/muse-spark-open",
+      "secondary": {
+        "score": 24.9,
+        "index": "Artificial Analysis Intelligence Index v5.0.2",
+        "source": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/models/muse-spark-open"
+      }
+    },
+    "inkling-2-mini": {
+      "score": 86.9,
+      "normalizedScore": 86.9,
+      "intelligence": 86.9,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Thinking Machines",
+      "aaName": "Inkling 2 Mini",
+      "aaUrl": "https://artificialanalysis.ai/models/inkling-2-mini",
+      "secondary": {
+        "score": 20.1,
+        "index": "Artificial Analysis Intelligence Index v5.0.2",
+        "source": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/models/inkling-2-mini"
+      }
+    },
+    "glm-5.1": {
+      "score": 86.8,
+      "normalizedScore": 86.8,
+      "intelligence": 86.8,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "glm-5-1",
+      "aaUrl": "https://artificialanalysis.ai/models/glm-5-1"
+    },
+    "ornith-1.5-9b": {
+      "score": 86.4,
+      "normalizedScore": 86.4,
+      "intelligence": 86.4,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "DeepReinforce",
+      "aaName": "Ornith-1.5-9B",
+      "aaUrl": "https://huggingface.co/ornith-ai/Ornith-1.5-9B"
+    },
+    "nemotron-3.5-bolt-74b-a9b": {
+      "score": 86.4,
+      "normalizedScore": 86.4,
+      "intelligence": 86.4,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "NVIDIA",
+      "aaName": "NVIDIA Nemotron 3.5 Bolt 74B-A9B",
+      "aaUrl": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB"
+    },
+    "ornith-1.0-35b": {
+      "score": 86.2,
+      "normalizedScore": 86.2,
+      "intelligence": 86.2,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "DeepReinforce",
+      "aaName": "Ornith-1.0-35B-A3B",
+      "aaUrl": "https://huggingface.co/deepreinforce-ai/Ornith-1.0-35B"
+    },
+    "qwen3.5-27b": {
+      "score": 85.8,
+      "normalizedScore": 85.8,
+      "intelligence": 85.8,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "qwen3-5-27b",
+      "aaUrl": "https://artificialanalysis.ai/models/qwen3-5-27b"
+    },
+    "bonsai-27b": {
+      "score": 85.8,
+      "normalizedScore": 85.8,
+      "intelligence": 85.8,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Prism ML",
+      "aaName": "Bonsai 27B",
+      "aaUrl": "https://huggingface.co/prism-ml/Bonsai-27B-gguf"
+    },
+    "gemma4-31b-it": {
+      "score": 85.7,
+      "normalizedScore": 85.7,
+      "intelligence": 85.7,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "Gemma 4 31B",
+      "aaUrl": "https://artificialanalysis.ai/models/gemma-4-31b",
+      "secondary": {
+        "score": 4.4,
+        "index": "Artificial Analysis Intelligence Index v5.0.2",
+        "source": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/models/gemma-4-31b"
+      }
+    },
+    "gemma4-31b": {
+      "score": 85.7,
+      "normalizedScore": 85.7,
+      "intelligence": 85.7,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "Gemma 4 31B",
+      "aaUrl": "https://artificialanalysis.ai/models/gemma-4-31b",
+      "secondary": {
+        "score": 4.4,
+        "index": "Artificial Analysis Intelligence Index v5.0.2",
+        "source": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/models/gemma-4-31b"
+      }
+    },
     "qwen3.5-122b-a10b": {
-      "intelligence": 33,
+      "score": 85.7,
+      "normalizedScore": 85.7,
+      "intelligence": 85.7,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
       "aaName": "Qwen3.5 122B A10B",
       "aaUrl": "https://artificialanalysis.ai/models/qwen3-5-122b-a10b"
     },
+    "qwen3.5-35b-a3b": {
+      "score": 84.5,
+      "normalizedScore": 84.5,
+      "intelligence": 84.5,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "qwen3-5-35b-a3b",
+      "aaUrl": "https://artificialanalysis.ai/models/qwen3-5-35b-a3b"
+    },
+    "qwen3.6-27b": {
+      "score": 84.2,
+      "normalizedScore": 84.2,
+      "intelligence": 84.2,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "qwen3-6-27b",
+      "aaUrl": "https://artificialanalysis.ai/models/qwen3-6-27b"
+    },
     "qwen3.6-35b-a3b": {
-      "intelligence": 32,
+      "score": 84.1,
+      "normalizedScore": 84.1,
+      "intelligence": 84.1,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
       "aaName": "Qwen3.6 35B A3B",
       "aaUrl": "https://artificialanalysis.ai/models/qwen3-6-35b-a3b"
     },
-    "gemma4-31b-it": {
-      "intelligence": 30,
-      "aaName": "Gemma 4 31B",
-      "aaUrl": "https://artificialanalysis.ai/models/gemma-4-31b"
+    "agents-a1": {
+      "score": 47.6,
+      "normalizedScore": 84,
+      "intelligence": 47.6,
+      "modality": "text",
+      "badge": "HLE",
+      "benchmarkName": "Humanity's Last Exam (w/ tools)",
+      "source": "InternScience",
+      "aaName": "Agents-A1 35B-A3B",
+      "aaUrl": "https://huggingface.co/InternScience/Agents-A1"
     },
-    "gemma4-26b-a4b-it": {
-      "intelligence": 26,
-      "aaName": "Gemma 4 26B A4B",
-      "aaUrl": "https://artificialanalysis.ai/models/gemma-4-26b-a4b"
+    "deepseek-v3.2": {
+      "score": 84,
+      "normalizedScore": 84,
+      "intelligence": 84,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "deepseek-v3-2",
+      "aaUrl": "https://artificialanalysis.ai/models/deepseek-v3-2"
     },
-    "gpt-oss-120b": {
-      "intelligence": 24,
-      "aaName": "gpt-oss-120b (high)",
-      "aaUrl": "https://artificialanalysis.ai/models/gpt-oss-120b"
+    "mimo-v2.6-flash": {
+      "score": 83.7,
+      "normalizedScore": 83.7,
+      "intelligence": 83.7,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Xiaomi",
+      "aaName": "MiMo-V2.6-Flash",
+      "aaUrl": "https://artificialanalysis.ai/models/mimo-v2-6-flash",
+      "preliminary": true,
+      "secondary": {
+        "score": 26.8,
+        "index": "Artificial Analysis Intelligence Index v5.0.2",
+        "source": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/models/mimo-v2-6-flash"
+      }
+    },
+    "muse-glimmer-30b": {
+      "score": 83.5,
+      "normalizedScore": 83.5,
+      "intelligence": 83.5,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "Muse Glimmer",
+      "aaUrl": "https://artificialanalysis.ai/models/muse-glimmer",
+      "secondary": {
+        "score": 6.3,
+        "index": "Artificial Analysis Intelligence Index v5.0.2",
+        "source": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/models/muse-glimmer"
+      }
+    },
+    "ornith-1.0-9b": {
+      "score": 82.5,
+      "normalizedScore": 82.5,
+      "intelligence": 82.5,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "DeepReinforce",
+      "aaName": "Ornith-1.0-9B",
+      "aaUrl": "https://huggingface.co/deepreinforce-ai/Ornith-1.0-9B"
+    },
+    "glm-5": {
+      "score": 82,
+      "normalizedScore": 82,
+      "intelligence": 82,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "glm-5",
+      "aaUrl": "https://artificialanalysis.ai/models/glm-5"
+    },
+    "ornith-1.5-122b": {
+      "score": 81.2,
+      "normalizedScore": 81.2,
+      "intelligence": 81.2,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "DeepReinforce",
+      "aaName": "Ornith-1.5-122B",
+      "aaUrl": "https://huggingface.co/ornith-ai/Ornith-1.5-122B"
     },
     "qwen3.5-9b": {
-      "intelligence": 22,
+      "score": 80.6,
+      "normalizedScore": 80.6,
+      "intelligence": 80.6,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
       "aaName": "Qwen3.5 9B",
       "aaUrl": "https://artificialanalysis.ai/models/qwen3-5-9b"
     },
-    "gemma4-12b-it": {
-      "intelligence": 22,
-      "aaName": "Gemma 4 12B",
-      "aaUrl": "https://artificialanalysis.ai/models/gemma-4-12b",
-      "preliminary": true
+    "gemma4-26b-a4b-it": {
+      "score": 79.2,
+      "normalizedScore": 79.2,
+      "intelligence": 79.2,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "Gemma 4 26B A4B",
+      "aaUrl": "https://artificialanalysis.ai/models/gemma-4-26b-a4b",
+      "secondary": {
+        "score": 4,
+        "index": "Artificial Analysis Intelligence Index v5.0.2",
+        "source": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/models/gemma-4-26b-a4b"
+      }
     },
-    "mistral-small-4-119b": {
-      "intelligence": 20,
-      "aaName": "Mistral Small 4",
-      "aaUrl": "https://artificialanalysis.ai/models/mistral-small-4"
+    "gpt-oss-120b": {
+      "score": 78.2,
+      "normalizedScore": 78.2,
+      "intelligence": 78.2,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "gpt-oss-120b",
+      "aaUrl": "https://artificialanalysis.ai/models/gpt-oss-120b",
+      "secondary": {
+        "score": 3.8,
+        "index": "Artificial Analysis Intelligence Index v5.0.2",
+        "source": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/models/gpt-oss-120b"
+      }
+    },
+    "glm-4.6": {
+      "score": 78,
+      "normalizedScore": 78,
+      "intelligence": 78,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "glm-4-6",
+      "aaUrl": "https://artificialanalysis.ai/models/glm-4-6"
+    },
+    "longcat-2.0": {
+      "score": 78,
+      "normalizedScore": 78,
+      "intelligence": 78,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "LongCat 2.0",
+      "aaUrl": "https://artificialanalysis.ai/models/longcat-2-0"
+    },
+    "qwen3-vl-235b-a22b": {
+      "score": 77.2,
+      "normalizedScore": 77.2,
+      "intelligence": 77.2,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "qwen3-vl-235b-a22b",
+      "aaUrl": "https://artificialanalysis.ai/models/qwen3-vl-235b-a22b"
     },
     "qwen3.5-4b": {
-      "intelligence": 20,
+      "score": 77.1,
+      "normalizedScore": 77.1,
+      "intelligence": 77.1,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
       "aaName": "Qwen3.5 4B",
-      "aaUrl": "https://artificialanalysis.ai/models/qwen3-5-4b",
-      "preliminary": true
+      "aaUrl": "https://artificialanalysis.ai/models/qwen3-5-4b"
     },
-    "gpt-oss-20b": {
-      "intelligence": 15,
-      "aaName": "gpt-oss-20b (high)",
-      "aaUrl": "https://artificialanalysis.ai/models/gpt-oss-20b"
+    "mistral-small-4-119b": {
+      "score": 76.9,
+      "normalizedScore": 76.9,
+      "intelligence": 76.9,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "Mistral Small 4",
+      "aaUrl": "https://artificialanalysis.ai/models/mistral-small-4",
+      "secondary": {
+        "score": 4.3,
+        "index": "Artificial Analysis Intelligence Index v5.0.2",
+        "source": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/models/mistral-small-4"
+      }
+    },
+    "qwen3-next-80b-a3b": {
+      "score": 75.9,
+      "normalizedScore": 75.9,
+      "intelligence": 75.9,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "Qwen3 Next 80B A3B (Reasoning)",
+      "aaUrl": "https://artificialanalysis.ai/models/qwen3-next-80b-a3b"
     },
     "nemotron-nano-30b": {
-      "intelligence": 15,
-      "aaName": "NVIDIA Nemotron 3 Nano 30B A3B (Reasoning)",
-      "aaUrl": "https://artificialanalysis.ai/models/nvidia-nemotron-3-nano-30b-a3b-reasoning"
+      "score": 75.7,
+      "normalizedScore": 75.7,
+      "intelligence": 75.7,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "NVIDIA Nemotron 3 Nano 30B A3B",
+      "aaUrl": "https://artificialanalysis.ai/models/nvidia-nemotron-3-nano-30b-a3b"
+    },
+    "north-mini-code-1.0": {
+      "score": 75.7,
+      "normalizedScore": 75.7,
+      "intelligence": 75.7,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "North Mini Code",
+      "aaUrl": "https://artificialanalysis.ai/models/north-mini-code",
+      "secondary": {
+        "score": 3.4,
+        "index": "Artificial Analysis Intelligence Index v5.0.2",
+        "source": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/models/north-mini-code"
+      }
+    },
+    "gemma4-12b-it": {
+      "score": 75.3,
+      "normalizedScore": 75.3,
+      "intelligence": 75.3,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "Gemma 4 12B",
+      "aaUrl": "https://artificialanalysis.ai/models/gemma-4-12b"
+    },
+    "lfm2.5-24b-a2b": {
+      "score": 74.4,
+      "normalizedScore": 74.4,
+      "intelligence": 74.4,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Liquid AI",
+      "aaName": "LFM2.5-24B-A2B",
+      "aaUrl": "https://huggingface.co/LiquidAI/LFM2.5-24B-A2B"
+    },
+    "nemotron-3.5-lightning-30b-a3b": {
+      "score": 74.3,
+      "normalizedScore": 74.3,
+      "intelligence": 74.3,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "Nemotron 3.5 Lightning",
+      "aaUrl": "https://artificialanalysis.ai/models/nemotron-3-5-lightning",
+      "secondary": {
+        "score": 5.5,
+        "index": "Artificial Analysis Intelligence Index v5.0.2",
+        "source": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/models/nemotron-3-5-lightning"
+      }
+    },
+    "qwen3-coder-next-80b-a3b": {
+      "score": 73.7,
+      "normalizedScore": 73.7,
+      "intelligence": 73.7,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "Qwen3 Coder Next",
+      "aaUrl": "https://artificialanalysis.ai/models/qwen3-coder-next"
+    },
+    "glm-4.5-air": {
+      "score": 73.3,
+      "normalizedScore": 73.3,
+      "intelligence": 73.3,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "glm-4-5-air",
+      "aaUrl": "https://artificialanalysis.ai/models/glm-4-5-air"
+    },
+    "qwen3-vl-30b-a3b": {
+      "score": 72,
+      "normalizedScore": 72,
+      "intelligence": 72,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "qwen3-vl-30b-a3b",
+      "aaUrl": "https://artificialanalysis.ai/models/qwen3-vl-30b-a3b"
+    },
+    "deepseek-r1": {
+      "score": 70.8,
+      "normalizedScore": 70.8,
+      "intelligence": 70.8,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "deepseek-r1-0120",
+      "aaUrl": "https://artificialanalysis.ai/models/deepseek-r1-0120"
+    },
+    "qwen3-235b-a22b": {
+      "score": 70,
+      "normalizedScore": 70,
+      "intelligence": 70,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "qwen3-235b-a22b-instruct",
+      "aaUrl": "https://artificialanalysis.ai/models/qwen3-235b-a22b-instruct"
+    },
+    "spark-x2.6-4b": {
+      "score": 69.9,
+      "normalizedScore": 69.9,
+      "intelligence": 69.9,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "SparkLLM",
+      "aaName": "Spark-X2.6-4B",
+      "aaUrl": "https://huggingface.co/XHToken/Spark-X2.6-4B"
+    },
+    "gpt-oss-20b": {
+      "score": 68.8,
+      "normalizedScore": 68.8,
+      "intelligence": 68.8,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "gpt-oss-20b",
+      "aaUrl": "https://artificialanalysis.ai/models/gpt-oss-20b"
     },
     "llama4-maverick-17b-128e": {
-      "intelligence": 14,
+      "score": 67.1,
+      "normalizedScore": 67.1,
+      "intelligence": 67.1,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
       "aaName": "Llama 4 Maverick",
       "aaUrl": "https://artificialanalysis.ai/models/llama-4-maverick"
     },
     "diffusiongemma-26b-a4b-it": {
-      "intelligence": 13,
+      "score": 66.9,
+      "normalizedScore": 66.9,
+      "intelligence": 66.9,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
       "aaName": "DiffusionGemma 26B A4B",
-      "aaUrl": "https://artificialanalysis.ai/models/diffusiongemma-26b-a4b",
-      "preliminary": true
+      "aaUrl": "https://artificialanalysis.ai/models/diffusiongemma-26b-a4b"
     },
-    "gemma4-e4b-it": {
-      "intelligence": 12,
-      "aaName": "Gemma 4 E4B",
-      "aaUrl": "https://artificialanalysis.ai/models/gemma-4-e4b",
-      "preliminary": true
+    "qwen3-32b": {
+      "score": 66.8,
+      "normalizedScore": 66.8,
+      "intelligence": 66.8,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "qwen3-32b-instruct",
+      "aaUrl": "https://artificialanalysis.ai/models/qwen3-32b-instruct"
     },
-    "ministral-3-14b": {
-      "intelligence": 11,
-      "aaName": "Ministral 3 14B",
-      "aaUrl": "https://artificialanalysis.ai/models/ministral-3-14b"
+    "mellum-2.1-12b-a2.5b": {
+      "score": 64.6,
+      "normalizedScore": 64.6,
+      "intelligence": 64.6,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "JetBrains",
+      "aaName": "Mellum2.1-12B-A2.5B-Thinking",
+      "aaUrl": "https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Thinking"
+    },
+    "lfm3-1.7b": {
+      "score": 63.4,
+      "normalizedScore": 63.4,
+      "intelligence": 63.4,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Liquid AI",
+      "aaName": "LFM3-1.7B",
+      "aaUrl": "https://huggingface.co/LiquidAI/LFM3-1.7B",
+      "secondary": {
+        "score": 6,
+        "index": "Artificial Analysis Intelligence Index v5.0.2",
+        "source": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/models/lfm3-1-7b"
+      }
+    },
+    "qwen3-coder-480b": {
+      "score": 61.8,
+      "normalizedScore": 61.8,
+      "intelligence": 61.8,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "qwen3-coder-480b-a35b-instruct",
+      "aaUrl": "https://artificialanalysis.ai/models/qwen3-coder-480b-a35b-instruct"
+    },
+    "qwen3-30b-a3b": {
+      "score": 61.6,
+      "normalizedScore": 61.6,
+      "intelligence": 61.6,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "qwen3-30b-a3b-instruct",
+      "aaUrl": "https://artificialanalysis.ai/models/qwen3-30b-a3b-instruct"
+    },
+    "deepseek-r1-32b": {
+      "score": 61.5,
+      "normalizedScore": 61.5,
+      "intelligence": 61.5,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "deepseek-r1-distill-qwen-32b",
+      "aaUrl": "https://artificialanalysis.ai/models/deepseek-r1-distill-qwen-32b"
+    },
+    "qwen3-14b": {
+      "score": 60.4,
+      "normalizedScore": 60.4,
+      "intelligence": 60.4,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "qwen3-14b-instruct",
+      "aaUrl": "https://artificialanalysis.ai/models/qwen3-14b-instruct"
+    },
+    "qwen3-8b": {
+      "score": 58.9,
+      "normalizedScore": 58.9,
+      "intelligence": 58.9,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "qwen3-8b-instruct",
+      "aaUrl": "https://artificialanalysis.ai/models/qwen3-8b-instruct"
     },
     "llama4-scout-17b": {
-      "intelligence": 10,
+      "score": 58.7,
+      "normalizedScore": 58.7,
+      "intelligence": 58.7,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
       "aaName": "Llama 4 Scout",
       "aaUrl": "https://artificialanalysis.ai/models/llama-4-scout"
     },
-    "gemma4-e2b-it": {
-      "intelligence": 10,
-      "aaName": "Gemma 4 E2B",
-      "aaUrl": "https://artificialanalysis.ai/models/gemma-4-e2b",
-      "preliminary": true
+    "qwen3-vl-8b": {
+      "score": 57.9,
+      "normalizedScore": 57.9,
+      "intelligence": 57.9,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "qwen3-vl-8b",
+      "aaUrl": "https://artificialanalysis.ai/models/qwen3-vl-8b"
     },
-    "llama3.3-70b": {
-      "intelligence": 9,
-      "aaName": "Llama 3.3 70B",
-      "aaUrl": "https://artificialanalysis.ai/models/llama-3-3-70b",
-      "preliminary": true
+    "gemma4-e4b-it": {
+      "score": 57.6,
+      "normalizedScore": 57.6,
+      "intelligence": 57.6,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "Gemma 4 E4B",
+      "aaUrl": "https://artificialanalysis.ai/models/gemma-4-e4b",
+      "secondary": {
+        "score": 4.8,
+        "index": "Artificial Analysis Intelligence Index v5.0.2",
+        "source": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/models/gemma-4-e4b"
+      }
+    },
+    "phi-4-14b": {
+      "score": 57.5,
+      "normalizedScore": 57.5,
+      "intelligence": 57.5,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "Phi-4",
+      "aaUrl": "https://artificialanalysis.ai/models/phi-4"
+    },
+    "ministral-3-14b": {
+      "score": 57.2,
+      "normalizedScore": 57.2,
+      "intelligence": 57.2,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "Ministral 3 14B",
+      "aaUrl": "https://artificialanalysis.ai/models/ministral-3-14b"
     },
     "nemotron-nano-9b": {
-      "intelligence": 9,
+      "score": 57,
+      "normalizedScore": 57,
+      "intelligence": 57,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
       "aaName": "NVIDIA Nemotron Nano 9B V2",
-      "aaUrl": "https://artificialanalysis.ai/models/nvidia-nemotron-nano-9b-v2-reasoning",
-      "preliminary": true
+      "aaUrl": "https://artificialanalysis.ai/models/nvidia-nemotron-nano-9b-v2"
+    },
+    "nemotron-3.5-bolt-e4b": {
+      "score": 55.8,
+      "normalizedScore": 55.8,
+      "intelligence": 55.8,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "Nemotron 3.5 Bolt E4B (Q4_K_M)",
+      "aaUrl": "https://artificialanalysis.ai/models/nemotron-3-5-bolt-e4b-q4km"
+    },
+    "devstral-small-2-24b": {
+      "score": 53.2,
+      "normalizedScore": 53.2,
+      "intelligence": 53.2,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "devstral-small-2",
+      "aaUrl": "https://artificialanalysis.ai/models/devstral-small-2"
+    },
+    "phi-4-mini-reasoning": {
+      "score": 52,
+      "normalizedScore": 52,
+      "intelligence": 52,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Microsoft",
+      "aaName": "Phi-4-mini-reasoning",
+      "aaUrl": "https://huggingface.co/microsoft/Phi-4-mini-reasoning"
+    },
+    "qwen3-coder-30b": {
+      "score": 51.6,
+      "normalizedScore": 51.6,
+      "intelligence": 51.6,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "qwen3-coder-30b-a3b-instruct",
+      "aaUrl": "https://artificialanalysis.ai/models/qwen3-coder-30b-a3b-instruct"
+    },
+    "llama3.3-70b": {
+      "score": 49.8,
+      "normalizedScore": 49.8,
+      "intelligence": 49.8,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "Llama 3.3 Instruct 70B",
+      "aaUrl": "https://artificialanalysis.ai/models/llama-3-3-instruct-70b"
+    },
+    "qwen3-vl-4b": {
+      "score": 49.4,
+      "normalizedScore": 49.4,
+      "intelligence": 49.4,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "qwen3-vl-4b",
+      "aaUrl": "https://artificialanalysis.ai/models/qwen3-vl-4b"
+    },
+    "deepseek-r1-7b": {
+      "score": 49.1,
+      "normalizedScore": 49.1,
+      "intelligence": 49.1,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "DeepSeek",
+      "aaName": "DeepSeek-R1-Distill-Qwen-7B",
+      "aaUrl": "https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-7B"
+    },
+    "deepseek-r1-14b": {
+      "score": 48.4,
+      "normalizedScore": 48.4,
+      "intelligence": 48.4,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "deepseek-r1-distill-qwen-14b",
+      "aaUrl": "https://artificialanalysis.ai/models/deepseek-r1-distill-qwen-14b"
+    },
+    "granite-4.1-30b": {
+      "score": 48.1,
+      "normalizedScore": 48.1,
+      "intelligence": 48.1,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "granite-4-1-30b",
+      "aaUrl": "https://artificialanalysis.ai/models/granite-4-1-30b"
+    },
+    "lfm2-24b": {
+      "score": 47.4,
+      "normalizedScore": 47.4,
+      "intelligence": 47.4,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "LFM2 24B A2B",
+      "aaUrl": "https://artificialanalysis.ai/models/lfm2-24b-a2b"
+    },
+    "qwen3.5-2b": {
+      "score": 45.6,
+      "normalizedScore": 45.6,
+      "intelligence": 45.6,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "Qwen3.5 2B",
+      "aaUrl": "https://artificialanalysis.ai/models/qwen3-5-2b"
+    },
+    "mistral-small-24b": {
+      "score": 45.4,
+      "normalizedScore": 45.4,
+      "intelligence": 45.4,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "mistral-small-3-1",
+      "aaUrl": "https://artificialanalysis.ai/models/mistral-small-3-1"
+    },
+    "gemma4-e2b-it": {
+      "score": 43.3,
+      "normalizedScore": 43.3,
+      "intelligence": 43.3,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "Gemma 4 E2B",
+      "aaUrl": "https://artificialanalysis.ai/models/gemma-4-e2b"
+    },
+    "granite-4.1-8b": {
+      "score": 43.3,
+      "normalizedScore": 43.3,
+      "intelligence": 43.3,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "granite-4-1-8b",
+      "aaUrl": "https://artificialanalysis.ai/models/granite-4-1-8b"
+    },
+    "smollm3-3b": {
+      "score": 41.7,
+      "normalizedScore": 41.7,
+      "intelligence": 41.7,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "HuggingFace",
+      "aaName": "SmolLM3-3B (Thinking)",
+      "aaUrl": "https://huggingface.co/HuggingFaceTB/SmolLM3-3B"
     },
     "ministral-3-3b": {
-      "intelligence": 7,
+      "score": 35.8,
+      "normalizedScore": 35.8,
+      "intelligence": 35.8,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
       "aaName": "Ministral 3 3B",
       "aaUrl": "https://artificialanalysis.ai/models/ministral-3-3b"
     },
-    "qwen3.5-2b": {
-      "intelligence": 7,
-      "aaName": "Qwen3.5 2B",
-      "aaUrl": "https://artificialanalysis.ai/models/qwen3-5-2b",
-      "preliminary": true
+    "qwen3-1.7b": {
+      "score": 35.6,
+      "normalizedScore": 35.6,
+      "intelligence": 35.6,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "qwen3-1.7b-instruct",
+      "aaUrl": "https://artificialanalysis.ai/models/qwen3-1.7b-instruct"
+    },
+    "gemma3-12b": {
+      "score": 34.9,
+      "normalizedScore": 34.9,
+      "intelligence": 34.9,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "gemma-3-12b-instruct",
+      "aaUrl": "https://artificialanalysis.ai/models/gemma-3-12b-instruct"
+    },
+    "qwen2.5-coder-7b": {
+      "score": 33.9,
+      "normalizedScore": 33.9,
+      "intelligence": 33.9,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "qwen2-5-coder-7b-instruct",
+      "aaUrl": "https://artificialanalysis.ai/models/qwen2-5-coder-7b-instruct"
+    },
+    "olmo2-32b": {
+      "score": 32.8,
+      "normalizedScore": 32.8,
+      "intelligence": 32.8,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "olmo-2-32b",
+      "aaUrl": "https://artificialanalysis.ai/models/olmo-2-32b"
+    },
+    "granite-4.1-3b": {
+      "score": 31.4,
+      "normalizedScore": 31.4,
+      "intelligence": 31.4,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "granite-4-1-3b",
+      "aaUrl": "https://artificialanalysis.ai/models/granite-4-1-3b"
+    },
+    "glm-4-9b": {
+      "score": 31.4,
+      "normalizedScore": 31.4,
+      "intelligence": 31.4,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Open LLM Leaderboard",
+      "aaName": "THUDM/glm-4-9b-chat",
+      "aaUrl": "https://huggingface.co/spaces/open-llm-leaderboard/open_llm_leaderboard"
+    },
+    "mixtral-8x7b": {
+      "score": 29.2,
+      "normalizedScore": 29.2,
+      "intelligence": 29.2,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "mixtral-8x7b-instruct",
+      "aaUrl": "https://artificialanalysis.ai/models/mixtral-8x7b-instruct"
+    },
+    "gemma3-4b": {
+      "score": 29.1,
+      "normalizedScore": 29.1,
+      "intelligence": 29.1,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "gemma-3-4b-instruct",
+      "aaUrl": "https://artificialanalysis.ai/models/gemma-3-4b-instruct"
+    },
+    "mistral-nemo-12b": {
+      "score": 29,
+      "normalizedScore": 29,
+      "intelligence": 29,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Open LLM Leaderboard",
+      "aaName": "mistralai/Mistral-Nemo-Instruct-2407",
+      "aaUrl": "https://huggingface.co/spaces/open-llm-leaderboard/open_llm_leaderboard"
+    },
+    "ministral-8b": {
+      "score": 28.4,
+      "normalizedScore": 28.4,
+      "intelligence": 28.4,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Open LLM Leaderboard",
+      "aaName": "mistralai/Ministral-8B-Instruct-2410",
+      "aaUrl": "https://huggingface.co/spaces/open-llm-leaderboard/open_llm_leaderboard"
+    },
+    "command-r-35b": {
+      "score": 28.4,
+      "normalizedScore": 28.4,
+      "intelligence": 28.4,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "command-r-03-2024",
+      "aaUrl": "https://artificialanalysis.ai/models/command-r-03-2024"
+    },
+    "llama3.1-8b": {
+      "score": 25.9,
+      "normalizedScore": 25.9,
+      "intelligence": 25.9,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "llama-3-1-instruct-8b",
+      "aaUrl": "https://artificialanalysis.ai/models/llama-3-1-instruct-8b"
+    },
+    "llama3.2-3b": {
+      "score": 25.5,
+      "normalizedScore": 25.5,
+      "intelligence": 25.5,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "llama-3-2-instruct-3b",
+      "aaUrl": "https://artificialanalysis.ai/models/llama-3-2-instruct-3b"
+    },
+    "qwen3-0.6b": {
+      "score": 23.9,
+      "normalizedScore": 23.9,
+      "intelligence": 23.9,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "qwen3-0.6b-instruct",
+      "aaUrl": "https://artificialanalysis.ai/models/qwen3-0.6b-instruct"
+    },
+    "gemma3-1b": {
+      "score": 23.7,
+      "normalizedScore": 23.7,
+      "intelligence": 23.7,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "gemma-3-1b-instruct",
+      "aaUrl": "https://artificialanalysis.ai/models/gemma-3-1b-instruct"
     },
     "qwen3.5-0.8b": {
-      "intelligence": 5,
+      "score": 23.6,
+      "normalizedScore": 23.6,
+      "intelligence": 23.6,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
       "aaName": "Qwen3.5 0.8B",
-      "aaUrl": "https://artificialanalysis.ai/models/qwen3-5-0-8b",
+      "aaUrl": "https://artificialanalysis.ai/models/qwen3-5-0-8b"
+    },
+    "qwen2.5-coder-1.5b": {
+      "score": 70.7,
+      "normalizedScore": 22,
+      "intelligence": 70.7,
+      "modality": "text",
+      "badge": "HumanEval",
+      "benchmarkName": "HumanEval (Pass@1)",
+      "source": "Alibaba",
+      "aaName": "Qwen2.5-Coder-1.5B-Instruct",
+      "aaUrl": "https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct"
+    },
+    "llama3.2-1b": {
+      "score": 19.6,
+      "normalizedScore": 19.6,
+      "intelligence": 19.6,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "llama-3-2-instruct-1b",
+      "aaUrl": "https://artificialanalysis.ai/models/llama-3-2-instruct-1b"
+    },
+    "deepseek-r1-1.5b": {
+      "score": 9.8,
+      "normalizedScore": 9.8,
+      "intelligence": 9.8,
+      "modality": "text",
+      "badge": "GPQA",
+      "benchmarkName": "GPQA Diamond",
+      "source": "Artificial Analysis",
+      "aaName": "deepseek-r1-distill-qwen-1-5b",
+      "aaUrl": "https://artificialanalysis.ai/models/deepseek-r1-distill-qwen-1-5b"
+    },
+    "minimax-h3-image": {
+      "score": 1065,
+      "normalizedScore": 89.5,
+      "intelligence": 1065,
+      "modality": "image",
+      "badge": "Elo",
+      "benchmarkName": "AA Image Arena (T2I)",
+      "source": "Artificial Analysis",
+      "aaName": "H3-Image",
+      "aaUrl": "https://artificialanalysis.ai/image/leaderboard/text-to-image"
+    },
+    "qwen-image-2.1": {
+      "score": 1047,
+      "normalizedScore": 84.1,
+      "intelligence": 1047,
+      "modality": "image",
+      "badge": "Elo",
+      "benchmarkName": "AA Image Arena (T2I)",
+      "source": "Artificial Analysis",
+      "aaName": "Qwen-Image-2.1",
+      "aaUrl": "https://artificialanalysis.ai/image/leaderboard/text-to-image"
+    },
+    "krea-2-turbo": {
+      "score": 1018,
+      "normalizedScore": 75.4,
+      "intelligence": 1018,
+      "modality": "image",
+      "badge": "Elo",
+      "benchmarkName": "AA Image Arena (T2I)",
+      "source": "Artificial Analysis",
+      "aaName": "Krea 2 Medium Turbo",
+      "aaUrl": "https://artificialanalysis.ai/image/model-families/krea-2"
+    },
+    "ideogram-4": {
+      "score": 1002,
+      "normalizedScore": 70.6,
+      "intelligence": 1002,
+      "modality": "image",
+      "badge": "Elo",
+      "benchmarkName": "AA Image Arena (T2I)",
+      "source": "Artificial Analysis",
+      "aaName": "Ideogram 4.0",
+      "aaUrl": "https://artificialanalysis.ai/image/leaderboard/text-to-image"
+    },
+    "flux2-dev": {
+      "score": 1000,
+      "normalizedScore": 70,
+      "intelligence": 1000,
+      "modality": "image",
+      "badge": "Elo",
+      "benchmarkName": "AA Image Arena (T2I)",
+      "source": "Artificial Analysis",
+      "aaName": "FLUX.2 [dev]",
+      "aaUrl": "https://artificialanalysis.ai/image/model-families/flux"
+    },
+    "hunyuan-image-3-instruct": {
+      "score": 983,
+      "normalizedScore": 64.9,
+      "intelligence": 983,
+      "modality": "image",
+      "badge": "Elo",
+      "benchmarkName": "AA Image Arena (T2I)",
+      "source": "Artificial Analysis",
+      "aaName": "HunyuanImage 3.0 Instruct",
+      "aaUrl": "https://artificialanalysis.ai/image/leaderboard/text-to-image"
+    },
+    "z-image-turbo": {
+      "score": 936,
+      "normalizedScore": 50.8,
+      "intelligence": 936,
+      "modality": "image",
+      "badge": "Elo",
+      "benchmarkName": "AA Image Arena (T2I)",
+      "source": "Artificial Analysis",
+      "aaName": "Z-Image Turbo",
+      "aaUrl": "https://artificialanalysis.ai/image/model-families/alibaba"
+    },
+    "hunyuan-image-3": {
+      "score": 933,
+      "normalizedScore": 49.9,
+      "intelligence": 933,
+      "modality": "image",
+      "badge": "Elo",
+      "benchmarkName": "AA Image Arena (T2I)",
+      "source": "Artificial Analysis",
+      "aaName": "HunyuanImage 3.0",
+      "aaUrl": "https://artificialanalysis.ai/image/leaderboard/text-to-image"
+    },
+    "flux2-klein-9b": {
+      "score": 931,
+      "normalizedScore": 49.3,
+      "intelligence": 931,
+      "modality": "image",
+      "badge": "Elo",
+      "benchmarkName": "AA Image Arena (T2I)",
+      "source": "Artificial Analysis",
+      "aaName": "FLUX.2 [klein] 9B",
+      "aaUrl": "https://artificialanalysis.ai/image/model-families/flux"
+    },
+    "ernie-image-turbo": {
+      "score": 914,
+      "normalizedScore": 44.2,
+      "intelligence": 914,
+      "modality": "image",
+      "badge": "Elo",
+      "benchmarkName": "AA Image Arena (T2I)",
+      "source": "Artificial Analysis",
+      "aaName": "ERNIE Image Turbo",
+      "aaUrl": "https://artificialanalysis.ai/image/leaderboard/text-to-image"
+    },
+    "qwen-image-2512": {
+      "score": 911,
+      "normalizedScore": 43.3,
+      "intelligence": 911,
+      "modality": "image",
+      "badge": "Elo",
+      "benchmarkName": "AA Image Arena (T2I)",
+      "source": "Artificial Analysis",
+      "aaName": "Qwen Image",
+      "aaUrl": "https://artificialanalysis.ai/image/model-families/qwen"
+    },
+    "glm-image": {
+      "score": 889,
+      "normalizedScore": 36.7,
+      "intelligence": 889,
+      "modality": "image",
+      "badge": "Elo",
+      "benchmarkName": "AA Image Arena (T2I)",
+      "source": "Artificial Analysis",
+      "aaName": "GLM-Image",
+      "aaUrl": "https://artificialanalysis.ai/image/leaderboard/text-to-image"
+    },
+    "longcat-image": {
+      "score": 861,
+      "normalizedScore": 28.3,
+      "intelligence": 861,
+      "modality": "image",
+      "badge": "Elo",
+      "benchmarkName": "AA Image Arena (T2I)",
+      "source": "Artificial Analysis",
+      "aaName": "LongCat Image",
+      "aaUrl": "https://artificialanalysis.ai/image/leaderboard/text-to-image"
+    },
+    "flux2-klein-4b": {
+      "score": 838,
+      "normalizedScore": 21.4,
+      "intelligence": 838,
+      "modality": "image",
+      "badge": "Elo",
+      "benchmarkName": "AA Image Arena (T2I)",
+      "source": "Artificial Analysis",
+      "aaName": "FLUX.2 [klein] 4B",
+      "aaUrl": "https://artificialanalysis.ai/image/model-families/flux"
+    },
+    "wan2.2-t2v-a14b": {
+      "score": 86.2,
+      "normalizedScore": 86.2,
+      "intelligence": 86.2,
+      "modality": "video",
+      "badge": "VBench",
+      "benchmarkName": "VBench",
+      "source": "VBench",
+      "aaName": "Wan 2.2 T2V A14B",
+      "aaUrl": "https://huggingface.co/spaces/Vchitect/VBench_Leaderboard"
+    },
+    "minimax-h3": {
+      "score": 84.7,
+      "normalizedScore": 84.7,
+      "intelligence": 84.7,
+      "modality": "video",
+      "badge": "VBench",
+      "benchmarkName": "VBench",
+      "source": "VBench",
+      "aaName": "MiniMax H3",
+      "aaUrl": "https://huggingface.co/spaces/Vchitect/VBench_Leaderboard",
+      "secondary": {
+        "score": 1164,
+        "index": "AA Video Arena T2V v2.1",
+        "source": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/video/leaderboard/text-to-video",
+        "unit": "Elo"
+      }
+    },
+    "wan2.2-ti2v-5b": {
+      "score": 84.7,
+      "normalizedScore": 84.7,
+      "intelligence": 84.7,
+      "modality": "video",
+      "badge": "VBench",
+      "benchmarkName": "VBench",
+      "source": "VBench",
+      "aaName": "Wan 2.2 TI2V 5B",
+      "aaUrl": "https://huggingface.co/spaces/Vchitect/VBench_Leaderboard"
+    },
+    "wan2.1-t2v-1.3b": {
+      "score": 83.3,
+      "normalizedScore": 83.3,
+      "intelligence": 83.3,
+      "modality": "video",
+      "badge": "VBench",
+      "benchmarkName": "VBench",
+      "source": "VBench",
+      "aaName": "Wan 2.1 T2V 1.3B",
+      "aaUrl": "https://huggingface.co/spaces/Vchitect/VBench_Leaderboard"
+    },
+    "hunyuan-video-1.5": {
+      "score": 80.1,
+      "normalizedScore": 80.1,
+      "intelligence": 80.1,
+      "modality": "video",
+      "badge": "VBench",
+      "benchmarkName": "VBench",
+      "source": "VBench",
+      "aaName": "HunyuanVideo 1.5",
+      "aaUrl": "https://huggingface.co/spaces/Vchitect/VBench_Leaderboard"
+    },
+    "ltx-2.3": {
+      "score": 74.7,
+      "normalizedScore": 74.7,
+      "intelligence": 74.7,
+      "modality": "video",
+      "badge": "VBench",
+      "benchmarkName": "VBench",
+      "source": "VBench",
+      "aaName": "LTX 2.3",
+      "aaUrl": "https://huggingface.co/spaces/Vchitect/VBench_Leaderboard",
+      "secondary": {
+        "score": 885,
+        "index": "AA Video Arena T2V v2.1",
+        "source": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/video/leaderboard/text-to-video",
+        "unit": "Elo"
+      }
+    },
+    "pplx-decider-v1.2": {
+      "score": 68,
+      "normalizedScore": 91.6,
+      "intelligence": 68,
+      "modality": "decision",
+      "badge": "DI",
+      "benchmarkName": "Jev Decision Index 0.4.1",
+      "source": "Jev Decision Index",
+      "aaName": "Perplexity Decider v1.2 (27B)",
+      "aaUrl": "https://huggingface.co/spaces/multimodalart/jev-decision-index",
+      "secondary": {
+        "score": 69.8,
+        "index": "Artificial Analysis Decision Index",
+        "source": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index"
+      }
+    },
+    "jev-35b": {
+      "score": 57.6,
+      "normalizedScore": 79.1,
+      "intelligence": 57.6,
+      "modality": "decision",
+      "badge": "DI",
+      "benchmarkName": "Jev Decision Index 0.4.1",
+      "source": "Jev Decision Index",
+      "aaName": "JEV-35B",
+      "aaUrl": "https://huggingface.co/spaces/multimodalart/jev-decision-index"
+    },
+    "jev-27b-vl": {
+      "score": 57.4,
+      "normalizedScore": 78.9,
+      "intelligence": 57.4,
+      "modality": "decision",
+      "badge": "DI",
+      "benchmarkName": "Jev Decision Index 0.4.1",
+      "source": "Jev Decision Index",
+      "aaName": "JEV-27B",
+      "aaUrl": "https://huggingface.co/spaces/multimodalart/jev-decision-index"
+    },
+    "clef": {
+      "score": 54.9,
+      "normalizedScore": 75.9,
+      "intelligence": 54.9,
+      "modality": "decision",
+      "badge": "DI",
+      "benchmarkName": "Jev Decision Index 0.4.1",
+      "source": "Jev Decision Index",
+      "aaName": "Cloudflare clef",
+      "aaUrl": "https://huggingface.co/spaces/multimodalart/jev-decision-index",
+      "secondary": {
+        "score": 60.3,
+        "index": "Artificial Analysis Decision Index",
+        "source": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index"
+      }
+    },
+    "pplx-decider-flash-v1.2": {
+      "score": 54.3,
+      "normalizedScore": 75.2,
+      "intelligence": 54.3,
+      "modality": "decision",
+      "badge": "DI",
+      "benchmarkName": "Jev Decision Index 0.4.1",
+      "source": "Jev Decision Index",
+      "aaName": "Perplexity Decider Flash v1.2 (4B)",
+      "aaUrl": "https://huggingface.co/spaces/multimodalart/jev-decision-index",
+      "secondary": {
+        "score": 60.1,
+        "index": "Artificial Analysis Decision Index",
+        "source": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index"
+      }
+    },
+    "strands-decider-26b-a4b": {
+      "score": 48.7,
+      "normalizedScore": 68.4,
+      "intelligence": 48.7,
+      "modality": "decision",
+      "badge": "DI",
+      "benchmarkName": "Decision Index 0.2.1",
+      "source": "AWS Strands Agents",
+      "aaName": "strands-decider-26B-A4B-gemma4-v1-2610",
+      "aaUrl": "https://huggingface.co/amazon/strands-decider-26B-A4B-gemma4-v1-2610",
       "preliminary": true
     },
-    "lfm2-24b": {
-      "intelligence": 5,
-      "aaName": "LFM2 24B A2B",
-      "aaUrl": "https://artificialanalysis.ai/models/lfm2-24b-a2b",
+    "strands-decider-12b": {
+      "score": 47.1,
+      "normalizedScore": 66.5,
+      "intelligence": 47.1,
+      "modality": "decision",
+      "badge": "DI",
+      "benchmarkName": "Decision Index 0.2.1",
+      "source": "AWS Strands Agents",
+      "aaName": "strands-decider-12B-gemma4-v1-2610",
+      "aaUrl": "https://huggingface.co/amazon/strands-decider-12B-gemma4-v1-2610",
       "preliminary": true
     },
-    "phi-4-14b": {
-      "intelligence": 5,
-      "aaName": "Phi-4",
-      "aaUrl": "https://artificialanalysis.ai/models/phi-4",
+    "clef-omni": {
+      "score": 45,
+      "normalizedScore": 64,
+      "intelligence": 45,
+      "modality": "decision",
+      "badge": "DI",
+      "benchmarkName": "Jev Decision Index 0.4.1",
+      "source": "Jev Decision Index",
+      "aaName": "Cloudflare clef-omni (30B-A3B)",
+      "aaUrl": "https://huggingface.co/spaces/multimodalart/jev-decision-index",
+      "secondary": {
+        "score": 57.8,
+        "index": "Artificial Analysis Decision Index",
+        "source": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index"
+      }
+    },
+    "clef-flash": {
+      "score": 44.4,
+      "normalizedScore": 63.3,
+      "intelligence": 44.4,
+      "modality": "decision",
+      "badge": "DI",
+      "benchmarkName": "Jev Decision Index 0.4.1",
+      "source": "Jev Decision Index",
+      "aaName": "Cloudflare clef-flash",
+      "aaUrl": "https://huggingface.co/spaces/multimodalart/jev-decision-index"
+    },
+    "strands-decider-e4b": {
+      "score": 39.4,
+      "normalizedScore": 57.3,
+      "intelligence": 39.4,
+      "modality": "decision",
+      "badge": "DI",
+      "benchmarkName": "Decision Index 0.2.1",
+      "source": "AWS Strands Agents",
+      "aaName": "strands-decider-E4B-gemma4-v1-2610",
+      "aaUrl": "https://huggingface.co/amazon/strands-decider-E4B-gemma4-v1-2610",
       "preliminary": true
+    },
+    "d1-2b": {
+      "score": 34.4,
+      "normalizedScore": 51.3,
+      "intelligence": 34.4,
+      "modality": "decision",
+      "badge": "DI",
+      "benchmarkName": "Jev Decision Index 0.4.1",
+      "source": "Jev Decision Index",
+      "aaName": "LiquidAI d1-2B",
+      "aaUrl": "https://huggingface.co/spaces/multimodalart/jev-decision-index",
+      "secondary": {
+        "score": 60.8,
+        "index": "Artificial Analysis Decision Index",
+        "source": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index"
+      }
+    },
+    "d1-omni-2b": {
+      "score": 33.6,
+      "normalizedScore": 50.3,
+      "intelligence": 33.6,
+      "modality": "decision",
+      "badge": "DI",
+      "benchmarkName": "Jev Decision Index 0.4.1",
+      "source": "Jev Decision Index",
+      "aaName": "LiquidAI d1-Omni-2B",
+      "aaUrl": "https://huggingface.co/spaces/multimodalart/jev-decision-index"
+    },
+    "strands-decider-2b": {
+      "score": 30.8,
+      "normalizedScore": 47,
+      "intelligence": 30.8,
+      "modality": "decision",
+      "badge": "DI",
+      "benchmarkName": "Decision Index 0.2.1",
+      "source": "AWS Strands Agents",
+      "aaName": "strands-decider-2B-qwen3.5-v1-2610",
+      "aaUrl": "https://huggingface.co/amazon/strands-decider-2B-qwen3.5-v1-2610",
+      "preliminary": true
+    },
+    "strands-decider-e2b": {
+      "score": 29.8,
+      "normalizedScore": 45.8,
+      "intelligence": 29.8,
+      "modality": "decision",
+      "badge": "DI",
+      "benchmarkName": "Decision Index 0.2.1",
+      "source": "AWS Strands Agents",
+      "aaName": "strands-decider-E2B-gemma4-v1-2610",
+      "aaUrl": "https://huggingface.co/amazon/strands-decider-E2B-gemma4-v1-2610",
+      "preliminary": true
+    },
+    "laya": {
+      "score": 9.2,
+      "normalizedScore": 21,
+      "intelligence": 9.2,
+      "modality": "decision",
+      "badge": "DI",
+      "benchmarkName": "Jev Decision Index 0.4.1",
+      "source": "Jev Decision Index",
+      "aaName": "Laya",
+      "aaUrl": "https://huggingface.co/spaces/multimodalart/jev-decision-index"
     }
   }
 }
