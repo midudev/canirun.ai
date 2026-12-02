@@ -164,18 +164,6 @@ curl -X POST https://canirun.ai/api/recommend \
 Returns a ranked `recommendations` array (each with quant, grade, status and
 estimated tokens/second). `useCase` and `limit` (1–25, default 5) are optional.
 
-## Tech Stack
-
-| | Technology | Purpose |
-|---|---|---|
-| 🚀 | [Astro 5](https://astro.build) | Static site generation with islands architecture |
-| 🎨 | [Tailwind CSS 4](https://tailwindcss.com) | Utility-first styling |
-| 🔤 | [Geist](https://vercel.com/font) | Sans, Mono and Pixel typefaces |
-| 🖼️ | [Satori](https://github.com/vercel/satori) + [resvg](https://github.com/nicolo-ribaudo/resvg-js) | OG image generation (JSX → SVG → PNG) |
-| 📸 | [@zumer/snapdom](https://github.com/nicolo-ribaudo/snapdom) | Tier list export to image |
-| 🗺️ | [@astrojs/sitemap](https://docs.astro.build/en/guides/integrations-guide/sitemap/) | Automatic sitemap generation |
-| ☁️ | [Cloudflare Workers](https://developers.cloudflare.com/workers/) + [D1](https://developers.cloudflare.com/d1/) | Hosting, static assets, API routes and `runai` telemetry storage |
-
 ## Getting Started
 
 **Prerequisites:** [Node.js](https://nodejs.org) 18+ and [pnpm](https://pnpm.io)
@@ -242,18 +230,14 @@ src/
     └── global.css          # Theme tokens, Geist fonts, dark mode
 ```
 
-## Contributing
-
-Contributions are welcome! Some ways to help:
-
-- **Add a model** — add an entry to the `STATIC_MODELS` array in `packages/models/src/index.ts` following the existing pattern (the `AIModel` interface at the top of that file).
-- **Improve hardware detection** — extend the GPU/Apple/Mobile databases in `packages/compatibility/src/index.ts`
-- **Report inaccurate results** — open an issue with your hardware info and the model in question
-- **Fix bugs or improve UI** — PRs are appreciated
-
 ## Author
 
-Created by [**midudev**](https://midu.dev) · [@midudev](https://twitter.com/midudev)
+**Miguel Ángel Durán** ([midudev](https://midu.dev))
+
+- **Website:** [midu.dev](https://midu.dev)
+- **GitHub:** [@midudev](https://github.com/midudev)
+- **X / Twitter:** [@midudev](https://x.com/midudev)
+- **YouTube:** [@midudev](https://youtube.com/@midudev)
 
 ## License
 
