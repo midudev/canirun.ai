@@ -14,6 +14,14 @@
   "observability": {
     "enabled": true
   },
+  // Per-IP limit for /api/* (enforced in src/middleware.ts).
+  "ratelimits": [
+    {
+      "name": "API_RATE_LIMITER",
+      "namespace_id": "20261202",
+      "simple": { "limit": 15, "period": 10 }
+    }
+  ],
   "d1_databases": [
     {
       "binding": "DB",
