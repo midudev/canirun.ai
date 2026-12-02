@@ -222,7 +222,16 @@ function timeAgo(dateStr: string | null): string {
   <slot name="header" />
 
   <!-- Hardware Panel — always 5 slots so detection cannot grow/shrink the row -->
-  <section id="hw-panel" class="mb-8" aria-label="Detected hardware" aria-busy="true">
+  <section id="hw-panel" class="hw-card mb-8" aria-label="Detected hardware" aria-busy="true">
+    <div class="hw-card-head">
+      <span class="hw-card-title">{lockedDeviceName ? "Device specs" : "Your hardware"}</span>
+      {!lockedDeviceName && (
+        <span id="hw-status" class="hw-card-status" data-state="detecting" aria-live="polite">
+          <span class="hw-card-dot" aria-hidden="true"></span>
+          <span id="hw-status-text">Detecting…</span>
+        </span>
+      )}
+    </div>
     <div id="hw-bar" class="hw-spec-panel">
       <!-- GPU — locked on device pages; only VRAM is editable there -->
       <span
@@ -332,7 +341,7 @@ function timeAgo(dateStr: string | null): string {
     </div>
     <p
       id="hw-detect-hint"
-      class="mt-2 hidden text-center font-mono text-xs text-muted"
+      class="hidden border-t border-edge-subtle px-4 py-3 text-center font-mono text-xs text-muted"
     >
       <span id="hw-detect-hint-text">
         Your browser hides the GPU model, so we can't detect it automatically.
@@ -1692,6 +1701,20 @@ function timeAgo(dateStr: string | null): string {
         : "Your browser hides the GPU model, so we can't detect it automatically."
     }
     $("#hw-gpu")!.classList.replace("text-muted", "text-secondary")
+
+    const hwStatus = $("#hw-status")
+    const hwStatusText = $("#hw-status-text")
+    if (hwStatus && hwStatusText) {
+      const manualDevice = Boolean(overrides.device) && overrides.device !== "auto"
+      const state = manualDevice ? "manual" : detectedHW.gpuSanitized ? "estimate" : "detected"
+      hwStatus.dataset.state = state
+      hwStatusText.textContent =
+        state === "manual"
+          ? "Set manually"
+          : state === "estimate"
+            ? "Estimated, your browser hides the GPU"
+            : "Detected in your browser"
+    }
 
     const effectiveRam = hw.ramGB ?? hw.totalUsableRAM
     const ramSelect = $<HTMLSelectElement>("#hw-ram-select")
@@ -3705,26 +3728,133 @@ function timeAgo(dateStr: string | null): string {
     color: var(--color-primary);
   }
 
+  /* Hardware card — no overflow clipping: the device picker popover lives inside it */
+  .hw-card {
+    container: hw-card / inline-size;
+    max-width: 48.75rem;
+    margin-inline: auto;
+    border: 1px solid var(--color-edge);
+    border-radius: 1rem;
+    background-color: color-mix(in srgb, var(--color-surface-raised) 85%, transparent);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--color-primary) 5%, transparent),
+      0 30px 70px -30px rgb(0 0 0 / 0.95);
+  }
+
+  :global(html.light) .hw-card {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.7),
+      0 24px 50px -30px rgb(0 0 0 / 0.2);
+  }
+
+  .hw-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 0.75rem;
+    padding: 0.75rem 1.125rem;
+    border-bottom: 1px solid var(--color-edge-subtle);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 1.4;
+  }
+
+  .hw-card-title {
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+
+  .hw-card-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--color-secondary);
+  }
+
+  .hw-card-dot {
+    --hw-dot: var(--color-accent);
+    width: 6px;
+    height: 6px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background-color: var(--hw-dot);
+    animation: hw-card-pulse 2s ease-out infinite;
+  }
+
+  .hw-card-status[data-state="detecting"] .hw-card-dot {
+    --hw-dot: var(--color-muted);
+  }
+
+  .hw-card-status[data-state="estimate"] .hw-card-dot {
+    --hw-dot: var(--color-warning);
+  }
+
+  @keyframes hw-card-pulse {
+    0% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--hw-dot) 55%, transparent);
+    }
+    70%,
+    100% {
+      box-shadow: 0 0 0 7px transparent;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hw-card-dot {
+      animation: none;
+    }
+  }
+
+  /* Narrow card: GPU on its own row, the rest two per row */
   .hw-spec-panel {
     display: grid;
-    grid-template-columns: max-content repeat(5, max-content);
-    justify-content: center;
-    justify-items: start;
-    column-gap: 1.75rem;
-    row-gap: 0.35rem;
-    max-width: 52rem;
-    margin-inline: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #hw-gpu {
+    grid-column: 1 / -1;
   }
 
   .hw-spec {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 0.3rem;
-    width: max-content;
-    max-width: 100%;
-    min-height: 3.35rem;
-    padding: 0.35rem 0;
+    gap: 0.5rem;
+    min-width: 0;
+    min-height: 4.5rem;
+    padding: 0.875rem 1rem;
+    box-sizing: border-box;
+  }
+
+  .hw-spec:not(#hw-gpu) {
+    border-top: 1px solid var(--color-edge-subtle);
+  }
+
+  /* Wide card: one row, hairline dividers between visible slots */
+  @container hw-card (min-width: 46rem) {
+    .hw-spec-panel {
+      grid-template-columns: none;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(max-content, 1fr);
+    }
+
+    #hw-gpu {
+      grid-column: auto;
+    }
+
+    .hw-spec {
+      padding: 1rem 1.125rem;
+    }
+
+    .hw-spec:not(#hw-gpu) {
+      border-top: 0;
+    }
+
+    .hw-spec:not(.hidden) ~ .hw-spec {
+      border-left: 1px solid var(--color-edge-subtle);
+    }
   }
 
   .hw-spec.hidden {
@@ -3765,17 +3895,6 @@ function timeAgo(dateStr: string | null): string {
   .hw-spec :global(.device-picker),
   .hw-spec :global(.device-picker-trigger) {
     max-width: none;
-  }
-
-  @media (max-width: 639px) {
-    .hw-spec-panel {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      column-gap: 0.75rem;
-    }
-
-    #hw-gpu {
-      grid-column: 1 / -1;
-    }
   }
 
   .grade-meter {

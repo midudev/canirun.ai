@@ -3,6 +3,10 @@ import Layout from "@/layouts/Layout.astro";
 import NavHeader from "@/components/NavHeader.astro";
 import ModelListContent from "@/components/ModelListContent.astro";
 import HomePreFooter from "@/components/HomePreFooter.astro";
+import IconCode from "@/icons/code.svg";
+import IconImage from "@/icons/image.svg";
+import IconVideo from "@/icons/video.svg";
+import IconLaptop from "@/icons/laptop.svg";
 ---
 
 <Layout
@@ -58,18 +62,18 @@ import HomePreFooter from "@/components/HomePreFooter.astro";
   </Fragment>
   <NavHeader />
   <ModelListContent>
-    <header slot="header" class="page-hero">
+    <header slot="header" class="page-hero page-hero-home">
       <h1 class="page-hero-title">
-        Can I run AI locally?
+        Can I run <span class="text-accent">AI</span> locally?<span class="hero-caret" aria-hidden="true"></span>
       </h1>
       <p class="page-hero-lede">
         We detect your GPU or Mac and rank the open models that actually fit.
       </p>
       <nav aria-label="Quick filters" class="page-hero-links">
-        <a href="/models/coding" class="nav-pill">Can I run coding models?</a>
-        <a href="/models/image" class="nav-pill">Can I run image models?</a>
-        <a href="/models/video" class="nav-pill">Can I run video models?</a>
-        <a href="/devices" class="nav-pill">What can my device run?</a>
+        <a href="/models/coding" class="nav-pill"><IconCode class="nav-pill-icon" aria-hidden="true" />Can I run coding models?</a>
+        <a href="/models/image" class="nav-pill"><IconImage class="nav-pill-icon" aria-hidden="true" />Can I run image models?</a>
+        <a href="/models/video" class="nav-pill"><IconVideo class="nav-pill-icon" aria-hidden="true" />Can I run video models?</a>
+        <a href="/devices" class="nav-pill"><IconLaptop class="nav-pill-icon" aria-hidden="true" />What can my device run?</a>
       </nav>
     </header>
     <HomePreFooter slot="prefooter" />
