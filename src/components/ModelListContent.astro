@@ -4208,7 +4208,7 @@ function timeAgo(dateStr: string | null): string {
 
   .rec-list :global(.rec-card) {
     display: grid;
-    grid-template-columns: 1.5rem minmax(0, 1.6fr) minmax(5rem, 0.7fr) 3.25rem 5.25rem 3.5rem 6.25rem;
+    grid-template-columns: 1.5rem minmax(0, 1.6fr) minmax(5rem, 0.7fr) 3.25rem 5.25rem 7rem 6.25rem;
     align-items: center;
     column-gap: 1rem;
     min-height: var(--rec-row);
@@ -4320,14 +4320,21 @@ function timeAgo(dateStr: string | null): string {
 
   .rec-list :global(.rec-provider),
   .rec-list :global(.rec-params),
-  .rec-list :global(.rec-vram),
-  .rec-list :global(.rec-aa) {
+  .rec-list :global(.rec-vram) {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     font-family: var(--font-mono);
     font-size: 12px;
+    color: var(--color-muted);
+  }
+
+  .rec-list :global(.rec-aa) {
+    white-space: nowrap;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
     color: var(--color-muted);
   }
 
