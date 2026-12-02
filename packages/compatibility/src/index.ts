@@ -866,9 +866,19 @@ const GFLOPS_PER_CORE: Record<string, number> = {
   arm: 8,
 };
 
+// An adapter is "consumed" by its first requestDevice(), so every benchmark
+// asks for its own adapter. With a masked GPU (Brave Shields) both run.
+async function requestBenchmarkDevice(adapter: any): Promise<any> {
+  let fresh: any = null;
+  try {
+    fresh = await (navigator as any).gpu?.requestAdapter();
+  } catch {}
+  return (fresh ?? adapter).requestDevice();
+}
+
 async function estimateGPUCores(adapter: any, vendor: string | null): Promise<number | null> {
   try {
-    const device = await adapter.requestDevice();
+    const device = await requestBenchmarkDevice(adapter);
     const numElements = 512 * 1024;
     const iterations = 512;
 
@@ -940,7 +950,7 @@ async function estimateGPUCores(adapter: any, vendor: string | null): Promise<nu
 
 async function estimateBandwidthFromWebGPU(adapter: any): Promise<number | null> {
   try {
-    const device = await adapter.requestDevice();
+    const device = await requestBenchmarkDevice(adapter);
     const numElements = 4 * 1024 * 1024;
     const byteSize = numElements * 16;
 

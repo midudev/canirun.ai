@@ -1349,6 +1349,55 @@ describe("Sanitized GPU renderer (Firefox privacy masking)", () => {
     expect(requestDevice).not.toHaveBeenCalled();
   });
 
+  it("runs both WebGPU benchmarks when each adapter rejects a second requestDevice", async () => {
+    const makeDevice = () => {
+      const pass = { setPipeline() {}, setBindGroup() {}, dispatchWorkgroups() {}, end() {} };
+      return {
+        createShaderModule: () => ({}),
+        createBuffer: () => ({ destroy() {} }),
+        createComputePipeline: () => ({ getBindGroupLayout: () => ({}) }),
+        createBindGroup: () => ({}),
+        createCommandEncoder: () => ({ beginComputePass: () => pass, finish: () => ({}) }),
+        queue: { submit() {}, onSubmittedWorkDone: async () => {} },
+        destroy() {},
+      };
+    };
+    // Each adapter behaves like the WebGPU spec: consumed after one device.
+    const requestAdapter = vi.fn(async () => {
+      let consumed = false;
+      return {
+        info: {},
+        requestDevice: async () => {
+          if (consumed) throw new Error('adapter is "consumed": it has already been used to create a device');
+          consumed = true;
+          return makeDevice();
+        },
+      };
+    });
+    vi.stubGlobal("GPUBufferUsage", { STORAGE: 128 });
+    vi.stubGlobal("navigator", {
+      userAgent: "Mozilla/5.0 (X11; Linux x86_64)",
+      hardwareConcurrency: 8,
+      gpu: { requestAdapter },
+    });
+    vi.stubGlobal("document", {
+      createElement: () => ({ getContext: () => ({
+        getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 1, UNMASKED_VENDOR_WEBGL: 2 }),
+        getParameter: (parameter: number) => parameter === 1
+          ? "Radeon HD 3200 Graphics, or similar"
+          : "AMD",
+      }) }),
+    });
+
+    const hw = await detectHardware();
+
+    expect(hw.gpuEstimated).toBe(true);
+    expect(hw.gpuCores).not.toBeNull();
+    // The vendor fallback is 55 GB/s; a measured value replaces it.
+    expect(hw.memoryBandwidth).not.toBe(55);
+    expect(hw.memoryBandwidth).toBeGreaterThan(0);
+  });
+
   it("clears gpuSanitized and gpuEstimated when applying a device override", async () => {
     vi.stubGlobal("navigator", {
       userAgent: "Mozilla/5.0 (X11; Linux x86_64; rv:158.0) Gecko/20100101 Firefox/158.0",
