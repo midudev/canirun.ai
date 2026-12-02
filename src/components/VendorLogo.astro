@@ -1,5 +1,5 @@
 ---
-import type { DeviceVendor } from "@/lib/devices"
+import { VENDOR_LOGO_META, type DeviceVendor } from "@/lib/devices"
 import LogoAmd from "@/icons/vendors/amd.svg"
 import LogoApple from "@/icons/vendors/apple.svg"
 import LogoArm from "@/icons/vendors/arm.svg"
@@ -36,35 +36,8 @@ const LOGOS: Record<DeviceVendor, typeof LogoApple> = {
   raspberry: LogoRaspberry,
 }
 
-const LABELS: Record<DeviceVendor, string> = {
-  apple: "Apple",
-  nvidia: "NVIDIA",
-  amd: "AMD",
-  intel: "Intel",
-  qualcomm: "Qualcomm",
-  arm: "Arm",
-  samsung: "Samsung",
-  google: "Google",
-  raspberry: "Raspberry Pi",
-}
-
-const VIEWBOXES: Record<DeviceVendor, string> = {
-  apple: "0 0 814 1000",
-  nvidia: "0 0 24 24",
-  amd: "0 0 512 123",
-  intel: "0 0 512 216",
-  qualcomm: "0 0 24 24",
-  arm: "0 0 4332.3 1318.7",
-  samsung: "0 0 7051.402 1080",
-  google: "0 0 24 24",
-  raspberry: "0 0 256 327",
-}
-
 const Logo = LOGOS[vendor]
-const label = LABELS[vendor]
-const viewBox = VIEWBOXES[vendor]
-const monochrome = vendor === "apple" || vendor === "amd" || vendor === "arm"
-const wide = vendor === "amd" || vendor === "intel" || vendor === "arm" || vendor === "samsung"
+const { label, viewBox, monochrome, wide } = VENDOR_LOGO_META[vendor]
 ---
 
 <span

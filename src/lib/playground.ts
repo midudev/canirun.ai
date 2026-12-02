@@ -19,6 +19,9 @@ interface ModelCapabilities {
 
 interface PlaygroundModel {
   id: string;
+  /** Plain-language label anyone can understand (shown first). */
+  label: string;
+  /** Technical model name (shown secondarily). */
   name: string;
   params: string;
   sizeHint: string;
@@ -94,10 +97,11 @@ interface QueuedMessage {
 const MODELS: PlaygroundModel[] = [
   {
     id: "onnx-community/gemma-4-E4B-it-ONNX",
+    label: "Smart & Multimodal",
     name: "Gemma 4 E4B IT",
     params: "8B",
     sizeHint: "~4.5 GB",
-    description: "Google's multimodal Gemma 4 — vision + text, 128K context",
+    description: "Smarter answers, plus images & voice.",
     provider: "Google",
     capabilities: { vision: true, audio: true, thinking: false },
     maxNewTokens: 4096,
@@ -106,10 +110,11 @@ const MODELS: PlaygroundModel[] = [
   },
   {
     id: "LiquidAI/LFM2.5-1.2B-Instruct-ONNX",
+    label: "Fast & Lightweight",
     name: "LFM2.5 1.2B Instruct",
     params: "1.2B",
     sizeHint: "~0.8 GB",
-    description: "Liquid AI's compact on-device chat model — runs on CPU without WebGPU",
+    description: "Quick download, fast text chat on any device.",
     provider: "Liquid AI",
     capabilities: { vision: false, audio: false, thinking: false },
     maxNewTokens: 2048,
@@ -208,9 +213,9 @@ function initDom() {
     "pg-search-trigger", "pg-search-bar", "pg-search-input", "pg-search-close",
     "pg-archived-toggle", "pg-context-menu",
     "pg-model-picker", "pg-model-trigger", "pg-model-trigger-label",
-    "pg-model-trigger-status", "pg-model-dropdown",
+    "pg-model-trigger-sublabel", "pg-model-trigger-status", "pg-model-dropdown",
     "pg-model-status", "pg-settings-btn",
-    "pg-messages", "pg-welcome",
+    "pg-messages", "pg-welcome", "pg-welcome-heading", "pg-welcome-models",
     "pg-input-area", "pg-input-wrapper", "pg-input", "pg-context-compact", "pg-send", "pg-stop",
     "pg-attach-btn", "pg-mic-btn", "pg-attachments", "pg-queue", "pg-file-input",
     "pg-settings", "pg-settings-backdrop", "pg-settings-close",
@@ -479,8 +484,8 @@ function isModelAvailable(model: PlaygroundModel): boolean {
 
 function getUnavailableModelMessage(model: PlaygroundModel): string {
   const fallback = MODELS.find(isModelAvailable);
-  const suggestion = fallback ? ` Try ${fallback.name}, which runs on CPU.` : "";
-  return `${model.name} needs WebGPU, which this browser doesn't provide.${suggestion}`;
+  const suggestion = fallback ? ` Try ${fallback.label} (${fallback.name}), which works on any device.` : "";
+  return `${model.label} (${model.name}) needs WebGPU, which this browser doesn't provide.${suggestion}`;
 }
 
 // ── Model engine ───────────────────────────────────────────
@@ -584,11 +589,22 @@ async function loadModel(modelId: string): Promise<boolean> {
     hideLoading();
     updateModelStatus("ready", `Ready (${device.toUpperCase()})`);
     enableInput();
+    await checkCachedModels();
+    renderModelSelect();
+    updateModelInfo();
+    const activeConv = getActiveConversation();
+    if (!activeConv || activeConv.messages.length === 0) {
+      renderMessages();
+    }
     return true;
   } catch (err: any) {
     hideLoading();
     if (err?.message === "Cancelled") {
       updateModelStatus("idle", "Not loaded");
+      const activeConv = getActiveConversation();
+      if (!activeConv || activeConv.messages.length === 0) {
+        renderMessages();
+      }
     } else {
       console.error("Model load error:", err);
       updateModelStatus("error", "Load failed");
@@ -930,6 +946,7 @@ async function checkCachedModels() {
 
 interface CachedModelInfo {
   id: string;
+  label: string;
   name: string;
   bytes: number;
   fileCount: number;
@@ -979,6 +996,7 @@ async function getCachedModelsInfo(): Promise<CachedModelInfo[]> {
       .filter((m) => totals.has(m.id))
       .map((m) => ({
         id: m.id,
+        label: m.label,
         name: m.name,
         bytes: totals.get(m.id)!.bytes,
         fileCount: totals.get(m.id)!.fileCount,
@@ -1040,85 +1058,154 @@ async function deleteAllCachedModels(): Promise<void> {
 
 function renderCapabilityBadges(caps: ModelCapabilities): string {
   const badges: string[] = [];
-  const cls = "rounded px-1 py-px text-[9px] font-mono tracking-wide";
-  if (caps.vision) badges.push(`<span class="${cls} bg-info/10 text-info">vision</span>`);
-  if (caps.audio) badges.push(`<span class="${cls} bg-accent/10 text-accent">audio</span>`);
-  if (caps.thinking) badges.push(`<span class="${cls} bg-warning/10 text-warning">thinking</span>`);
-  if (badges.length === 0) badges.push(`<span class="${cls} bg-edge/30 text-muted">text</span>`);
+  const cls = "rounded px-1.5 py-px text-[10px] font-mono tracking-wide";
+  if (caps.vision) badges.push(`<span class="${cls} bg-info/10 text-info">Images</span>`);
+  if (caps.audio) badges.push(`<span class="${cls} bg-accent/10 text-accent">Voice</span>`);
+  if (caps.thinking) badges.push(`<span class="${cls} bg-warning/10 text-warning">Reasoning</span>`);
+  if (badges.length === 0) badges.push(`<span class="${cls} bg-edge/30 text-muted">Text only</span>`);
   return badges.join("");
 }
 
 function renderModelSelect() {
   const dropdown = $["pg-model-dropdown"];
-  if (!dropdown) return;
+  if (dropdown) {
+    dropdown.innerHTML = MODELS.map((m) => {
+      const isLoaded = m.id === currentModelId;
+      const isCached = !isLoaded && cachedModelIds.has(m.id);
+      const isAvailable = isModelAvailable(m);
 
-  dropdown.innerHTML = MODELS.map((m) => {
-    const isLoaded = m.id === currentModelId;
+      let dotClass: string;
+      let nameClass: string;
+      let bgClass: string;
+      let badge = "";
+
+      if (!isAvailable) {
+        dotClass = "bg-edge";
+        nameClass = "text-muted";
+        bgClass = "opacity-60";
+        badge = `<span class="ml-1.5 rounded-full bg-warning/15 px-1.5 py-px text-[9px] font-medium text-warning uppercase tracking-wider">Needs WebGPU</span>`;
+      } else if (isLoaded) {
+        dotClass = "bg-accent";
+        nameClass = "text-accent";
+        bgClass = "bg-accent/5";
+        badge = `<span class="ml-1.5 rounded-full bg-accent/15 px-1.5 py-px text-[9px] font-medium text-accent uppercase tracking-wider">Active</span>`;
+      } else if (isCached) {
+        dotClass = "bg-warning";
+        nameClass = "text-primary";
+        bgClass = "";
+        badge = `<span class="ml-1.5 rounded-full bg-warning/15 px-1.5 py-px text-[9px] font-medium text-warning uppercase tracking-wider">Downloaded</span>`;
+      } else {
+        dotClass = "bg-edge";
+        nameClass = "text-primary";
+        bgClass = "";
+      }
+
+      return `
+        <button
+          class="pg-model-option flex w-full items-start gap-3 px-3 py-2.5 text-left transition-colors hover:bg-surface-hover cursor-pointer ${bgClass}"
+          data-model-id="${m.id}"
+          role="option"
+          aria-selected="${isLoaded}"
+          aria-disabled="${!isAvailable}"
+        >
+          <div class="mt-1.5 size-2 shrink-0 rounded-full ${dotClass}"></div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-baseline justify-between gap-2">
+              <span class="text-xs font-medium ${nameClass}">${escapeHtml(m.label)}${badge}</span>
+              <span class="shrink-0 font-mono text-[10px] text-muted">${m.sizeHint}</span>
+            </div>
+            <p class="mt-0.5 text-[11px] text-secondary/80 leading-snug">${escapeHtml(m.description)}</p>
+            <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+              ${renderCapabilityBadges(m.capabilities)}
+              <span class="font-mono text-[10px] text-muted/70">${escapeHtml(m.name)} · ${escapeHtml(m.provider)} · ${m.params}</span>
+            </div>
+          </div>
+        </button>
+      `;
+    }).join('<div class="border-t border-edge/30"></div>');
+  }
+
+  renderWelcomeModels();
+  updateModelTriggerLabel();
+}
+
+function renderWelcomeModels() {
+  const container = $["pg-welcome-models"];
+  const heading = $["pg-welcome-heading"];
+  if (heading) {
+    heading.textContent = modelReady
+      ? "Ready to chat"
+      : "Pick a model to start";
+  }
+  if (!container) return;
+
+  container.innerHTML = MODELS.map((m) => {
+    const isLoaded = m.id === currentModelId && modelReady;
     const isCached = !isLoaded && cachedModelIds.has(m.id);
     const isAvailable = isModelAvailable(m);
 
-    let dotClass: string;
-    let nameClass: string;
-    let bgClass: string;
+    let cardClass: string;
+    let titleClass: string;
     let badge = "";
 
     if (!isAvailable) {
-      dotClass = "bg-edge";
-      nameClass = "text-muted";
-      bgClass = "opacity-60";
-      badge = `<span class="ml-1.5 rounded-full bg-warning/15 px-1.5 py-px text-[9px] font-medium text-warning uppercase tracking-wider">Needs WebGPU</span>`;
+      cardClass = "border-edge/30 bg-surface-card/60 opacity-60";
+      titleClass = "text-muted";
+      badge = `<span class="rounded-full bg-warning/15 px-2 py-0.5 text-[10px] font-medium text-warning">Needs WebGPU</span>`;
     } else if (isLoaded) {
-      dotClass = "bg-accent";
-      nameClass = "text-accent";
-      bgClass = "bg-accent/5";
-      badge = `<span class="ml-1.5 rounded-full bg-accent/15 px-1.5 py-px text-[9px] font-medium text-accent uppercase tracking-wider">Active</span>`;
+      cardClass = "border-accent/40 bg-accent/5";
+      titleClass = "text-accent";
+      badge = `<span class="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-medium text-accent">Active</span>`;
     } else if (isCached) {
-      dotClass = "bg-warning";
-      nameClass = "text-primary";
-      bgClass = "";
-      badge = `<span class="ml-1.5 rounded-full bg-warning/15 px-1.5 py-px text-[9px] font-medium text-warning uppercase tracking-wider">Downloaded</span>`;
+      cardClass = "border-edge/50 bg-surface-card hover:border-accent/40 hover:bg-surface-hover/50";
+      titleClass = "text-primary";
+      badge = `<span class="rounded-full bg-warning/15 px-2 py-0.5 text-[10px] font-medium text-warning">Saved</span>`;
     } else {
-      dotClass = "bg-edge";
-      nameClass = "text-primary";
-      bgClass = "";
+      cardClass = "border-edge/50 bg-surface-card hover:border-accent/40 hover:bg-surface-hover/50";
+      titleClass = "text-primary";
     }
 
     return `
       <button
-        class="pg-model-option flex w-full items-start gap-3 px-3 py-2.5 text-left transition-colors hover:bg-surface-hover cursor-pointer ${bgClass}"
+        type="button"
+        class="group flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3.5 text-left transition-colors cursor-pointer ${cardClass}"
         data-model-id="${m.id}"
-        role="option"
-        aria-selected="${isLoaded}"
         aria-disabled="${!isAvailable}"
       >
-        <div class="mt-1 size-2 shrink-0 rounded-full ${dotClass}"></div>
-        <div class="min-w-0 flex-1">
-          <div class="flex items-baseline justify-between gap-2">
-            <span class="font-mono text-xs font-medium ${nameClass}">${escapeHtml(m.name)}${badge}</span>
-            <span class="shrink-0 font-mono text-[10px] text-muted">${m.sizeHint}</span>
+        <div class="min-w-0 space-y-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-sm font-semibold ${titleClass}">${escapeHtml(m.label)}</span>
+            ${badge}
           </div>
-          <p class="mt-0.5 text-[11px] text-muted">${escapeHtml(m.provider)} · ${m.params} · ${escapeHtml(m.description)}</p>
-          <div class="mt-1 flex gap-1">${renderCapabilityBadges(m.capabilities)}</div>
+          <p class="text-xs text-secondary">${escapeHtml(m.description)}</p>
+        </div>
+        <div class="flex shrink-0 items-center gap-2">
+          <span class="font-mono text-[11px] text-muted">${m.sizeHint}</span>
+          ${isAvailable ? `<svg class="size-4 text-muted/60 transition-transform group-hover:translate-x-0.5 group-hover:text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>` : ""}
         </div>
       </button>
     `;
-  }).join('<div class="border-t border-edge/30"></div>');
-
-  updateModelTriggerLabel();
+  }).join("");
 }
 
 function updateModelTriggerLabel() {
   const label = $["pg-model-trigger-label"];
+  const sublabel = $["pg-model-trigger-sublabel"];
   if (!label) return;
 
   const model = MODELS.find((m) => m.id === currentModelId);
   if (model) {
-    label.textContent = model.name;
-  } else if (settings.lastModelId) {
-    const lastModel = MODELS.find((m) => m.id === settings.lastModelId);
-    label.textContent = lastModel?.name || "Select model...";
+    label.textContent = model.label;
+    if (sublabel) {
+      sublabel.textContent = model.name;
+      sublabel.classList.remove("hidden");
+    }
   } else {
-    label.textContent = "Select model...";
+    label.textContent = "Choose a model...";
+    if (sublabel) {
+      sublabel.textContent = "";
+      sublabel.classList.add("hidden");
+    }
   }
 }
 
@@ -1646,6 +1733,7 @@ function updateModelInfo() {
   if (!model) return;
 
   info.innerHTML = `
+    <p><span class="text-secondary">Mode:</span> ${escapeHtml(model.label)}</p>
     <p><span class="text-secondary">Model:</span> ${escapeHtml(model.name)}</p>
     <p><span class="text-secondary">Parameters:</span> ${model.params}</p>
     <p><span class="text-secondary">Provider:</span> ${model.provider}</p>
@@ -1687,14 +1775,14 @@ async function renderCachedModelsList() {
     .map((m) => `
       <div class="flex items-center gap-2 rounded-lg border border-edge/40 bg-surface-card px-2.5 py-2">
         <div class="min-w-0 flex-1">
-          <p class="truncate font-mono text-[11px] text-primary">${escapeHtml(m.name)}</p>
-          <p class="font-mono text-[10px] text-muted">${formatBytes(m.bytes)} · ${m.fileCount} ${m.fileCount === 1 ? "file" : "files"}</p>
+          <p class="truncate text-xs font-medium text-primary">${escapeHtml(m.label)}</p>
+          <p class="truncate font-mono text-[10px] text-muted">${escapeHtml(m.name)} · ${formatBytes(m.bytes)} · ${m.fileCount} ${m.fileCount === 1 ? "file" : "files"}</p>
         </div>
         <button
           class="pg-delete-cached shrink-0 flex size-7 items-center justify-center rounded-md text-muted/60 transition-colors hover:bg-danger/10 hover:text-danger cursor-pointer"
           data-cached-id="${escapeHtml(m.id)}"
-          aria-label="Delete ${escapeHtml(m.name)} cache"
-          title="Delete ${escapeHtml(m.name)} cache"
+          aria-label="Delete ${escapeHtml(m.label)} cache"
+          title="Delete ${escapeHtml(m.label)} (${escapeHtml(m.name)}) cache"
         >
           <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
         </button>
@@ -1708,7 +1796,7 @@ async function renderCachedModelsList() {
       if (!id) return;
       const target = MODELS.find((m) => m.id === id);
       if (!target) return;
-      if (!confirm(`Delete cached data for ${target.name}?`)) return;
+      if (!confirm(`Delete cached data for ${target.label} (${target.name})?`)) return;
       await deleteCachedModel(id);
       await checkCachedModels();
       renderModelSelect();
@@ -1744,7 +1832,8 @@ function showLoading(modelId: string) {
       <div class="flex items-center gap-3">
         <div class="pg-loading-spinner size-5 shrink-0 rounded-full border-2 border-accent/30 border-t-accent"></div>
         <div class="min-w-0">
-          <p class="font-mono text-xs text-primary truncate" data-loading="title">Loading ${escapeHtml(model?.name || modelId)}...</p>
+          <p class="text-xs font-medium text-primary truncate" data-loading="title">Loading ${escapeHtml(model?.label || modelId)}...</p>
+          ${model ? `<p class="font-mono text-[10px] text-muted/70 truncate">${escapeHtml(model.name)}</p>` : ""}
           <p class="font-mono text-[10px] text-muted" data-loading="subtitle">Preparing...</p>
         </div>
       </div>
@@ -1770,6 +1859,10 @@ function showLoading(modelId: string) {
     abortWorkerWork();
     hideLoading();
     updateModelStatus("idle", "Cancelled");
+    const activeConv = getActiveConversation();
+    if (!activeConv || activeConv.messages.length === 0) {
+      renderMessages();
+    }
   });
 
   mountLoadingTips(inner);
@@ -1913,7 +2006,10 @@ function disableInput() {
   const attach = $["pg-attach-btn"] as HTMLButtonElement;
   const mic = $["pg-mic-btn"] as HTMLButtonElement;
 
-  if (input) input.disabled = true;
+  if (input) {
+    input.disabled = true;
+    input.placeholder = "Choose an AI model to start chatting...";
+  }
   if (send) send.disabled = true;
   if (attach) attach.disabled = true;
   if (mic) mic.disabled = true;
@@ -2140,12 +2236,12 @@ function renderWebGPUStatus() {
   container.classList.remove("border-accent/30", "border-warning/30");
 
   if (hasWebGPU) {
-    if (dot) dot.className = "pg-webgpu-dot size-2 rounded-full bg-accent";
-    if (text) text.textContent = "WebGPU available — GPU-accelerated inference";
+    if (dot) dot.className = "pg-webgpu-dot size-1.5 rounded-full bg-accent";
+    if (text) text.textContent = "WebGPU ready";
     container.classList.add("border-accent/30");
   } else {
-    if (dot) dot.className = "pg-webgpu-dot size-2 rounded-full bg-warning";
-    if (text) text.textContent = "WebGPU not available — running smaller models on CPU (WASM)";
+    if (dot) dot.className = "pg-webgpu-dot size-1.5 rounded-full bg-warning";
+    if (text) text.textContent = "CPU mode — fast model only";
     container.classList.add("border-warning/30");
   }
 }
@@ -2156,7 +2252,7 @@ function getModelDisplayName(modelId?: string): string {
   const id = modelId ?? currentModelId;
   if (!id) return "Assistant";
   const model = MODELS.find((m) => m.id === id);
-  return model?.name || id.split("/").pop() || "Assistant";
+  return model ? `${model.label} (${model.name})` : id.split("/").pop() || "Assistant";
 }
 
 function formatBytes(bytes: number): string {
@@ -2691,7 +2787,9 @@ async function addFiles(files: File[]) {
   if (skipped.length === 0) return;
 
   if (imageSkipped === skipped.length && imageSkipped > 0) {
-    const visionModels = MODELS.filter((m) => m.capabilities.vision && isModelAvailable(m)).map((m) => m.name).join(", ");
+    const visionModels = MODELS.filter((m) => m.capabilities.vision && isModelAvailable(m))
+      .map((m) => `${m.label} (${m.name})`)
+      .join(", ");
     showWarning(
       visionModels
         ? `${getModelDisplayName()} doesn't support images. Try: ${visionModels}`
@@ -3384,11 +3482,15 @@ function bindEvents() {
     const modelId = btn.dataset.modelId;
     if (!modelId) return;
     toggleModelDropdown(true);
-    const success = await loadModel(modelId);
-    if (success) {
-      renderModelSelect();
-      updateModelInfo();
-    }
+    await loadModel(modelId);
+  });
+
+  $["pg-welcome-models"]?.addEventListener("click", async (e) => {
+    const btn = (e.target as Element).closest<HTMLElement>("[data-model-id]");
+    if (!btn) return;
+    const modelId = btn.dataset.modelId;
+    if (!modelId) return;
+    await loadModel(modelId);
   });
 
   // New chat
@@ -3740,26 +3842,4 @@ export async function initPlayground() {
 
   // Bind events
   bindEvents();
-
-  // Auto-load the saved model when it's still in MODELS and this browser can
-  // run it. Otherwise (removed model, none picked yet, or a WebGPU-only model
-  // without WebGPU) fall back to the first model that can run here.
-  let modelToLoad = "";
-  if (settings.lastModelId && MODELS.some((m) => m.id === settings.lastModelId && isModelAvailable(m))) {
-    modelToLoad = settings.lastModelId;
-  } else {
-    modelToLoad = MODELS.find(isModelAvailable)?.id ?? "";
-    if (settings.lastModelId && settings.lastModelId !== modelToLoad) {
-      settings.lastModelId = "";
-      saveSettings();
-    }
-  }
-
-  if (modelToLoad) {
-    const success = await loadModel(modelToLoad);
-    if (success) {
-      renderModelSelect();
-      updateModelInfo();
-    }
-  }
 }

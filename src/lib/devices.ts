@@ -5,6 +5,7 @@ import {
   MOBILE_GPU_DB,
   SBC_DB,
   getGPUCategory,
+  type HardwareInfo,
 } from "@/lib/hardware"
 import { getAllDeviceSlugs, type DeviceSlugEntry } from "@/lib/device-slugs"
 
@@ -18,6 +19,25 @@ export type DeviceVendor =
   | "samsung"
   | "google"
   | "raspberry"
+
+export interface VendorLogoMeta {
+  label: string
+  viewBox: string
+  monochrome?: boolean
+  wide?: boolean
+}
+
+export const VENDOR_LOGO_META: Record<DeviceVendor, VendorLogoMeta> = {
+  apple: { label: "Apple", viewBox: "0 0 814 1000", monochrome: true },
+  nvidia: { label: "NVIDIA", viewBox: "0 0 24 24" },
+  amd: { label: "AMD", viewBox: "0 0 512 123", monochrome: true, wide: true },
+  intel: { label: "Intel", viewBox: "0 0 512 216", wide: true },
+  qualcomm: { label: "Qualcomm", viewBox: "0 0 24 24" },
+  arm: { label: "Arm", viewBox: "0 0 4332.3 1318.7", monochrome: true, wide: true },
+  samsung: { label: "Samsung", viewBox: "0 0 7051.402 1080", wide: true },
+  google: { label: "Google", viewBox: "0 0 24 24" },
+  raspberry: { label: "Raspberry Pi", viewBox: "0 0 256 327" },
+}
 
 export interface DeviceListing extends DeviceSlugEntry {
   category: string
@@ -250,4 +270,34 @@ function toListing(entry: DeviceSlugEntry): DeviceListing {
     memoryKind: data?.vendor === "nvidia" ? "unified" : "ram",
     bandwidth: data?.bw ?? 0,
   }
+}
+
+export function resolveHardwareVendor(
+  hw: Pick<HardwareInfo, "isAppleSilicon" | "gpuVendor" | "gpuRenderer" | "deviceName" | "webgpuDevice">,
+  deviceKey?: string | null,
+): DeviceVendor | null {
+  if (deviceKey && deviceKey !== "auto" && deviceKey !== "custom") {
+    const listing = getDeviceListing(deviceKey)
+    if (listing) return listing.vendor
+  }
+
+  if (hw.isAppleSilicon) return "apple"
+
+  const haystack = [hw.deviceName, hw.gpuRenderer, hw.gpuVendor, hw.webgpuDevice]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase()
+
+  if (!haystack) return null
+  if (/\bapple\b/.test(haystack)) return "apple"
+  if (/\b(nvidia|geforce|quadro|rtx|gtx|tesla|jetson)\b/.test(haystack)) return "nvidia"
+  if (/\b(amd|radeon|ryzen|ati)\b/.test(haystack)) return "amd"
+  if (/\b(intel|iris|uhd|arc)\b/.test(haystack)) return "intel"
+  if (/\b(qualcomm|adreno)\b/.test(haystack)) return "qualcomm"
+  if (/\b(samsung|xclipse)\b/.test(haystack)) return "samsung"
+  if (/\b(google|tensor)\b/.test(haystack)) return "google"
+  if (/\braspberry\b/.test(haystack)) return "raspberry"
+  if (/\b(arm|mali|immortalis)\b/.test(haystack)) return "arm"
+
+  return null
 }

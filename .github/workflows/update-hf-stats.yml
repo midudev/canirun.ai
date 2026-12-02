@@ -1,0 +1,53 @@
+name: Update HF Stats
+
+on:
+  schedule:
+    # Run daily at 06:00 UTC
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-hf-stats
+  cancel-in-progress: false
+
+jobs:
+  update-hf-stats:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build workspace packages
+        run: pnpm packages:build
+
+      - name: Fetch Hugging Face stats
+        run: pnpm exec tsx scripts/fetch-hf-stats.ts
+
+      - name: Commit and push if changed
+        run: |
+          if git diff --quiet -- src/data/hf-stats.json; then
+            echo "No changes in src/data/hf-stats.json"
+            exit 0
+          fi
+
+          git config user.name "midudev"
+          git config user.email "miduga@gmail.com"
+          git add src/data/hf-stats.json
+          git commit -m "chore(data): update hf-stats.json"
+          git push

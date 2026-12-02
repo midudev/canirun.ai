@@ -1,9 +1,14 @@
 ---
 import CompanyLogo from "@/components/CompanyLogo.astro"
+import VendorLogo from "@/components/VendorLogo.astro"
 import { ALL_COMPANIES, getCompanyBySlug } from "@/data/companies"
 import { models } from "@/data/models"
-import { formatMemory, getDeviceListings } from "@/lib/devices"
+import { formatMemory, getDeviceListings, type DeviceVendor } from "@/lib/devices"
 import { MODEL_CATEGORY_PAGES } from "@/lib/seo-pages"
+import IconLaptop from "@/icons/laptop.svg"
+import IconGpuCard from "@/icons/gpu-card.svg"
+import IconBarChart from "@/icons/bar-chart.svg"
+import IconTerminal from "@/icons/terminal.svg"
 
 interface Props {
   class?: string
@@ -38,6 +43,7 @@ const popularDevices = popularDeviceNames.flatMap((name) => {
   return [
     {
       name: device.name,
+      vendor: device.vendor,
       href: `/device/${device.slug}`,
       memory: formatMemory(device),
     },
@@ -95,36 +101,41 @@ const featuredModels = featuredModelIds.flatMap((item) => {
   return model ? [{ ...item, model }] : []
 })
 
-const vramTiers = [
+const vramTiers: {
+  memory: string
+  href: string
+  fits: string
+  example: { href: string; label: string; vendor: DeviceVendor }
+}[] = [
   {
     memory: "8 GB",
     href: "/vram/8gb",
     fits: "3B–9B chat models at Q4, plus tiny image models.",
-    example: { href: "/device/rtx-4060", label: "RTX 4060" },
+    example: { href: "/device/rtx-4060", label: "RTX 4060", vendor: "nvidia" },
   },
   {
     memory: "12 GB",
     href: "/vram/12gb",
     fits: "12B–14B dense models, or smaller mixture-of-experts.",
-    example: { href: "/device/rtx-4070", label: "RTX 4070" },
+    example: { href: "/device/rtx-4070", label: "RTX 4070", vendor: "nvidia" },
   },
   {
     memory: "16 GB",
     href: "/vram/16gb",
     fits: "20B–27B at Q4, comfortable 14B at higher quality.",
-    example: { href: "/device/m4", label: "Apple M4" },
+    example: { href: "/device/m4", label: "Apple M4", vendor: "apple" },
   },
   {
     memory: "24 GB",
     href: "/vram/24gb",
     fits: "30B dense models, mid-size MoE, or local video.",
-    example: { href: "/device/rtx-4090", label: "RTX 4090" },
+    example: { href: "/device/rtx-4090", label: "RTX 4090", vendor: "nvidia" },
   },
   {
     memory: "32 GB+",
     href: "/vram/32gb",
     fits: "Larger open MoE and high-quality image generation.",
-    example: { href: "/device/rtx-5090", label: "RTX 5090" },
+    example: { href: "/device/rtx-5090", label: "RTX 5090", vendor: "nvidia" },
   },
 ]
 
@@ -173,22 +184,39 @@ const faqs = [
 ]
 
 const howToSteps = [
-  {
-    name: "Open CanIRun.ai",
-    text: "Visit the homepage in a desktop browser. No account or extension is required.",
-  },
-  {
-    name: "Detect or pick your hardware",
-    text: "Let the page read your GPU and memory, or browse the device list if detection misses your chip.",
-  },
-  {
-    name: "Compare recommended models",
-    text: "Review the top open models for text, coding, image and video that fit the detected VRAM or unified memory.",
-  },
-  {
-    name: "Run a model locally",
-    text: "Open a model page and launch it with runai, Ollama or LM Studio using the suggested quantization.",
-  },
+  { name: "Open CanIRun.ai", text: "No account or extension needed.", icon: IconLaptop },
+  { name: "Detect your hardware", text: "Or pick your GPU or Mac by hand.", icon: IconGpuCard },
+  { name: "Pick a model that fits", text: "Every model gets a grade from S to F.", icon: IconBarChart },
+  { name: "Run it locally", text: "With runai, Ollama or LM Studio.", icon: IconTerminal },
+]
+
+const stats = [
+  { value: modelCount, label: "models" },
+  { value: deviceCount, label: "devices" },
+  { value: companyCount, label: "labs" },
+]
+
+const exampleDevices = ["RTX 4060", "M4 Max"].flatMap((name) => {
+  const device = devicesByName.get(name)
+  return device
+    ? [
+        {
+          name: device.name,
+          vendor: device.vendor,
+          href: `/device/${device.slug}`,
+          memory: formatMemory(device),
+        },
+      ]
+    : []
+})
+
+const gradeScale = [
+  { label: "S", class: "text-can-run bg-can-run/12" },
+  { label: "A", class: "text-grade-a bg-grade-a/12" },
+  { label: "B", class: "text-grade-b bg-grade-b/12" },
+  { label: "C", class: "text-maybe bg-maybe/12" },
+  { label: "D", class: "text-grade-d bg-grade-d/12" },
+  { label: "F", class: "text-cannot-run bg-cannot-run/12" },
 ]
 ---
 
@@ -229,18 +257,91 @@ const howToSteps = [
     aria-labelledby="home-seo-title"
     class="border-t border-edge/40 pt-16"
   >
-    <p class="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
-      {modelCount} models · {deviceCount} devices · {companyCount} labs
-    </p>
-    <h2
-      id="home-seo-title"
-      class="mt-3 max-w-3xl text-2xl font-medium tracking-tight text-primary sm:text-[1.75rem]"
-    >
-      Run open AI models on your own hardware
-    </h2>
-    <p class="mt-4 max-w-2xl text-base leading-relaxed text-secondary" set:html={`We detect your GPU or unified memory and rank open models you can run locally — chat, coding, image and video. A 9B model fits an <a href="/device/rtx-4060" class="text-primary underline decoration-edge underline-offset-2 transition-colors hover:text-accent">RTX 4060</a>; an <a href="/device/m4-max" class="text-primary underline decoration-edge underline-offset-2 transition-colors hover:text-accent">M4 Max</a> can take larger ones. See the <a href="/why" class="text-primary underline decoration-edge underline-offset-2 transition-colors hover:text-accent">scoring method</a>, <a href="/docs" class="text-primary underline decoration-edge underline-offset-2 transition-colors hover:text-accent">docs</a> or install <a href="/runai" class="text-primary underline decoration-edge underline-offset-2 transition-colors hover:text-accent">runai</a>.`} />
+    <div class="flex flex-wrap items-end justify-between gap-x-12 gap-y-8">
+      <div class="max-w-xl">
+        <h2
+          id="home-seo-title"
+          class="text-balance text-2xl font-medium tracking-tight text-primary sm:text-[2rem] sm:leading-tight"
+        >
+          Run open AI models on your own hardware
+        </h2>
+        <p class="mt-3 text-balance text-base leading-relaxed text-secondary">
+          We detect your GPU or Mac and show which open models fit: chat, coding, image and video.
+        </p>
+      </div>
+      <dl class="flex gap-8 sm:gap-12">
+        {
+          stats.map((stat) => (
+            <div class="flex flex-col-reverse gap-2">
+              <dt class="font-mono text-[11px] uppercase tracking-[0.14em] text-muted">
+                {stat.label}
+              </dt>
+              <dd class="font-pixel text-[2.25rem] leading-none text-primary tabular-nums sm:text-[2.75rem]">
+                {stat.value}
+              </dd>
+            </div>
+          ))
+        }
+      </dl>
+    </div>
 
-    <nav aria-label="Browse local models by task" class="mt-7 flex flex-wrap gap-2">
+    <ol class="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {
+        howToSteps.map((step, index) => {
+          const Icon = step.icon
+          return (
+            <li class="flex flex-col rounded-2xl border border-edge/70 bg-surface-raised p-5">
+              <div class="flex items-center justify-between">
+                <span class="flex size-10 items-center justify-center rounded-xl border border-edge bg-surface-card text-accent">
+                  <Icon class="size-[18px]" aria-hidden="true" />
+                </span>
+                <span class="font-pixel text-sm text-muted tabular-nums" aria-hidden="true">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+              </div>
+              <p class="mt-5 text-[15px] font-medium text-primary">{step.name}</p>
+              <p class="mt-1 text-pretty text-sm text-secondary">{step.text}</p>
+              <div class="mt-auto flex flex-wrap gap-1.5 pt-5">
+                {index === 0 && (
+                  <span class="step-chip">
+                    <span class="size-1.5 rounded-full bg-accent" aria-hidden="true"></span>
+                    canirun.ai
+                  </span>
+                )}
+                {index === 1 &&
+                  exampleDevices.map((device) => (
+                    <a href={device.href} class="step-chip step-chip-link">
+                      <VendorLogo vendor={device.vendor} class="size-4 rounded-sm border-0 bg-transparent" />
+                      {device.name}
+                      {device.memory && <span class="text-muted">{device.memory}</span>}
+                    </a>
+                  ))}
+                {index === 2 && (
+                  <a href="/why" class="step-grades" aria-label="How models are graded, from S to F">
+                    {gradeScale.map((grade) => (
+                      <span class:list={["step-grade", grade.class]} aria-hidden="true">
+                        {grade.label}
+                      </span>
+                    ))}
+                  </a>
+                )}
+                {index === 3 && (
+                  <a href="/runai" class="step-chip step-chip-link font-mono">
+                    <span class="text-accent" aria-hidden="true">$</span>
+                    runai run qwen3.5-4b
+                  </a>
+                )}
+              </div>
+            </li>
+          )
+        })
+      }
+    </ol>
+
+    <nav aria-label="Browse local models by task" class="mt-8 flex flex-wrap items-center gap-2">
+      <span class="mr-2 font-mono text-[11px] uppercase tracking-[0.14em] text-muted">
+        Browse by task
+      </span>
       {
         MODEL_CATEGORY_PAGES.map((page) => (
           <a href={`/models/${page.slug}`} class="nav-pill">
@@ -249,20 +350,6 @@ const howToSteps = [
         ))
       }
     </nav>
-
-    <ol class="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-      {
-        howToSteps.map((step, index) => (
-          <li>
-            <p class="font-mono text-[11px] tabular-nums text-muted">
-              {String(index + 1).padStart(2, "0")}
-            </p>
-            <p class="mt-2 text-sm font-medium text-primary">{step.name}</p>
-            <p class="mt-1.5 text-sm leading-relaxed text-secondary">{step.text}</p>
-          </li>
-        ))
-      }
-    </ol>
   </section>
 
   <section aria-labelledby="vram-guide-title" class="mt-16">
@@ -305,9 +392,12 @@ const howToSteps = [
                 <td class="px-4 py-3.5">
                   <a
                     href={tier.example.href}
-                    class="font-mono text-[13px] text-primary underline decoration-edge underline-offset-2 transition-colors hover:text-accent"
+                    class="inline-flex items-center gap-2 font-mono text-[13px] text-primary transition-colors hover:text-accent"
                   >
-                    {tier.example.label}
+                    <VendorLogo vendor={tier.example.vendor} class="size-5 rounded" />
+                    <span class="underline decoration-edge underline-offset-2">
+                      {tier.example.label}
+                    </span>
                   </a>
                 </td>
               </tr>
@@ -337,18 +427,21 @@ const howToSteps = [
             <li>
               <a
                 href={device.href}
-                class="group flex min-h-14 items-center justify-between gap-3 rounded-xl border border-edge/70 bg-surface-card px-4 py-3 transition-colors hover:border-accent/30 hover:bg-surface-hover"
+                class="group flex min-h-14 items-center gap-3 rounded-xl border border-edge/70 bg-surface-card px-3 py-3 transition-colors hover:border-accent/30 hover:bg-surface-hover"
               >
-                <span class="text-sm font-medium text-primary transition-colors group-hover:text-accent">
-                  {device.name}
+                <VendorLogo vendor={device.vendor} class="size-8 rounded-md" />
+                <span class="min-w-0">
+                  <span class="block truncate text-sm font-medium text-primary transition-colors group-hover:text-accent">
+                    {device.name}
+                  </span>
+                  {
+                    device.memory && (
+                      <span class="block truncate font-mono text-[11px] text-muted">
+                        {device.memory}
+                      </span>
+                    )
+                  }
                 </span>
-                {
-                  device.memory && (
-                    <span class="shrink-0 font-mono text-[11px] text-muted">
-                      {device.memory}
-                    </span>
-                  )
-                }
               </a>
             </li>
           ))
@@ -502,11 +595,64 @@ const howToSteps = [
         ))
       }
     </div>
-    <p class="mt-8 max-w-3xl text-sm leading-relaxed text-muted" set:html={`Want the scoring formulas, or a side-by-side of two checkpoints? Read <a href="/why" class="text-secondary underline decoration-edge underline-offset-2 transition-colors hover:text-accent">how detection works</a>, open the <a href="/compare" class="text-secondary underline decoration-edge underline-offset-2 transition-colors hover:text-accent">model compare</a> tool, or check the <a href="/tier" class="text-secondary underline decoration-edge underline-offset-2 transition-colors hover:text-accent">tier list</a>.`} />
   </section>
 </div>
 
 <style>
+  .step-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 30px;
+    padding: 0 0.7rem;
+    border: 1px solid var(--color-edge);
+    border-radius: 999px;
+    background-color: var(--color-surface-card);
+    color: var(--color-primary);
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  .step-chip-link {
+    transition:
+      border-color 160ms var(--ease-out),
+      background-color 160ms var(--ease-out);
+  }
+
+  .step-chip-link:hover {
+    border-color: color-mix(in srgb, var(--color-accent) 35%, var(--color-edge));
+    background-color: var(--color-surface-hover);
+  }
+
+  .step-grades {
+    display: inline-flex;
+    gap: 4px;
+    border-radius: 8px;
+  }
+
+  .step-grade {
+    display: inline-flex;
+    width: 26px;
+    height: 26px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 7px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    transition: transform 160ms var(--ease-out);
+  }
+
+  .step-grades:hover .step-grade {
+    transform: translateY(-2px);
+  }
+
+  .step-grades:hover .step-grade:nth-child(2) { transition-delay: 20ms; }
+  .step-grades:hover .step-grade:nth-child(3) { transition-delay: 40ms; }
+  .step-grades:hover .step-grade:nth-child(4) { transition-delay: 60ms; }
+  .step-grades:hover .step-grade:nth-child(5) { transition-delay: 80ms; }
+  .step-grades:hover .step-grade:nth-child(6) { transition-delay: 100ms; }
+
   details > summary {
     transition: color 160ms var(--ease-out);
   }
@@ -516,7 +662,8 @@ const howToSteps = [
   }
 
   @media (prefers-reduced-motion: reduce) {
-    details > summary span {
+    details > summary span,
+    .step-grade {
       transition: none;
     }
   }

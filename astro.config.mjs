@@ -47,7 +47,7 @@ export default defineConfig({
       provider: fontProviders.local(),
       name: 'Geist Sans',
       cssVariable: '--font-geist-sans',
-      display: 'optional',
+      display: 'swap',
       fallbacks: ['ui-sans-serif', 'system-ui', 'sans-serif'],
       unicodeRange: LATIN_UNICODE_RANGE,
       options: {
@@ -64,7 +64,7 @@ export default defineConfig({
       provider: fontProviders.local(),
       name: 'Geist Mono',
       cssVariable: '--font-geist-mono',
-      display: 'optional',
+      display: 'swap',
       fallbacks: ['ui-monospace', 'monospace'],
       unicodeRange: LATIN_UNICODE_RANGE,
       options: {
@@ -78,7 +78,7 @@ export default defineConfig({
       provider: fontProviders.local(),
       name: 'Geist Pixel',
       cssVariable: '--font-geist-pixel',
-      display: 'optional',
+      display: 'swap',
       fallbacks: ['ui-monospace', 'monospace'],
       unicodeRange: LATIN_UNICODE_RANGE,
       options: {

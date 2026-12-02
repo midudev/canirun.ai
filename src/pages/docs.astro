@@ -67,32 +67,32 @@ const description = "What VRAM, quantization, MoE and GGUF mean when you run ope
           <svg viewBox="0 0 420 115" class="w-full" xmlns="http://www.w3.org/2000/svg">
             <!-- Bars -->
             <rect x="15" y="83" width="45" height="22" rx="3" fill="#22c55e" opacity="0.8"/>
-            <text x="37" y="78" text-anchor="middle" fill="#a1a1aa" font-family="monospace" font-size="7">1-3B</text>
-            <text x="37" y="98" text-anchor="middle" fill="#08080a" font-family="monospace" font-size="6" font-weight="bold">Fast</text>
+            <text x="37" y="78" text-anchor="middle" fill="#a1a1aa" font-family="var(--font-mono)" font-size="7">1-3B</text>
+            <text x="37" y="98" text-anchor="middle" fill="#08080a" font-family="var(--font-mono)" font-size="6" font-weight="bold">Fast</text>
 
             <rect x="70" y="67" width="45" height="38" rx="3" fill="#4ade80" opacity="0.8"/>
-            <text x="92" y="62" text-anchor="middle" fill="#a1a1aa" font-family="monospace" font-size="7">7-8B</text>
-            <text x="92" y="90" text-anchor="middle" fill="#08080a" font-family="monospace" font-size="6" font-weight="bold">Good</text>
+            <text x="92" y="62" text-anchor="middle" fill="#a1a1aa" font-family="var(--font-mono)" font-size="7">7-8B</text>
+            <text x="92" y="90" text-anchor="middle" fill="#08080a" font-family="var(--font-mono)" font-size="6" font-weight="bold">Good</text>
 
             <rect x="125" y="51" width="45" height="54" rx="3" fill="#a3e635" opacity="0.8"/>
-            <text x="147" y="46" text-anchor="middle" fill="#a1a1aa" font-family="monospace" font-size="7">13-14B</text>
-            <text x="147" y="83" text-anchor="middle" fill="#08080a" font-family="monospace" font-size="6" font-weight="bold">Better</text>
+            <text x="147" y="46" text-anchor="middle" fill="#a1a1aa" font-family="var(--font-mono)" font-size="7">13-14B</text>
+            <text x="147" y="83" text-anchor="middle" fill="#08080a" font-family="var(--font-mono)" font-size="6" font-weight="bold">Better</text>
 
             <rect x="180" y="37" width="45" height="68" rx="3" fill="#f59e0b" opacity="0.8"/>
-            <text x="202" y="32" text-anchor="middle" fill="#a1a1aa" font-family="monospace" font-size="7">27-34B</text>
-            <text x="202" y="76" text-anchor="middle" fill="#08080a" font-family="monospace" font-size="6" font-weight="bold">Great</text>
+            <text x="202" y="32" text-anchor="middle" fill="#a1a1aa" font-family="var(--font-mono)" font-size="7">27-34B</text>
+            <text x="202" y="76" text-anchor="middle" fill="#08080a" font-family="var(--font-mono)" font-size="6" font-weight="bold">Great</text>
 
             <rect x="235" y="23" width="45" height="82" rx="3" fill="#f97316" opacity="0.8"/>
-            <text x="257" y="18" text-anchor="middle" fill="#a1a1aa" font-family="monospace" font-size="7">70B</text>
-            <text x="257" y="69" text-anchor="middle" fill="#08080a" font-family="monospace" font-size="6" font-weight="bold">Excellent</text>
+            <text x="257" y="18" text-anchor="middle" fill="#a1a1aa" font-family="var(--font-mono)" font-size="7">70B</text>
+            <text x="257" y="69" text-anchor="middle" fill="#08080a" font-family="var(--font-mono)" font-size="6" font-weight="bold">Excellent</text>
 
             <rect x="290" y="11" width="45" height="94" rx="3" fill="#ef4444" opacity="0.8"/>
-            <text x="312" y="8" text-anchor="middle" fill="#a1a1aa" font-family="monospace" font-size="7">405B+</text>
-            <text x="312" y="63" text-anchor="middle" fill="#08080a" font-family="monospace" font-size="6" font-weight="bold">Frontier</text>
+            <text x="312" y="8" text-anchor="middle" fill="#a1a1aa" font-family="var(--font-mono)" font-size="7">405B+</text>
+            <text x="312" y="63" text-anchor="middle" fill="#08080a" font-family="var(--font-mono)" font-size="6" font-weight="bold">Frontier</text>
 
             <!-- Axis labels -->
-            <text x="360" y="25" fill="#56565f" font-family="monospace" font-size="7">&uarr; Smarter</text>
-            <text x="360" y="99" fill="#56565f" font-family="monospace" font-size="7">&darr; Faster</text>
+            <text x="360" y="25" fill="#56565f" font-family="var(--font-mono)" font-size="7">&uarr; Smarter</text>
+            <text x="360" y="99" fill="#56565f" font-family="var(--font-mono)" font-size="7">&darr; Faster</text>
             <line x1="355" y1="19" x2="355" y2="105" stroke="#56565f" stroke-width="0.5" stroke-dasharray="2"/>
           </svg>
         </div>
@@ -109,48 +109,48 @@ const description = "What VRAM, quantization, MoE and GGUF mean when you run ope
           <p class="mb-3 font-mono text-xs uppercase tracking-wider text-muted">Quality vs size (for a 7B model)</p>
           <svg viewBox="0 0 400 130" class="w-full" xmlns="http://www.w3.org/2000/svg">
             <!-- Header -->
-            <text x="55" y="10" text-anchor="end" fill="#56565f" font-family="monospace" font-size="7">Format</text>
-            <text x="65" y="10" fill="#56565f" font-family="monospace" font-size="7">Quality</text>
-            <text x="330" y="10" fill="#56565f" font-family="monospace" font-size="7">Size</text>
+            <text x="55" y="10" text-anchor="end" fill="#56565f" font-family="var(--font-mono)" font-size="7">Format</text>
+            <text x="65" y="10" fill="#56565f" font-family="var(--font-mono)" font-size="7">Quality</text>
+            <text x="330" y="10" fill="#56565f" font-family="var(--font-mono)" font-size="7">Size</text>
 
             <!-- F16 — 100% quality, 13 GB -->
-            <text x="55" y="28" text-anchor="end" fill="#a1a1aa" font-family="monospace" font-size="8">F16</text>
+            <text x="55" y="28" text-anchor="end" fill="#a1a1aa" font-family="var(--font-mono)" font-size="8">F16</text>
             <rect x="65" y="20" width="250" height="12" rx="2" fill="#f97316" opacity="0.2"/>
             <rect x="65" y="20" width="250" height="12" rx="2" fill="#f97316" opacity="0.6"/>
-            <text x="330" y="29" fill="#f97316" font-family="monospace" font-size="7">~13 GB</text>
-            <text x="185" y="29" text-anchor="middle" fill="#fafafa" font-family="monospace" font-size="6">100%</text>
+            <text x="330" y="29" fill="#f97316" font-family="var(--font-mono)" font-size="7">~13 GB</text>
+            <text x="185" y="29" text-anchor="middle" fill="#fafafa" font-family="var(--font-mono)" font-size="6">100%</text>
 
             <!-- Q8_0 — 99% quality, 6.7 GB -->
-            <text x="55" y="48" text-anchor="end" fill="#a1a1aa" font-family="monospace" font-size="8">Q8_0</text>
+            <text x="55" y="48" text-anchor="end" fill="#a1a1aa" font-family="var(--font-mono)" font-size="8">Q8_0</text>
             <rect x="65" y="40" width="250" height="12" rx="2" fill="#f59e0b" opacity="0.2"/>
             <rect x="65" y="40" width="247" height="12" rx="2" fill="#f59e0b" opacity="0.6"/>
-            <text x="330" y="49" fill="#f59e0b" font-family="monospace" font-size="7">~6.7 GB</text>
-            <text x="183" y="49" text-anchor="middle" fill="#fafafa" font-family="monospace" font-size="6">~99%</text>
+            <text x="330" y="49" fill="#f59e0b" font-family="var(--font-mono)" font-size="7">~6.7 GB</text>
+            <text x="183" y="49" text-anchor="middle" fill="#fafafa" font-family="var(--font-mono)" font-size="6">~99%</text>
 
             <!-- Q6_K — 95% quality, 5.3 GB -->
-            <text x="55" y="68" text-anchor="end" fill="#a1a1aa" font-family="monospace" font-size="8">Q6_K</text>
+            <text x="55" y="68" text-anchor="end" fill="#a1a1aa" font-family="var(--font-mono)" font-size="8">Q6_K</text>
             <rect x="65" y="60" width="250" height="12" rx="2" fill="#a3e635" opacity="0.2"/>
             <rect x="65" y="60" width="237" height="12" rx="2" fill="#a3e635" opacity="0.6"/>
-            <text x="330" y="69" fill="#a3e635" font-family="monospace" font-size="7">~5.3 GB</text>
-            <text x="178" y="69" text-anchor="middle" fill="#fafafa" font-family="monospace" font-size="6">~95%</text>
+            <text x="330" y="69" fill="#a3e635" font-family="var(--font-mono)" font-size="7">~5.3 GB</text>
+            <text x="178" y="69" text-anchor="middle" fill="#fafafa" font-family="var(--font-mono)" font-size="6">~95%</text>
 
             <!-- Q4_K_M — 88% quality, 3.9 GB ★ -->
-            <text x="55" y="88" text-anchor="end" fill="#22c55e" font-family="monospace" font-size="8">Q4_K_M</text>
+            <text x="55" y="88" text-anchor="end" fill="#22c55e" font-family="var(--font-mono)" font-size="8">Q4_K_M</text>
             <rect x="65" y="80" width="250" height="12" rx="2" fill="#22c55e" opacity="0.2"/>
             <rect x="65" y="80" width="220" height="12" rx="2" fill="#22c55e" opacity="0.6"/>
-            <text x="330" y="89" fill="#22c55e" font-family="monospace" font-size="7">~3.9 GB</text>
-            <text x="170" y="89" text-anchor="middle" fill="#fafafa" font-family="monospace" font-size="6">~88%</text>
-            <text x="370" y="89" fill="#22c55e" font-family="monospace" font-size="7">&starf;</text>
+            <text x="330" y="89" fill="#22c55e" font-family="var(--font-mono)" font-size="7">~3.9 GB</text>
+            <text x="170" y="89" text-anchor="middle" fill="#fafafa" font-family="var(--font-mono)" font-size="6">~88%</text>
+            <text x="370" y="89" fill="#22c55e" font-family="var(--font-mono)" font-size="7">&starf;</text>
 
             <!-- Q2_K — 60% quality, 2.5 GB -->
-            <text x="55" y="108" text-anchor="end" fill="#a1a1aa" font-family="monospace" font-size="8">Q2_K</text>
+            <text x="55" y="108" text-anchor="end" fill="#a1a1aa" font-family="var(--font-mono)" font-size="8">Q2_K</text>
             <rect x="65" y="100" width="250" height="12" rx="2" fill="#ef4444" opacity="0.2"/>
             <rect x="65" y="100" width="150" height="12" rx="2" fill="#ef4444" opacity="0.6"/>
-            <text x="330" y="109" fill="#ef4444" font-family="monospace" font-size="7">~2.5 GB</text>
-            <text x="135" y="109" text-anchor="middle" fill="#fafafa" font-family="monospace" font-size="6">~60%</text>
+            <text x="330" y="109" fill="#ef4444" font-family="var(--font-mono)" font-size="7">~2.5 GB</text>
+            <text x="135" y="109" text-anchor="middle" fill="#fafafa" font-family="var(--font-mono)" font-size="6">~60%</text>
 
             <!-- Legend -->
-            <text x="65" y="125" fill="#56565f" font-family="monospace" font-size="6">Bar = quality retention vs original &bull; <tspan fill="#22c55e">&starf; = best balance</tspan></text>
+            <text x="65" y="125" fill="#56565f" font-family="var(--font-mono)" font-size="6">Bar = quality retention vs original &bull; <tspan fill="#22c55e">&starf; = best balance</tspan></text>
           </svg>
         </div>
         <div class="mt-3 overflow-x-auto rounded-lg border border-edge">
@@ -219,14 +219,14 @@ const description = "What VRAM, quantization, MoE and GGUF mean when you run ope
           <svg viewBox="0 0 480 140" class="w-full" xmlns="http://www.w3.org/2000/svg">
             <!-- Input token -->
             <rect x="10" y="55" width="70" height="30" rx="4" fill="none" stroke="#00e5ff" stroke-width="1" opacity="0.6"/>
-            <text x="45" y="74" text-anchor="middle" fill="#00e5ff" font-family="monospace" font-size="9">Token</text>
+            <text x="45" y="74" text-anchor="middle" fill="#00e5ff" font-family="var(--font-mono)" font-size="9">Token</text>
 
             <!-- Router -->
             <line x1="80" y1="70" x2="130" y2="70" stroke="#56565f" stroke-width="1"/>
             <polygon points="127,67 133,70 127,73" fill="#56565f"/>
             <rect x="133" y="50" width="60" height="40" rx="4" fill="none" stroke="#f59e0b" stroke-width="1" opacity="0.6"/>
-            <text x="163" y="68" text-anchor="middle" fill="#f59e0b" font-family="monospace" font-size="8">Router</text>
-            <text x="163" y="80" text-anchor="middle" fill="#f59e0b" font-family="monospace" font-size="7">top-2</text>
+            <text x="163" y="68" text-anchor="middle" fill="#f59e0b" font-family="var(--font-mono)" font-size="8">Router</text>
+            <text x="163" y="80" text-anchor="middle" fill="#f59e0b" font-family="var(--font-mono)" font-size="7">top-2</text>
 
             <!-- Experts -->
             <line x1="193" y1="60" x2="240" y2="15" stroke="#22c55e" stroke-width="1"/>
@@ -236,29 +236,29 @@ const description = "What VRAM, quantization, MoE and GGUF mean when you run ope
 
             <!-- Expert boxes -->
             <rect x="240" y="3" width="65" height="24" rx="3" fill="#22c55e" opacity="0.15" stroke="#22c55e" stroke-width="1"/>
-            <text x="272" y="18" text-anchor="middle" fill="#22c55e" font-family="monospace" font-size="8">Expert 1 ✓</text>
+            <text x="272" y="18" text-anchor="middle" fill="#22c55e" font-family="var(--font-mono)" font-size="8">Expert 1 ✓</text>
 
             <rect x="240" y="33" width="65" height="24" rx="3" fill="#22c55e" opacity="0.15" stroke="#22c55e" stroke-width="1"/>
-            <text x="272" y="48" text-anchor="middle" fill="#22c55e" font-family="monospace" font-size="8">Expert 2 ✓</text>
+            <text x="272" y="48" text-anchor="middle" fill="#22c55e" font-family="var(--font-mono)" font-size="8">Expert 2 ✓</text>
 
             <rect x="240" y="63" width="65" height="24" rx="3" fill="#56565f" opacity="0.1" stroke="#56565f" stroke-width="0.5" stroke-dasharray="3"/>
-            <text x="272" y="78" text-anchor="middle" fill="#56565f" font-family="monospace" font-size="8">Expert 3</text>
+            <text x="272" y="78" text-anchor="middle" fill="#56565f" font-family="var(--font-mono)" font-size="8">Expert 3</text>
 
             <rect x="240" y="93" width="65" height="24" rx="3" fill="#56565f" opacity="0.1" stroke="#56565f" stroke-width="0.5" stroke-dasharray="3"/>
-            <text x="272" y="108" text-anchor="middle" fill="#56565f" font-family="monospace" font-size="8">Expert 4</text>
+            <text x="272" y="108" text-anchor="middle" fill="#56565f" font-family="var(--font-mono)" font-size="8">Expert 4</text>
 
-            <text x="245" y="130" fill="#56565f" font-family="monospace" font-size="7">... ×8 experts total</text>
+            <text x="245" y="130" fill="#56565f" font-family="var(--font-mono)" font-size="7">... ×8 experts total</text>
 
             <!-- Combine output -->
             <line x1="305" y1="15" x2="350" y2="50" stroke="#22c55e" stroke-width="1"/>
             <line x1="305" y1="45" x2="350" y2="50" stroke="#22c55e" stroke-width="1"/>
             <rect x="350" y="35" width="60" height="30" rx="4" fill="none" stroke="#00e5ff" stroke-width="1" opacity="0.6"/>
-            <text x="380" y="54" text-anchor="middle" fill="#00e5ff" font-family="monospace" font-size="8">Output</text>
+            <text x="380" y="54" text-anchor="middle" fill="#00e5ff" font-family="var(--font-mono)" font-size="8">Output</text>
 
             <!-- Labels -->
-            <text x="430" y="38" fill="#22c55e" font-family="monospace" font-size="7">Active: ~12.9B</text>
-            <text x="430" y="50" fill="#56565f" font-family="monospace" font-size="7">Total: 46.7B</text>
-            <text x="430" y="62" fill="#ef4444" font-family="monospace" font-size="7">VRAM: all 46.7B</text>
+            <text x="430" y="38" fill="#22c55e" font-family="var(--font-mono)" font-size="7">Active: ~12.9B</text>
+            <text x="430" y="50" fill="#56565f" font-family="var(--font-mono)" font-size="7">Total: 46.7B</text>
+            <text x="430" y="62" fill="#ef4444" font-family="var(--font-mono)" font-size="7">VRAM: all 46.7B</text>
           </svg>
         </div>
       </section>
@@ -313,42 +313,42 @@ const description = "What VRAM, quantization, MoE and GGUF mean when you run ope
           <p class="mb-3 font-mono text-xs uppercase tracking-wider text-muted">Memory bandwidth comparison (GB/s)</p>
           <svg viewBox="0 0 480 155" class="w-full" xmlns="http://www.w3.org/2000/svg">
             <!-- RTX 4060 -->
-            <text x="90" y="16" text-anchor="end" fill="#a1a1aa" font-family="monospace" font-size="8">RTX 4060</text>
+            <text x="90" y="16" text-anchor="end" fill="#a1a1aa" font-family="var(--font-mono)" font-size="8">RTX 4060</text>
             <rect x="95" y="6" width="37" height="14" rx="2" fill="#f97316" opacity="0.7"/>
-            <text x="137" y="16" fill="#f97316" font-family="monospace" font-size="8">272</text>
+            <text x="137" y="16" fill="#f97316" font-family="var(--font-mono)" font-size="8">272</text>
 
             <!-- M4 Pro -->
-            <text x="90" y="36" text-anchor="end" fill="#a1a1aa" font-family="monospace" font-size="8">M4 Pro</text>
+            <text x="90" y="36" text-anchor="end" fill="#a1a1aa" font-family="var(--font-mono)" font-size="8">M4 Pro</text>
             <rect x="95" y="26" width="37" height="14" rx="2" fill="#f59e0b" opacity="0.7"/>
-            <text x="137" y="36" fill="#f59e0b" font-family="monospace" font-size="8">273</text>
+            <text x="137" y="36" fill="#f59e0b" font-family="var(--font-mono)" font-size="8">273</text>
 
             <!-- RTX 4070 -->
-            <text x="90" y="56" text-anchor="end" fill="#a1a1aa" font-family="monospace" font-size="8">RTX 4070</text>
+            <text x="90" y="56" text-anchor="end" fill="#a1a1aa" font-family="var(--font-mono)" font-size="8">RTX 4070</text>
             <rect x="95" y="46" width="69" height="14" rx="2" fill="#a3e635" opacity="0.7"/>
-            <text x="169" y="56" fill="#a3e635" font-family="monospace" font-size="8">504</text>
+            <text x="169" y="56" fill="#a3e635" font-family="var(--font-mono)" font-size="8">504</text>
 
             <!-- M4 Max -->
-            <text x="90" y="76" text-anchor="end" fill="#a1a1aa" font-family="monospace" font-size="8">M4 Max</text>
+            <text x="90" y="76" text-anchor="end" fill="#a1a1aa" font-family="var(--font-mono)" font-size="8">M4 Max</text>
             <rect x="95" y="66" width="75" height="14" rx="2" fill="#4ade80" opacity="0.7"/>
-            <text x="175" y="76" fill="#4ade80" font-family="monospace" font-size="8">546</text>
+            <text x="175" y="76" fill="#4ade80" font-family="var(--font-mono)" font-size="8">546</text>
 
             <!-- RX 7900 XTX -->
-            <text x="90" y="96" text-anchor="end" fill="#a1a1aa" font-family="monospace" font-size="8">7900 XTX</text>
+            <text x="90" y="96" text-anchor="end" fill="#a1a1aa" font-family="var(--font-mono)" font-size="8">7900 XTX</text>
             <rect x="95" y="86" width="131" height="14" rx="2" fill="#22c55e" opacity="0.7"/>
-            <text x="231" y="96" fill="#22c55e" font-family="monospace" font-size="8">960</text>
+            <text x="231" y="96" fill="#22c55e" font-family="var(--font-mono)" font-size="8">960</text>
 
             <!-- RTX 4090 -->
-            <text x="90" y="116" text-anchor="end" fill="#a1a1aa" font-family="monospace" font-size="8">RTX 4090</text>
+            <text x="90" y="116" text-anchor="end" fill="#a1a1aa" font-family="var(--font-mono)" font-size="8">RTX 4090</text>
             <rect x="95" y="106" width="138" height="14" rx="2" fill="#22c55e" opacity="0.7"/>
-            <text x="238" y="116" fill="#22c55e" font-family="monospace" font-size="8">1008</text>
+            <text x="238" y="116" fill="#22c55e" font-family="var(--font-mono)" font-size="8">1008</text>
 
             <!-- RTX 5090 -->
-            <text x="90" y="136" text-anchor="end" fill="#a1a1aa" font-family="monospace" font-size="8">RTX 5090</text>
+            <text x="90" y="136" text-anchor="end" fill="#a1a1aa" font-family="var(--font-mono)" font-size="8">RTX 5090</text>
             <rect x="95" y="126" width="245" height="14" rx="2" fill="#00e5ff" opacity="0.7"/>
-            <text x="345" y="136" fill="#00e5ff" font-family="monospace" font-size="8">1792</text>
+            <text x="345" y="136" fill="#00e5ff" font-family="var(--font-mono)" font-size="8">1792</text>
 
             <!-- Scale hint -->
-            <text x="95" y="152" fill="#56565f" font-family="monospace" font-size="7">Higher bandwidth = faster tok/s at same model size</text>
+            <text x="95" y="152" fill="#56565f" font-family="var(--font-mono)" font-size="7">Higher bandwidth = faster tok/s at same model size</text>
           </svg>
         </div>
       </section>

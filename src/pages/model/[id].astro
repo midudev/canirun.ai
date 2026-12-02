@@ -27,6 +27,7 @@ import IconBarChart from "@/icons/bar-chart.svg"
 import IconLmStudio from "@/icons/logo-lmstudio.svg"
 import IconLicense from "@/icons/license.svg"
 import CompanyLogo from "@/components/CompanyLogo.astro"
+import VendorLogoSprite from "@/components/VendorLogoSprite.astro"
 import { getCompanyByProvider, getCompanyHref } from "@/data/companies"
 import { getModelTitleTransitionName } from "@/lib/view-transitions"
 import Breadcrumbs from "@/components/Breadcrumbs.astro"
@@ -163,6 +164,7 @@ const modelFaqs = [
   </Fragment>
   <NavHeader />
   <main class="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+    <VendorLogoSprite />
     <Breadcrumbs
       items={[
         { label: "Home", href: "/" },

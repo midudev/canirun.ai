@@ -43,7 +43,7 @@ const description = "Run open AI models directly in your browser with WebGPU acc
       <!-- Sidebar -->
       <aside
         id="pg-sidebar"
-        class="pg-sidebar hidden md:flex flex-col w-[280px] shrink-0 border-r border-edge/40 bg-surface-raised"
+        class="pg-sidebar hidden md:flex flex-col w-[280px] shrink-0 border-r border-edge/40 bg-surface"
       >
         <div class="flex flex-col gap-0.5 p-2">
           <div class="flex items-center gap-1">
@@ -123,11 +123,12 @@ const description = "Run open AI models directly in your browser with WebGPU acc
           <div id="pg-model-picker" class="relative">
             <button
               id="pg-model-trigger"
-              class="flex items-center gap-2 rounded-lg border border-edge/60 bg-surface-card pl-3 pr-2 py-1.5 font-mono text-xs text-primary outline-none transition-colors hover:border-edge focus:border-accent/40 cursor-pointer min-w-0"
+              class="flex items-center gap-2 rounded-lg border border-edge/60 bg-surface-card pl-3 pr-2 py-1.5 text-xs text-primary outline-none transition-colors hover:border-edge focus:border-accent/40 cursor-pointer min-w-0"
               aria-haspopup="listbox"
               aria-expanded="false"
             >
-              <span id="pg-model-trigger-label" class="truncate">Select model...</span>
+              <span id="pg-model-trigger-label" class="truncate font-medium">Choose a model...</span>
+              <span id="pg-model-trigger-sublabel" class="hidden sm:inline truncate font-mono text-[10px] text-muted"></span>
               <span id="pg-model-trigger-status" class="pg-status-dot size-1.5 rounded-full bg-muted shrink-0"></span>
               <svg class="size-3 shrink-0 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
             </button>
@@ -157,43 +158,31 @@ const description = "Run open AI models directly in your browser with WebGPU acc
 
         <!-- Messages / Welcome -->
         <div id="pg-messages" class="flex-1 overflow-y-auto">
-          <div id="pg-welcome" class="flex flex-col items-center justify-center h-full px-4 py-12 text-center">
-            <div class="max-w-md space-y-6">
-              <div class="space-y-2">
-                <h1 class="font-pixel text-lg text-accent">WebGPU AI Playground</h1>
-                <p class="text-sm text-secondary leading-relaxed">
-                  Run AI models directly in your browser with WebGPU.
-                  No servers, no API keys — everything stays on your device.
+          <div id="pg-welcome" class="flex flex-col items-center justify-center min-h-full px-4 py-10 text-center">
+            <div class="w-full max-w-md space-y-6">
+              <div class="space-y-2.5">
+                <h1 class="font-pixel text-lg text-accent">AI Playground</h1>
+                <p class="text-sm text-secondary">
+                  Private AI in your browser. Nothing leaves your device.
                 </p>
+                <div class="pt-0.5">
+                  <span id="pg-webgpu-status" class="inline-flex items-center gap-1.5 rounded-full border border-edge/40 bg-surface-card px-3 py-1 text-[11px] text-secondary">
+                    <span class="pg-webgpu-dot size-1.5 rounded-full"></span>
+                    <span class="pg-webgpu-text"></span>
+                  </span>
+                </div>
               </div>
 
-              <div id="pg-webgpu-status" class="flex items-center justify-center gap-2 rounded-lg border border-edge/40 bg-surface-card px-4 py-2.5 font-mono text-xs">
-                <span class="pg-webgpu-dot size-2 rounded-full"></span>
-                <span class="pg-webgpu-text"></span>
-              </div>
-
-              <div class="space-y-3 text-left">
-                <div class="flex items-start gap-3 rounded-lg border border-edge/40 bg-surface-card p-3">
-                  <span class="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md bg-accent/10 text-accent text-[10px] font-bold">1</span>
-                  <div>
-                    <p class="text-xs font-medium text-primary">Select a model</p>
-                    <p class="text-[11px] text-muted">Choose from curated models optimized for browser inference</p>
-                  </div>
+              <div class="space-y-2.5 text-left">
+                <p id="pg-welcome-heading" class="px-0.5 text-xs font-medium text-muted">
+                  Pick a model to start
+                </p>
+                <div id="pg-welcome-models" class="grid gap-2.5">
+                  <!-- Rendered by JS -->
                 </div>
-                <div class="flex items-start gap-3 rounded-lg border border-edge/40 bg-surface-card p-3">
-                  <span class="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md bg-accent/10 text-accent text-[10px] font-bold">2</span>
-                  <div>
-                    <p class="text-xs font-medium text-primary">Wait for download</p>
-                    <p class="text-[11px] text-muted">Models are cached locally after first download for offline use</p>
-                  </div>
-                </div>
-                <div class="flex items-start gap-3 rounded-lg border border-edge/40 bg-surface-card p-3">
-                  <span class="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md bg-accent/10 text-accent text-[10px] font-bold">3</span>
-                  <div>
-                    <p class="text-xs font-medium text-primary">Start chatting</p>
-                    <p class="text-[11px] text-muted">Conversations are saved locally and persist across sessions</p>
-                  </div>
-                </div>
+                <p class="pt-1 text-center text-[11px] text-muted/70">
+                  Saved in your browser for offline use.
+                </p>
               </div>
             </div>
           </div>
@@ -217,7 +206,7 @@ const description = "Run open AI models directly in your browser with WebGPU acc
                 id="pg-input"
                 class="flex-1 min-h-[20px] resize-none bg-transparent py-1.5 text-sm text-primary placeholder:text-muted outline-none disabled:opacity-50 overflow-hidden leading-5"
                 rows="1"
-                placeholder="Type your message..."
+                placeholder="Choose an AI model to start chatting..."
                 disabled
               ></textarea>
               <button

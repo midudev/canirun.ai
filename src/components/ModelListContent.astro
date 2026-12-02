@@ -13,7 +13,7 @@ import { getLicenseSlug } from "@/data/licenses"
 import hfStats from "@/data/hf-stats.json"
 import IconCpu from "@/icons/cpu.svg"
 import IconRam from "@/icons/ram.svg"
-import IconGpu from "@/icons/gpu.svg"
+import IconGpuCard from "@/icons/gpu-card.svg"
 import IconBandwidth from "@/icons/bandwidth.svg"
 import IconSearch from "@/icons/search.svg"
 import IconGrid from "@/icons/grid.svg"
@@ -37,6 +37,8 @@ import rawIconCheck from "@/icons/check.svg?raw"
 import { svgToSymbol } from "@/lib/svg-sprite"
 import CompanyLogo from "@/components/CompanyLogo.astro"
 import CompanyLogoSprite from "@/components/CompanyLogoSprite.astro"
+import VendorLogo from "@/components/VendorLogo.astro"
+import VendorLogoSprite from "@/components/VendorLogoSprite.astro"
 import {
   getCompanyByProvider,
   getCompanyHref,
@@ -66,9 +68,10 @@ interface Props {
 
 const { deviceKey, mode = "recs", useFilter = "all" } = Astro.props
 const recsHref = deviceKey ? `/device/${deviceKeyToSlug(deviceKey)}` : "/"
-const lockedDeviceName = deviceKey
-  ? getDeviceListing(deviceKey)?.name
+const lockedDevice = deviceKey
+  ? getDeviceListing(deviceKey)
   : undefined
+const lockedDeviceName = lockedDevice?.name
 
 const hfStatsTyped = hfStats as Record<
   string,
@@ -218,16 +221,16 @@ function timeAgo(dateStr: string | null): string {
   data-mode={mode}
   data-use-filter={useFilter}
 >
+  <VendorLogoSprite />
   <!-- Page-specific header -->
   <slot name="header" />
 
-  <!-- Hardware Panel — always 5 slots so detection cannot grow/shrink the row -->
+  <!-- Hardware Panel — fixed slots so detection cannot grow/shrink the row -->
   <section id="hw-panel" class="hw-card mb-8" aria-label="Detected hardware" aria-busy="true">
     <div class="hw-card-head">
       <span class="hw-card-title">{lockedDeviceName ? "Device specs" : "Your hardware"}</span>
       {!lockedDeviceName && (
         <span id="hw-status" class="hw-card-status" data-state="detecting" aria-live="polite">
-          <span class="hw-card-dot" aria-hidden="true"></span>
           <span id="hw-status-text">Detecting…</span>
         </span>
       )}
@@ -247,34 +250,52 @@ function timeAgo(dateStr: string | null): string {
           aria-label="GPU info"
           class="hw-spec-label"
         >
-          <IconGpu class="h-3.5 w-3.5" />
+          <IconGpuCard class="hw-spec-icon" />
           GPU
         </span>
-        {
-          lockedDeviceName ? (
-            <span id="hw-gpu-name" class="hw-spec-value">
-              {lockedDeviceName}
-            </span>
-          ) : (
-            <select id="hw-device-select" class="hw-editable-select" disabled>
-              <option value="">detecting...</option>
-            </select>
-          )
-        }
+        <span class="hw-gpu-row">
+          {
+            lockedDevice ? (
+              <VendorLogo vendor={lockedDevice.vendor} class="size-6 rounded" sprite />
+            ) : (
+              <span
+                id="hw-vendor-logo"
+                class="hw-vendor-logo hidden inline-flex size-6 shrink-0 items-center justify-center rounded border border-edge/70 bg-surface-raised text-primary"
+                aria-hidden="true"
+              ></span>
+            )
+          }
+          {
+            lockedDeviceName ? (
+              <span id="hw-gpu-name" class="hw-spec-value">
+                {lockedDeviceName}
+              </span>
+            ) : (
+              <select id="hw-device-select" class="hw-editable-select" aria-label="GPU" disabled>
+                <option value="">Detecting…</option>
+              </select>
+            )
+          }
+        </span>
       </span>
       <span id="hw-count" class="hw-spec text-muted hidden">
         <span
           data-tooltip="Identical GPUs. VRAM and the speed estimate scale with this count. Mixed cards are not combined."
           data-tooltip-pos="bottom"
           tabindex="0"
-          aria-label="GPU count"
+          aria-label="GPU count info"
           class="hw-spec-label"
         >
+          <IconGpuCard class="hw-spec-icon" />
           GPUs
         </span>
-        <select id="hw-count-select" class="hw-editable-select">
-          <option value="1">×1</option>
-        </select>
+        <span class="hw-field">
+          <span class="hw-value" data-hw-value="hw-count-select">×1</span>
+          <svg class="hw-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          <select id="hw-count-select" class="hw-editable-select hw-field-select" aria-label="GPU count">
+            <option value="1">×1</option>
+          </select>
+        </span>
       </span>
       <!-- VRAM -->
       <span id="hw-ram" class="hw-spec text-muted">
@@ -285,28 +306,36 @@ function timeAgo(dateStr: string | null): string {
           aria-label="VRAM info"
           class="hw-spec-label"
         >
-          <IconRam class="h-3.5 w-3.5" />
+          <IconRam class="hw-spec-icon" />
           <span id="hw-vram-label">VRAM</span>
         </span>
-        <select id="hw-ram-select" class="hw-editable-select" disabled>
-          <option value="">—</option>
-        </select>
+        <span class="hw-field">
+          <span class="hw-value" data-hw-value="hw-ram-select">—</span>
+          <svg class="hw-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          <select id="hw-ram-select" class="hw-editable-select hw-field-select" aria-label="Memory" disabled>
+            <option value="">—</option>
+          </select>
+        </span>
       </span>
       <!-- Bandwidth -->
       <span id="hw-bw" class="hw-spec text-muted">
         <span
-          data-tooltip="GB/s — Memory bandwidth. How fast data moves to the processor. Higher = faster inference"
+          data-tooltip="Memory bandwidth — how fast data moves to the processor. Higher = faster inference"
           data-tooltip-pos="bottom"
           tabindex="0"
           aria-label="Bandwidth info"
           class="hw-spec-label"
         >
-          <IconBandwidth class="h-3.5 w-3.5" />
-          BW
+          <IconBandwidth class="hw-spec-icon" />
+          Bandwidth
         </span>
-        <select id="hw-bw-select" class="hw-editable-select" disabled>
-          <option value="">—</option>
-        </select>
+        <span class="hw-field">
+          <span class="hw-value" data-hw-value="hw-bw-select">—</span>
+          <svg class="hw-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          <select id="hw-bw-select" class="hw-editable-select hw-field-select" aria-label="Memory bandwidth" disabled>
+            <option value="">—</option>
+          </select>
+        </span>
       </span>
       <!-- System RAM -->
       <span id="hw-sysram" class="hw-spec text-muted">
@@ -317,12 +346,16 @@ function timeAgo(dateStr: string | null): string {
           aria-label="System RAM info"
           class="hw-spec-label"
         >
-          <IconRam class="h-3.5 w-3.5" />
-          RAM
+          <IconRam class="hw-spec-icon" />
+          System RAM
         </span>
-        <select id="hw-sysram-select" class="hw-editable-select" disabled>
-          <option value="">—</option>
-        </select>
+        <span class="hw-field">
+          <span class="hw-value" data-hw-value="hw-sysram-select">—</span>
+          <svg class="hw-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          <select id="hw-sysram-select" class="hw-editable-select hw-field-select" aria-label="System RAM" disabled>
+            <option value="">—</option>
+          </select>
+        </span>
       </span>
       <!-- GPU Cores -->
       <span id="hw-gpu-cores" class="hw-spec text-muted">
@@ -333,15 +366,15 @@ function timeAgo(dateStr: string | null): string {
           aria-label="GPU cores info"
           class="hw-spec-label"
         >
-          <IconCpu class="h-3.5 w-3.5" />
-          Cores
+          <IconCpu class="hw-spec-icon" />
+          GPU cores
         </span>
         <span id="hw-gpu-cores-text" class="hw-spec-value">—</span>
       </span>
     </div>
     <p
       id="hw-detect-hint"
-      class="hidden border-t border-edge-subtle px-4 py-3 text-center font-mono text-xs text-muted"
+      class="hidden border-t border-edge-subtle px-4 py-3 text-center text-[13px] text-secondary"
     >
       <span id="hw-detect-hint-text">
         Your browser hides the GPU model, so we can't detect it automatically.
@@ -350,7 +383,7 @@ function timeAgo(dateStr: string | null): string {
       <button
         type="button"
         id="hw-detect-hint-btn"
-        class="text-accent underline decoration-edge underline-offset-2 hover:text-primary"
+        class="text-accent underline decoration-accent/30 underline-offset-2 hover:text-primary"
       >
         Select your GPU
       </button>
@@ -1365,33 +1398,7 @@ function timeAgo(dateStr: string | null): string {
 
   <slot name="prefooter" />
 
-  <Footer class="mt-20">
-    <p class="text-[13px] text-muted/70">
-      Estimates based on browser APIs. Actual specs may vary.
-      <span aria-hidden="true">·</span>
-      <span id="hw-webgpu-status">WebGPU</span>
-      <span aria-hidden="true">·</span>
-      Data sourced from <a
-        href="https://github.com/ggerganov/llama.cpp"
-        target="_blank"
-        rel="noopener"
-        class="text-muted underline decoration-edge underline-offset-2 hover:text-primary"
-        >llama.cpp</a
-      >, <a
-        href="https://ollama.com"
-        target="_blank"
-        rel="noopener"
-        class="text-muted underline decoration-edge underline-offset-2 hover:text-primary"
-        >Ollama</a
-      > and <a
-        href="https://lmstudio.ai"
-        target="_blank"
-        rel="noopener"
-        class="text-muted underline decoration-edge underline-offset-2 hover:text-primary"
-        >LM Studio</a
-      >.
-    </p>
-  </Footer>
+  <Footer class="mt-20" />
 </main>
 
 <script>
@@ -1427,6 +1434,7 @@ function timeAgo(dateStr: string | null): string {
   } from "@/lib/hardware-ui"
   import { enhanceDeviceSelect } from "@/lib/device-picker"
   import { deviceKeyToSlug, slugToDeviceKey } from "@/lib/device-slugs"
+  import { resolveHardwareVendor, VENDOR_LOGO_META } from "@/lib/devices"
   import {
     matchesUseCategory,
     normalizeUseFilter,
@@ -1666,7 +1674,55 @@ function timeAgo(dateStr: string | null): string {
     select.value = storedDevice || "auto"
     select.disabled = false
     fitSelectWidth(select)
-    enhanceDeviceSelect(select)
+    enhanceDeviceSelect(select, { hideDetectedMarker: true })
+  }
+
+  // The hardware card shows each <select> through a styled read-out (value + muted
+  // unit, no "✱" detected marker); the transparent select on top stays the control.
+  const HW_UNIT_RE = /^(.*?)\s*(GB\/s|GB)$/
+
+  function syncHwValues() {
+    document.querySelectorAll<HTMLElement>("[data-hw-value]").forEach((out) => {
+      const select = document.getElementById(out.dataset.hwValue ?? "") as HTMLSelectElement | null
+      if (!select) return
+      const text = (select.options[select.selectedIndex]?.textContent ?? "—")
+        .replace(/\s*✱\s*$/, "")
+        .trim()
+      const match = text.match(HW_UNIT_RE)
+      out.textContent = match ? match[1] : text
+      if (match) {
+        const unit = document.createElement("span")
+        unit.className = "hw-unit"
+        unit.textContent = match[2]
+        out.append(unit)
+      }
+    })
+  }
+
+  function updateVendorLogo(hw: HardwareInfo, deviceOverride?: string) {
+    const el = $("#hw-vendor-logo")
+    if (!el) return
+    const manual = Boolean(deviceOverride) && deviceOverride !== "auto"
+    const vendor =
+      !manual && detectedHW.gpuSanitized
+        ? null
+        : resolveHardwareVendor(hw, deviceOverride)
+    if (!vendor) {
+      el.classList.add("hidden")
+      el.classList.remove("hw-vendor-logo--wide")
+      el.replaceChildren()
+      return
+    }
+    const meta = VENDOR_LOGO_META[vendor]
+    el.classList.remove("hidden")
+    el.classList.toggle("hw-vendor-logo--wide", Boolean(meta.wide))
+    const svgClass = [
+      meta.wide ? "h-auto w-[86%]" : "size-[62%]",
+      meta.monochrome ? "fill-current" : "",
+    ]
+      .filter(Boolean)
+      .join(" ")
+    el.innerHTML = `<svg viewBox="${meta.viewBox}" class="${svgClass}" aria-hidden="true"><use href="#vl-${vendor}" /></svg>`
   }
 
   function updateHardwarePanel(hw: HardwareInfo) {
@@ -1685,6 +1741,7 @@ function timeAgo(dateStr: string | null): string {
         overrides.device,
       )
     }
+    updateVendorLogo(hw, overrides.device)
 
     const detectHint = $("#hw-detect-hint")
     if (detectHint) {
@@ -1732,7 +1789,7 @@ function timeAgo(dateStr: string | null): string {
 
     const vramLabel = $("#hw-vram-label")
     if (vramLabel) {
-      vramLabel.textContent = usesUnifiedMemory(hw) ? "Unified" : "VRAM"
+      vramLabel.textContent = usesUnifiedMemory(hw) ? "Unified memory" : "VRAM"
       const tooltip = vramLabel.closest("[data-tooltip]")
       tooltip?.setAttribute("aria-label", usesUnifiedMemory(hw) ? "Unified memory info" : "VRAM info")
       tooltip?.setAttribute("data-tooltip", usesUnifiedMemory(hw)
@@ -1862,13 +1919,7 @@ function timeAgo(dateStr: string | null): string {
     }
 
     $("#hw-panel")?.setAttribute("aria-busy", "false")
-
-    const webgpuStatus = $("#hw-webgpu-status")
-    if (webgpuStatus) {
-      webgpuStatus.textContent = hw.webgpu
-        ? "WebGPU available"
-        : "WebGPU not available"
-    }
+    syncHwValues()
   }
 
   function handleDeviceChange(deviceKey: string) {
@@ -1947,6 +1998,25 @@ function timeAgo(dateStr: string | null): string {
       handleDeviceChange(deviceSelect.value)
     })
 
+    const gpuSpec = $("#hw-gpu")
+    let gpuPickerWasOpen = false
+    gpuSpec?.addEventListener("pointerdown", (event) => {
+      const target = event.target as Element | null
+      if (!target || target.closest(".device-picker")) return
+      const panel = gpuSpec.querySelector<HTMLElement>(".device-picker-panel")
+      gpuPickerWasOpen = Boolean(panel && !panel.hidden)
+    })
+    gpuSpec?.addEventListener("click", (event) => {
+      const target = event.target as Element | null
+      if (!target || target.closest(".device-picker-trigger, .device-picker-panel")) return
+      if (gpuPickerWasOpen) {
+        gpuPickerWasOpen = false
+        return
+      }
+      const trigger = gpuSpec.querySelector<HTMLButtonElement>(".device-picker-trigger")
+      if (trigger && !trigger.disabled) trigger.click()
+    })
+
     $("#hw-detect-hint-btn")?.addEventListener("click", openDevicePicker)
 
     // Recommendations are re-rendered with innerHTML, so delegate the CTA.
@@ -2005,6 +2075,7 @@ function timeAgo(dateStr: string | null): string {
         fitSelectWidth(sysramSelect)
       }
       updateAllCards(currentHW)
+      syncHwValues()
     }
 
     function bindNumericSelect(
@@ -2021,8 +2092,12 @@ function timeAgo(dateStr: string | null): string {
             onCommit: () => {
               handleFieldChange()
               fitSelectWidth(select)
+              syncHwValues()
             },
-            onCancel: () => fitSelectWidth(select),
+            onCancel: () => {
+              fitSelectWidth(select)
+              syncHwValues()
+            },
           })
           return
         }
@@ -2409,9 +2484,9 @@ function timeAgo(dateStr: string | null): string {
       "wan2.2-ti2v-5b", "wan2.1-t2v-1.3b",
     ],
     small: [
-      "ministral-3-3b", "qwen3.5-4b", "gemma3-4b", "qwen3.5-2b", "smollm3-3b",
-      "phi-4-mini-reasoning", "qwen3-1.7b", "llama3.2-3b", "gemma3-1b",
-      "qwen3.5-0.8b", "qwen3-0.6b", "llama3.2-1b",
+      "gemma4-e2b-it", "ministral-3-3b", "qwen3.5-4b", "spark-x2.6-4b", "qwen3.5-2b", "smollm3-3b",
+      "phi-4-mini-reasoning", "lfm3-1.7b", "llama3.2-3b", "gemma3-1b",
+      "qwen3.5-0.8b", "llama3.2-1b",
     ],
   }
 
@@ -3731,7 +3806,7 @@ function timeAgo(dateStr: string | null): string {
   /* Hardware card — no overflow clipping: the device picker popover lives inside it */
   .hw-card {
     container: hw-card / inline-size;
-    max-width: 48.75rem;
+    max-width: 50rem;
     margin-inline: auto;
     border: 1px solid var(--color-edge);
     border-radius: 1rem;
@@ -3753,57 +3828,69 @@ function timeAgo(dateStr: string | null): string {
     align-items: center;
     justify-content: space-between;
     gap: 0.25rem 0.75rem;
-    padding: 0.75rem 1.125rem;
+    padding: 0.8rem 1.25rem;
     border-bottom: 1px solid var(--color-edge-subtle);
-    font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: 13px;
     line-height: 1.4;
   }
 
   .hw-card-title {
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--color-muted);
+    font-weight: 500;
+    color: var(--color-primary);
   }
 
   .hw-card-status {
+    --hw-status-color: var(--color-secondary);
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
-    color: var(--color-secondary);
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--hw-status-color);
   }
 
-  .hw-card-dot {
-    --hw-dot: var(--color-accent);
-    width: 6px;
-    height: 6px;
-    flex-shrink: 0;
-    border-radius: 50%;
-    background-color: var(--hw-dot);
-    animation: hw-card-pulse 2s ease-out infinite;
+  .hw-card-status[data-state="detecting"] {
+    --hw-status-color: var(--color-muted);
   }
 
-  .hw-card-status[data-state="detecting"] .hw-card-dot {
-    --hw-dot: var(--color-muted);
+  .hw-card-status[data-state="estimate"] {
+    --hw-status-color: var(--color-warning);
   }
 
-  .hw-card-status[data-state="estimate"] .hw-card-dot {
-    --hw-dot: var(--color-warning);
+  .hw-card-status[data-state="detected"] {
+    --hw-status-color: var(--color-accent);
   }
 
-  @keyframes hw-card-pulse {
+  .hw-card-status[data-state="detected"] #hw-status-text,
+  .hw-card-status[data-state="detecting"] #hw-status-text {
+    --hw-shimmer-peak: color-mix(in srgb, var(--hw-status-color) 35%, #ffffff);
+    background-image: linear-gradient(
+      110deg,
+      var(--hw-status-color) 0%,
+      var(--hw-status-color) 38%,
+      var(--hw-shimmer-peak) 50%,
+      var(--hw-status-color) 62%,
+      var(--hw-status-color) 100%
+    );
+    background-size: 240% 100%;
+    background-position: 100% 0;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+    animation: hw-text-shimmer 3.2s ease-in-out infinite;
+  }
+
+  :global(html.light) .hw-card-status[data-state="detected"] #hw-status-text {
+    --hw-shimmer-peak: #4ade80;
+  }
+
+  @keyframes hw-text-shimmer {
     0% {
-      box-shadow: 0 0 0 0 color-mix(in srgb, var(--hw-dot) 55%, transparent);
+      background-position: 100% 0;
     }
-    70%,
+    55%,
     100% {
-      box-shadow: 0 0 0 7px transparent;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .hw-card-dot {
-      animation: none;
+      background-position: -100% 0;
     }
   }
 
@@ -3823,13 +3910,178 @@ function timeAgo(dateStr: string | null): string {
     align-items: flex-start;
     gap: 0.5rem;
     min-width: 0;
-    min-height: 4.5rem;
-    padding: 0.875rem 1rem;
+    padding: 0.95rem 1.25rem 1rem;
     box-sizing: border-box;
+    transition: background-color 160ms var(--ease-out);
+  }
+
+  .hw-spec.hidden {
+    display: none;
   }
 
   .hw-spec:not(#hw-gpu) {
     border-top: 1px solid var(--color-edge-subtle);
+  }
+
+  .hw-spec:has(.hw-field-select:enabled:hover),
+  #hw-gpu:has(:global(.device-picker-trigger:enabled)):not(:has(:global(.device-picker-panel:not([hidden])))):hover {
+    background-color: color-mix(in srgb, var(--color-surface-hover) 55%, transparent);
+  }
+
+  #hw-gpu:has(:global(.device-picker-trigger:enabled)) {
+    cursor: pointer;
+  }
+
+  .hw-spec-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 12.5px;
+    line-height: 1.2;
+    white-space: nowrap;
+    color: var(--color-secondary);
+  }
+
+  .hw-spec-label :global(.hw-spec-icon) {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    color: var(--color-muted);
+  }
+
+  /* Value read-out: sans, tabular figures, unit in a quieter tone */
+  .hw-field {
+    position: relative;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+    min-height: 1.75rem;
+  }
+
+  .hw-value,
+  .hw-spec-value {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 1.0625rem;
+    font-weight: 500;
+    line-height: 1.75rem;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-primary);
+  }
+
+  .hw-value :global(.hw-unit) {
+    margin-left: 0.25em;
+    font-size: 0.8em;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: var(--color-secondary);
+  }
+
+  .hw-chevron {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+    color: var(--color-muted);
+    transition: color 160ms var(--ease-out);
+  }
+
+  .hw-spec:has(.hw-field-select:enabled:hover) .hw-chevron {
+    color: var(--color-primary);
+  }
+
+  /* The native select covers the whole value row: big target, native picker */
+  .hw-field-select {
+    position: absolute;
+    inset: -0.4rem -1.25rem;
+    width: auto !important;
+    max-width: none;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    font-size: 16px;
+    cursor: pointer;
+  }
+
+  .hw-field-select:disabled {
+    cursor: default;
+  }
+
+  .hw-field:has(.hw-field-select:disabled) .hw-chevron {
+    display: none;
+  }
+
+  .hw-field:has(.hw-field-select:disabled) .hw-value {
+    color: var(--color-secondary);
+  }
+
+  .hw-field:has(.hw-field-select:focus-visible) {
+    border-radius: 6px;
+    outline: 2px solid color-mix(in srgb, var(--color-accent) 75%, transparent);
+    outline-offset: 4px;
+  }
+
+  .hw-field:has(:global(.hw-editable-input)) .hw-value,
+  .hw-field:has(:global(.hw-editable-input)) .hw-chevron {
+    display: none;
+  }
+
+  .hw-gpu-row {
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 1.75rem;
+  }
+
+  .hw-vendor-logo--wide {
+    width: auto;
+    aspect-ratio: 7 / 4;
+  }
+
+  /* GPU uses the searchable device picker: match the read-out type */
+  .hw-spec :global(.device-picker) {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .hw-gpu-row:has(.hw-vendor-logo:not(.hidden)) :global(.device-picker-trigger) {
+    margin-left: 0;
+  }
+
+  .hw-spec :global(.device-picker-trigger) {
+    box-sizing: border-box;
+    width: auto;
+    max-width: 100%;
+    margin-left: -6px;
+    padding: 0 24px 0 6px;
+    border-radius: 8px;
+    font-family: var(--font-sans);
+    font-size: 1.0625rem;
+    line-height: 1.75rem;
+    letter-spacing: -0.01em;
+    background-position: right 6px center;
+    background-size: 13px;
+  }
+
+  .hw-spec :global(.device-picker-trigger:hover:not(:disabled)) {
+    border-color: transparent;
+    background-color: transparent;
+  }
+
+  .hw-spec :global(.device-picker-trigger:disabled) {
+    padding-right: 6px;
   }
 
   /* Wide card: one row, hairline dividers between visible slots */
@@ -3837,15 +4089,11 @@ function timeAgo(dateStr: string | null): string {
     .hw-spec-panel {
       grid-template-columns: none;
       grid-auto-flow: column;
-      grid-auto-columns: minmax(max-content, 1fr);
+      grid-auto-columns: minmax(0, auto);
     }
 
     #hw-gpu {
       grid-column: auto;
-    }
-
-    .hw-spec {
-      padding: 1rem 1.125rem;
     }
 
     .hw-spec:not(#hw-gpu) {
@@ -3857,44 +4105,14 @@ function timeAgo(dateStr: string | null): string {
     }
   }
 
-  .hw-spec.hidden {
-    display: none;
-  }
-
-  .hw-spec-label {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    font-family: var(--font-mono);
-    font-size: 10px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--color-muted);
-    line-height: 1;
-  }
-
-  .hw-spec-value {
-    display: inline-flex;
-    align-items: center;
-    min-height: 1.625rem;
-    max-width: 100%;
-    white-space: nowrap;
-    font-family: var(--font-mono);
-    font-size: 13px;
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-    color: var(--color-primary);
-  }
-
-  .hw-spec :global(.hw-editable-select) {
-    max-width: none;
-    min-height: 1.625rem;
-    white-space: nowrap;
-  }
-
-  .hw-spec :global(.device-picker),
-  .hw-spec :global(.device-picker-trigger) {
-    max-width: none;
+  @media (prefers-reduced-motion: reduce) {
+    .hw-card-status[data-state="detected"] #hw-status-text,
+    .hw-card-status[data-state="detecting"] #hw-status-text {
+      animation: none;
+      background-image: none;
+      -webkit-text-fill-color: var(--hw-status-color);
+      color: var(--hw-status-color);
+    }
   }
 
   .grade-meter {

@@ -1,5 +1,6 @@
 ---
 import Github from "@/icons/github.svg";
+import MidudevLogo from "@/icons/midudev.svg";
 
 interface Props {
   class?: string;
@@ -9,66 +10,122 @@ const { class: className = "mt-16" } = Astro.props;
 const hasSlot = Astro.slots.has("default");
 const githubUrl = "https://github.com/midudev/canirun.ai";
 
-const footerLinks = [
-  { href: "/models", label: "Models" },
-  { href: "/devices", label: "Devices" },
-  { href: "/compare", label: "Compare" },
-  { href: "/tier", label: "Tier List" },
-  { href: "/playground", label: "Playground" },
-  { href: "/runai", label: "runai CLI" },
-  { href: "/docs", label: "Docs" },
-  { href: "/why", label: "Methodology" },
+const footerGroups = [
+  {
+    title: "Explore",
+    links: [
+      { href: "/models", label: "Models" },
+      { href: "/devices", label: "Devices" },
+      { href: "/compare", label: "Compare" },
+      { href: "/tier", label: "Tier list" },
+    ],
+  },
+  {
+    title: "Tools",
+    links: [
+      { href: "/playground", label: "Playground" },
+      { href: "/runai", label: "runai CLI" },
+    ],
+  },
+  {
+    title: "Learn",
+    links: [
+      { href: "/docs", label: "Docs" },
+      { href: "/why", label: "Methodology" },
+    ],
+  },
 ];
 ---
 
-<footer class:list={["border-t border-edge/40 pt-8 text-center", className]}>
-  <nav aria-label="Footer navigation" class="mb-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 font-mono text-xs text-muted">
-    {footerLinks.map(({ href, label }) => (
+<footer class:list={["border-t border-edge/40 pt-12", className]}>
+  <div class="grid gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] md:gap-16">
+    <div class="flex flex-col items-start gap-6">
       <a
-        href={href}
-        class="transition-colors hover:text-accent"
+        href="https://midu.dev"
+        target="_blank"
+        rel="noopener"
+        class="midu-badge group flex items-center gap-4 rounded-xl"
       >
-        {label}
+        <MidudevLogo class="h-12 w-auto shrink-0 transition-transform duration-300 group-hover:-rotate-6" aria-hidden="true" />
+        <span class="flex flex-col">
+          <span class="font-mono text-[15px] leading-none text-secondary">un proyecto de</span>
+          <span class="mt-2 font-pixel text-[2rem] leading-none text-primary transition-colors group-hover:text-accent">midudev</span>
+        </span>
       </a>
-    ))}
-  </nav>
-  <p class="text-sm text-primary inline-flex flex-wrap items-center justify-center gap-1">
-    Built by <a href="https://midu.dev" target="_blank" rel="noopener" class="text-primary underline decoration-edge underline-offset-2 hover:text-accent">midudev</a> for the local AI community
-    <svg width="13" height="12" viewBox="0 0 13 12" fill="none" xmlns="http://www.w3.org/2000/svg" class="inline-block" aria-hidden="true">
-      <rect x="2" y="0" width="3" height="1" fill="#ef4444"/>
-      <rect x="8" y="0" width="3" height="1" fill="#ef4444"/>
-      <rect x="1" y="1" width="5" height="1" fill="#ef4444"/>
-      <rect x="7" y="1" width="5" height="1" fill="#ef4444"/>
-      <rect x="0" y="2" width="13" height="1" fill="#ef4444"/>
-      <rect x="0" y="3" width="13" height="1" fill="#ef4444"/>
-      <rect x="0" y="4" width="13" height="1" fill="#ef4444"/>
-      <rect x="1" y="5" width="11" height="1" fill="#ef4444"/>
-      <rect x="2" y="6" width="9" height="1" fill="#ef4444"/>
-      <rect x="3" y="7" width="7" height="1" fill="#ef4444"/>
-      <rect x="4" y="8" width="5" height="1" fill="#ef4444"/>
-      <rect x="5" y="9" width="3" height="1" fill="#ef4444"/>
-      <rect x="6" y="10" width="1" height="1" fill="#ef4444"/>
-    </svg>
-    <span class="mx-1 text-muted/50" aria-hidden="true">·</span>
-    <a
-      href={githubUrl}
-      target="_blank"
-      rel="noopener noreferrer"
-      class="inline-flex items-center gap-1 text-primary underline decoration-edge underline-offset-2 hover:text-accent"
-      aria-label="Open GitHub repository"
-    >
-      <Github class="size-4" aria-hidden="true" />
-      GitHub
-    </a>
-  </p>
+      <a
+        href={githubUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="inline-flex h-9 items-center gap-2 rounded-full border border-edge bg-surface-card px-3.5 font-mono text-xs text-secondary transition-colors hover:border-accent/35 hover:bg-surface-hover hover:text-primary"
+      >
+        <Github class="size-4" aria-hidden="true" />
+        View on GitHub
+      </a>
+    </div>
+
+    <nav aria-label="Footer navigation" class="grid grid-cols-2 gap-8 sm:grid-cols-3">
+      {footerGroups.map((group) => (
+        <div>
+          <p class="font-mono text-[11px] uppercase tracking-[0.14em] text-muted">{group.title}</p>
+          <ul class="mt-4 flex flex-col gap-2.5">
+            {group.links.map(({ href, label }) => (
+              <li>
+                <a href={href} class="text-sm text-secondary transition-colors hover:text-primary">
+                  {label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  </div>
 
   {hasSlot && (
-    <div class="mt-3">
+    <div class="footer-notes mt-10">
       <slot />
     </div>
   )}
 
-  <p class="mt-2 text-[13px] text-muted/70 max-w-xl mx-auto leading-relaxed">
-    All product names, logos, and brands are property of their respective owners. Apple, NVIDIA, AMD, Intel, Qualcomm, and all AI model names mentioned on this site are trademarks or registered trademarks of their respective holders. This site is not affiliated with or endorsed by any of these companies.
-  </p>
+  <div class="mt-10 flex flex-col gap-3 border-t border-edge/40 py-6 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-1.5">
+      <p class="inline-flex items-center gap-1.5">
+        Made for the local AI community
+        <svg width="13" height="12" viewBox="0 0 13 12" fill="none" xmlns="http://www.w3.org/2000/svg" class="inline-block" aria-hidden="true">
+          <rect x="2" y="0" width="3" height="1" fill="#ef4444"/>
+          <rect x="8" y="0" width="3" height="1" fill="#ef4444"/>
+          <rect x="1" y="1" width="5" height="1" fill="#ef4444"/>
+          <rect x="7" y="1" width="5" height="1" fill="#ef4444"/>
+          <rect x="0" y="2" width="13" height="1" fill="#ef4444"/>
+          <rect x="0" y="3" width="13" height="1" fill="#ef4444"/>
+          <rect x="0" y="4" width="13" height="1" fill="#ef4444"/>
+          <rect x="1" y="5" width="11" height="1" fill="#ef4444"/>
+          <rect x="2" y="6" width="9" height="1" fill="#ef4444"/>
+          <rect x="3" y="7" width="7" height="1" fill="#ef4444"/>
+          <rect x="4" y="8" width="5" height="1" fill="#ef4444"/>
+          <rect x="5" y="9" width="3" height="1" fill="#ef4444"/>
+          <rect x="6" y="10" width="1" height="1" fill="#ef4444"/>
+        </svg>
+      </p>
+      <p>
+        Data from{" "}<a href="https://github.com/ggerganov/llama.cpp" target="_blank" rel="noopener" class="text-secondary underline decoration-edge underline-offset-2 transition-colors hover:text-primary">llama.cpp</a>,{" "}<a href="https://ollama.com" target="_blank" rel="noopener" class="text-secondary underline decoration-edge underline-offset-2 transition-colors hover:text-primary">Ollama</a>{" "}and{" "}<a href="https://lmstudio.ai" target="_blank" rel="noopener" class="text-secondary underline decoration-edge underline-offset-2 transition-colors hover:text-primary">LM Studio</a>
+      </p>
+    </div>
+    <p class="max-w-md text-balance sm:text-right">
+      Product names and logos belong to their owners. Not affiliated with or endorsed by them.
+    </p>
+  </div>
 </footer>
+
+<style>
+  .midu-badge:focus-visible {
+    outline-offset: 6px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .midu-badge :global(svg) {
+      transition: none;
+      transform: none !important;
+    }
+  }
+</style>

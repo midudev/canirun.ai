@@ -543,6 +543,10 @@ html.light {
 .device-picker-group {
   position: sticky;
   top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   padding: 8px 6px 4px;
   background-color: var(--color-surface-card);
   color: var(--color-muted);
@@ -550,6 +554,35 @@ html.light {
   font-size: 10px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
+}
+.device-picker-group-logos {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+.device-picker-group-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--color-edge) 70%, transparent);
+  background-color: var(--color-surface-raised);
+  color: var(--color-primary);
+}
+.device-picker-group-logo--wide {
+  width: auto;
+  aspect-ratio: 7 / 4;
+}
+.device-picker-group-svg {
+  width: 62%;
+  height: 62%;
+}
+.device-picker-group-svg--wide {
+  width: 84%;
+  height: auto;
 }
 .device-picker-option {
   display: flex;

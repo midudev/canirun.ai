@@ -3,9 +3,47 @@ import {
   readDeviceFavorites,
   toggleDeviceFavorite,
 } from "@/lib/device-favorites"
+import { VENDOR_LOGO_META, type DeviceVendor } from "@/lib/devices"
 
 const STAR_SVG =
   '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>'
+
+function vendorsForGroup(label: string): DeviceVendor[] {
+  if (label === "Apple Silicon") return ["apple"]
+  if (label.startsWith("NVIDIA")) return ["nvidia"]
+  if (label.startsWith("AMD")) return ["amd"]
+  if (label.startsWith("Intel")) return ["intel"]
+  if (label === "Mobile") return ["qualcomm", "arm", "samsung", "google"]
+  if (label === "SBC / Embedded") return ["nvidia", "raspberry"]
+  return []
+}
+
+function createGroupLogos(vendors: DeviceVendor[]): HTMLSpanElement | null {
+  const available = vendors.filter((v) => document.getElementById(`vl-${v}`))
+  if (available.length === 0) return null
+
+  const container = document.createElement("span")
+  container.className = "device-picker-group-logos"
+  container.setAttribute("aria-hidden", "true")
+
+  for (const vendor of available) {
+    const meta = VENDOR_LOGO_META[vendor]
+    const badge = document.createElement("span")
+    badge.className = meta.wide
+      ? "device-picker-group-logo device-picker-group-logo--wide"
+      : "device-picker-group-logo"
+    const svgClass = [
+      meta.wide ? "device-picker-group-svg--wide" : "device-picker-group-svg",
+      meta.monochrome ? "fill-current" : "",
+    ]
+      .filter(Boolean)
+      .join(" ")
+    badge.innerHTML = `<svg viewBox="${meta.viewBox}" class="${svgClass}" aria-hidden="true"><use href="#vl-${vendor}" /></svg>`
+    container.append(badge)
+  }
+
+  return container
+}
 
 interface Entry {
   value: string
@@ -30,7 +68,10 @@ function readEntries(select: HTMLSelectElement): Entry[] {
  * The `<select>` stays in the DOM as the source of truth and still emits `change`,
  * so every existing listener keeps working untouched.
  */
-export function enhanceDeviceSelect(select: HTMLSelectElement): void {
+export function enhanceDeviceSelect(
+  select: HTMLSelectElement,
+  options: { hideDetectedMarker?: boolean } = {},
+): void {
   if (select.dataset.devicePicker === "ready") {
     select.dispatchEvent(new CustomEvent("device-picker:refresh"))
     return
@@ -76,7 +117,9 @@ export function enhanceDeviceSelect(select: HTMLSelectElement): void {
 
   function syncTrigger() {
     const selected = select.options[select.selectedIndex]
-    trigger.textContent = (selected?.textContent ?? "—").trim()
+    const label = (selected?.textContent ?? "—").trim()
+    // The "✱" marks the detected option inside the list; the trigger can drop it
+    trigger.textContent = options.hideDetectedMarker ? label.replace(/\s*✱$/, "") : label
     trigger.disabled = select.disabled
   }
 
@@ -123,7 +166,11 @@ export function enhanceDeviceSelect(select: HTMLSelectElement): void {
     if (label) {
       const heading = document.createElement("li")
       heading.className = "device-picker-group"
-      heading.textContent = label
+      const logos = createGroupLogos(vendorsForGroup(label))
+      if (logos) heading.append(logos)
+      const text = document.createElement("span")
+      text.textContent = label
+      heading.append(text)
       fragment.append(heading)
     }
 

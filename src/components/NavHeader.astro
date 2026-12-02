@@ -27,31 +27,32 @@ function isActive(href: string) {
 }
 ---
 
-<div class="relative z-10 px-3 pt-3 sm:px-4 sm:pt-3.5">
+<header class="relative z-10">
   <nav
-    class="site-nav mx-auto flex h-14 max-w-[71rem] items-center justify-between gap-4 rounded-2xl border border-edge/80 pl-4 pr-1.5 sm:pl-[18px] sm:pr-2"
+    class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-4 sm:px-6"
     aria-label="Primary"
   >
-    <div class="flex min-w-0 items-center gap-3">
+    <div class="flex min-w-0 items-center gap-3.5">
       <a href="/" class="flex items-center gap-2 font-pixel text-base leading-none whitespace-nowrap text-primary transition-colors hover:text-accent">
         <Logo class="size-3.5" />
         <span>CanIRun<span class="text-accent">.ai</span></span>
       </a>
-      <span class="hidden items-center gap-1.5 rounded-full border border-edge px-2.5 py-[3px] font-mono text-[10.5px] leading-snug whitespace-nowrap text-secondary lg:inline-flex">
-        <span class="size-[5px] rounded-full bg-accent" aria-hidden="true"></span>
+      <span class="hidden h-3.5 w-px bg-edge/80 lg:block" aria-hidden="true"></span>
+      <span class="hidden items-center gap-1.5 font-mono text-[11px] leading-none whitespace-nowrap text-muted lg:inline-flex">
+        <span class="size-1.5 rounded-full bg-accent/80" aria-hidden="true"></span>
         <time id="build-time" datetime={buildDate.toISOString()}>updated ...</time>
       </span>
     </div>
 
     {/* Desktop links */}
-    <div class="hidden items-center gap-0.5 font-mono text-[13px] md:flex">
+    <div class="hidden items-center gap-1 font-mono text-[13px] md:flex">
       {links.map(({ href, label }) => (
         <a
           href={href}
           aria-current={isActive(href) ? "page" : undefined}
           class:list={[
-            "inline-flex h-9 items-center rounded-[10px] px-2 transition-colors hover:bg-surface-hover hover:text-primary lg:px-3",
-            isActive(href) ? "bg-surface-hover text-primary" : "text-secondary",
+            "nav-link relative inline-flex h-8 items-center rounded-lg px-2.5 transition-colors hover:bg-surface-hover/60 hover:text-primary lg:px-3",
+            isActive(href) ? "is-active text-primary" : "text-secondary",
           ]}
         >
           {label}
@@ -59,12 +60,12 @@ function isActive(href: string) {
       ))}
     </div>
 
-    <div class="flex items-center gap-0.5">
+    <div class="flex items-center gap-1">
       <a
         href={githubUrl}
         target="_blank"
         rel="noopener noreferrer"
-        class="flex size-[38px] items-center justify-center rounded-[10px] text-primary/70 transition-colors hover:bg-surface-hover hover:text-primary"
+        class="flex size-8 items-center justify-center rounded-lg text-secondary transition-colors hover:bg-surface-hover/60 hover:text-primary"
         aria-label="Open GitHub repository"
       >
         <Github class="size-[18px]" aria-hidden="true" />
@@ -73,7 +74,7 @@ function isActive(href: string) {
       {/* Theme toggle */}
       <button
         id="theme-toggle"
-        class="relative flex size-[38px] cursor-pointer items-center justify-center rounded-[10px] text-primary/70 transition-colors hover:bg-surface-hover hover:text-primary"
+        class="relative flex size-8 cursor-pointer items-center justify-center rounded-lg text-secondary transition-colors hover:bg-surface-hover/60 hover:text-primary"
         aria-label="Toggle theme"
       >
         <svg class="theme-icon-sun size-[18px]" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M12 19a1 1 0 0 1 .993 .883l.007 .117v1a1 1 0 0 1 -1.993 .117l-.007 -.117v-1a1 1 0 0 1 1 -1z" /><path d="M18.313 16.91l.094 .083l.7 .7a1 1 0 0 1 -1.32 1.497l-.094 -.083l-.7 -.7a1 1 0 0 1 1.218 -1.567l.102 .07z" /><path d="M7.007 16.993a1 1 0 0 1 .083 1.32l-.083 .094l-.7 .7a1 1 0 0 1 -1.497 -1.32l.083 -.094l.7 -.7a1 1 0 0 1 1.414 0z" /><path d="M4 11a1 1 0 0 1 .117 1.993l-.117 .007h-1a1 1 0 0 1 -.117 -1.993l.117 -.007h1z" /><path d="M21 11a1 1 0 0 1 .117 1.993l-.117 .007h-1a1 1 0 0 1 -.117 -1.993l.117 -.007h1z" /><path d="M6.213 4.81l.094 .083l.7 .7a1 1 0 0 1 -1.32 1.497l-.094 -.083l-.7 -.7a1 1 0 0 1 1.217 -1.567l.102 .07z" /><path d="M19.107 4.893a1 1 0 0 1 .083 1.32l-.083 .094l-.7 .7a1 1 0 0 1 -1.497 -1.32l.083 -.094l.7 -.7a1 1 0 0 1 1.414 0z" /><path d="M12 2a1 1 0 0 1 .993 .883l.007 .117v1a1 1 0 0 1 -1.993 .117l-.007 -.117v-1a1 1 0 0 1 1 -1z" /><path d="M12 7a5 5 0 1 1 -4.995 5.217l-.005 -.217l.005 -.217a5 5 0 0 1 4.995 -4.783z" /></svg>
@@ -83,7 +84,7 @@ function isActive(href: string) {
       {/* Mobile hamburger */}
       <button
         id="menu-toggle"
-        class="flex size-[38px] items-center justify-center rounded-[10px] text-primary/70 transition-colors hover:bg-surface-hover hover:text-primary md:hidden"
+        class="flex size-8 items-center justify-center rounded-lg text-secondary transition-colors hover:bg-surface-hover/60 hover:text-primary md:hidden"
         aria-label="Open menu"
         aria-expanded="false"
       >
@@ -95,7 +96,7 @@ function isActive(href: string) {
       </button>
     </div>
   </nav>
-</div>
+</header>
 
 {/* Fullscreen mobile menu */}
 <div
@@ -104,14 +105,14 @@ function isActive(href: string) {
   style="opacity:0;visibility:hidden;transform:translateY(-8px)"
   aria-hidden="true"
 >
-  <div class="flex h-14 items-center justify-between border border-transparent pl-4 pr-1.5 mx-3 mt-3 sm:mx-4 sm:mt-3.5 sm:pl-[18px] sm:pr-2">
+  <div class="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
     <a href="/" class="flex items-center gap-2 font-pixel text-base leading-none text-primary transition-colors hover:text-accent">
       <Logo class="size-3.5" />
       <span>CanIRun<span class="text-accent">.ai</span></span>
     </a>
     <button
       id="menu-close"
-      class="flex size-[38px] items-center justify-center rounded-[10px] text-primary/70 transition-colors hover:bg-surface-hover hover:text-primary"
+      class="flex size-8 items-center justify-center rounded-lg text-secondary transition-colors hover:bg-surface-hover/60 hover:text-primary"
       aria-label="Close menu"
     >
       <svg class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
@@ -229,18 +230,15 @@ function isActive(href: string) {
 </script>
 
 <style>
-  .site-nav {
-    background-color: color-mix(in srgb, var(--color-surface-raised) 72%, transparent);
-    -webkit-backdrop-filter: blur(14px) saturate(140%);
-    backdrop-filter: blur(14px) saturate(140%);
-    box-shadow:
-      inset 0 1px 0 color-mix(in srgb, var(--color-primary) 5%, transparent),
-      0 16px 40px -20px rgb(0 0 0 / 0.9);
-  }
-  :global(html.light) .site-nav {
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.6),
-      0 12px 32px -20px rgb(0 0 0 / 0.18);
+  .nav-link.is-active::after {
+    content: "";
+    position: absolute;
+    left: 0.625rem;
+    right: 0.625rem;
+    bottom: 0;
+    height: 1.5px;
+    border-radius: 9999px;
+    background-color: var(--color-accent);
   }
 
   .theme-icon-sun,
