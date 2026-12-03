@@ -318,7 +318,7 @@ function saveSidebarCollapsed() {
 
 // ── Markdown renderer ──────────────────────────────────────
 
-function renderMarkdown(text: string): string {
+export function renderMarkdown(text: string): string {
   let html = escapeHtml(text);
 
   // Code blocks: ```lang\ncode\n```
@@ -336,9 +336,9 @@ function renderMarkdown(text: string): string {
   // Italic (single *)
   html = html.replace(/(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)/g, "<em>$1</em>");
 
-  // Links
+  // Links: only web and mail schemes, so model output cannot produce javascript: or data: links
   html = html.replace(
-    /\[([^\]]+)\]\(([^)]+)\)/g,
+    /\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^)]+)\)/gi,
     '<a href="$2" target="_blank" rel="noopener" class="text-accent hover:underline">$1</a>',
   );
 
