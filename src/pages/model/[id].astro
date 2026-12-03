@@ -1028,7 +1028,7 @@ const modelFaqs = [
           opts += `<option value="16"${selected === 16 ? " selected" : ""}>${isGte8 ? "≥8 GB ✱" : "≥8 GB"}</option>`
           opts += `<option value="4"${selected === 4 ? " selected" : ""}>${!isGte8 ? "<8 GB ✱" : "<8 GB"}</option>`
           opts += `<option disabled>───</option>`
-          for (const v of [8, 16, 32, 64, 128]) {
+          for (const v of [8, 12, 16, 24, 32, 48, 64, 96, 128]) {
             opts += `<option value="${v}"${selected === v ? " selected" : ""}>${v} GB</option>`
           }
           opts += `</select>`
