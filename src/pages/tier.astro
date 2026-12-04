@@ -480,7 +480,7 @@ const description = "See which open models your machine can run, ranked S to F. 
         sep.textContent = "───";
         sysramSelect.appendChild(sep);
 
-        for (const v of [8, 16, 32, 64, 128]) {
+        for (const v of [8, 12, 16, 24, 32, 48, 64, 96, 128]) {
           const opt = document.createElement("option");
           opt.value = String(v);
           opt.textContent = `${v} GB`;
