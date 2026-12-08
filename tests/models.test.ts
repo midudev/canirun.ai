@@ -80,6 +80,15 @@ describe("Qwen4 35B-A3B", () => {
   it("uses official distribution channels", () => {
     expect(model.url).toBe("https://huggingface.co/Qwen/Qwen4-35B-A3B");
     expect(model.ollamaId).toBe("qwen4:35b-a3b");
+    // Qwen publishes no official GGUF repository.
+    expect(model.ggufRepo).toBeUndefined();
+  });
+
+  // ~36 GB at Q4 vs ~23 GB for Qwen 3.6 35B-A3B: it must not hide its
+  // predecessor from machines where only the smaller one fits.
+  it("does not supersede Qwen 3.6 35B-A3B", () => {
+    expect(getLineageSuccessor(byId("qwen3.6-35b-a3b"), models)).toBeNull();
+    expect(isCurrentInLineage(byId("qwen3.6-35b-a3b"), models)).toBe(true);
   });
 });
 
@@ -142,7 +151,6 @@ describe("new releases supersede their predecessors", () => {
     ["lfm2-24b", "lfm2.5-24b-a2b"],
     ["nemotron-nano-30b", "nemotron-3.5-lightning-30b-a3b"],
     ["minimax-m3", "minimax-m3.1-flash"],
-    ["qwen3.6-35b-a3b", "qwen4-35b-a3b"],
   ])("%s -> %s", (older, newer) => {
     expect(getLineageSuccessor(byId(older), models)?.id).toBe(newer);
     expect(isCurrentInLineage(byId(newer), models)).toBe(true);
