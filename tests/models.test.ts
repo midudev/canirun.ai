@@ -64,6 +64,34 @@ function byId(id: string) {
   return model;
 }
 
+describe("Qwen4 35B-A3B", () => {
+  const model = byId("qwen4-35b-a3b");
+
+  // 35B core + 20B per-layer n-gram embeddings + 2B MTP, 56.8B in the checkpoint.
+  // https://huggingface.co/Qwen/Qwen4-35B-A3B
+  it("is a 56.8B multimodal MoE with 3B active on decode", () => {
+    expect(model.architecture).toBe("moe");
+    expect(model.paramsBillions).toBe(56.8);
+    expect(getEvaluationOptions(model).activeParamsBillions).toBe(3);
+    expect(model.useCase).toContain("vision");
+    expect(model.contextLength).toBe(1048576);
+  });
+
+  it("uses official distribution channels", () => {
+    expect(model.url).toBe("https://huggingface.co/Qwen/Qwen4-35B-A3B");
+    expect(model.ollamaId).toBe("qwen4:35b-a3b");
+    // Qwen publishes no official GGUF repository.
+    expect(model.ggufRepo).toBeUndefined();
+  });
+
+  // ~36 GB at Q4 vs ~23 GB for Qwen 3.6 35B-A3B: it must not hide its
+  // predecessor from machines where only the smaller one fits.
+  it("does not supersede Qwen 3.6 35B-A3B", () => {
+    expect(getLineageSuccessor(byId("qwen3.6-35b-a3b"), models)).toBeNull();
+    expect(isCurrentInLineage(byId("qwen3.6-35b-a3b"), models)).toBe(true);
+  });
+});
+
 describe("DeepSeek V4.1 Flash", () => {
   const model = byId("deepseek-v4.1-flash");
 
