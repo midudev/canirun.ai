@@ -142,6 +142,7 @@ describe("new releases supersede their predecessors", () => {
     ["lfm2-24b", "lfm2.5-24b-a2b"],
     ["nemotron-nano-30b", "nemotron-3.5-lightning-30b-a3b"],
     ["minimax-m3", "minimax-m3.1-flash"],
+    ["qwen3.6-35b-a3b", "qwen4-35b-a3b"],
   ])("%s -> %s", (older, newer) => {
     expect(getLineageSuccessor(byId(older), models)?.id).toBe(newer);
     expect(isCurrentInLineage(byId(newer), models)).toBe(true);
