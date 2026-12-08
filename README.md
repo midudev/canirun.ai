@@ -85,7 +85,7 @@ Models from **Meta, Google, Alibaba, DeepSeek, Mistral AI, Microsoft, NVIDIA, Li
 | Family | Models |
 |---|---|
 | Llama | 3.1 8B, 3.2 1B/3B, 3.3 70B, 4 Scout/Maverick |
-| Qwen | 2.5 Coder 1.5B/7B, 3 0.6B–235B, 3 Coder 30B/480B, 3-VL 4B/8B/30B-A3B, 3.5 0.8B–397B, 3.6 27B/35B-A3B |
+| Qwen | 2.5 Coder 1.5B/7B, 3 0.6B–235B, 3 Coder 30B/480B, 3-VL 4B/8B/30B-A3B, 3.5 0.8B–397B, 3.6 27B/35B-A3B, 4 35B-A3B |
 | Gemma | 3 1B/4B/12B/27B, 4 E2B/E4B/26B-A4B/31B |
 | DeepSeek | R1 1.5B–32B/671B, V3.2, V4 Flash |
 | Mistral | Ministral 8B, Nemo 12B, Small 3.1 24B, Devstral Small 2 |
