@@ -9,6 +9,13 @@
     // www → apex is handled by a zone Redirect Rule (runs before the Worker).
     { "pattern": "www.canirun.ai", "custom_domain": true }
   ],
+  // Canonical URLs, the sitemap and internal links all omit the trailing slash
+  // (/model/qwen3.5-9b). Serve those paths directly instead of the default
+  // 307 to /model/qwen3.5-9b/, and redirect the slash variant to them.
+  "assets": {
+    "binding": "ASSETS",
+    "html_handling": "drop-trailing-slash"
+  },
   "workers_dev": true,
   "preview_urls": true,
   "observability": {
