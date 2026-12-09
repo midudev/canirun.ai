@@ -1,594 +1,594 @@
 {
   "qwen3.5-0.8b": {
-    "downloads": 1782705,
-    "likes": 871
+    "downloads": 1803084,
+    "likes": 879
   },
   "qwen3-0.6b": {
-    "downloads": 12150089,
-    "likes": 1853
+    "downloads": 12142507,
+    "likes": 1857
   },
   "llama3.2-1b": {
-    "downloads": 724678,
-    "likes": 2847
+    "downloads": 658341,
+    "likes": 2851
   },
   "gemma3-1b": {
-    "downloads": 213154,
+    "downloads": 206930,
     "likes": 1422
   },
   "qwen2.5-coder-1.5b": {
-    "downloads": 173694,
+    "downloads": 164468,
     "likes": 166
   },
   "deepseek-r1-1.5b": {
-    "downloads": 455421,
-    "likes": 1637
+    "downloads": 462694,
+    "likes": 1638
   },
   "qwen3-1.7b": {
-    "downloads": 2092148,
-    "likes": 628
+    "downloads": 2039700,
+    "likes": 629
   },
   "qwen3.5-2b": {
-    "downloads": 4470755,
-    "likes": 507
+    "downloads": 4492859,
+    "likes": 508
   },
   "lfm3-1.7b": {
-    "downloads": 148857,
-    "likes": 1415
+    "downloads": 151341,
+    "likes": 1426
   },
   "llama3.2-3b": {
-    "downloads": 340798,
-    "likes": 1151
+    "downloads": 339509,
+    "likes": 1157
   },
   "smollm3-3b": {
-    "downloads": 159327,
-    "likes": 1090
+    "downloads": 159797,
+    "likes": 1092
   },
   "granite-4.1-3b": {
-    "downloads": 165795,
+    "downloads": 163595,
     "likes": 118
   },
   "phi-4-mini-reasoning": {
-    "downloads": 106345,
+    "downloads": 106838,
     "likes": 250
   },
   "gemma3-4b": {
-    "downloads": 958991,
-    "likes": 1741
+    "downloads": 946762,
+    "likes": 1743
   },
   "qwen3.5-4b": {
-    "downloads": 2960386,
-    "likes": 1304
+    "downloads": 3078236,
+    "likes": 1310
   },
   "spark-x2.6-4b": {
-    "downloads": 26669,
-    "likes": 1007
+    "downloads": 26056,
+    "likes": 1037
   },
   "gemma4-e2b-it": {
-    "downloads": 2587701,
-    "likes": 1183
+    "downloads": 2600481,
+    "likes": 1184
   },
   "gemma4-e4b-it": {
-    "downloads": 3754420,
-    "likes": 2051
+    "downloads": 3750252,
+    "likes": 2057
   },
   "nemotron-3.5-bolt-e4b": {
-    "downloads": 211027,
-    "likes": 754
+    "downloads": 215216,
+    "likes": 761
   },
   "qwen2.5-coder-7b": {
-    "downloads": 1570489,
+    "downloads": 1509412,
     "likes": 871
   },
   "deepseek-r1-7b": {
-    "downloads": 278328,
+    "downloads": 274383,
     "likes": 938
   },
   "llama3.1-8b": {
-    "downloads": 3594482,
-    "likes": 8299
+    "downloads": 3590052,
+    "likes": 8310
   },
   "qwen3-8b": {
-    "downloads": 5331767,
-    "likes": 1558
+    "downloads": 5307811,
+    "likes": 1564
   },
   "granite-4.1-8b": {
-    "downloads": 22277,
-    "likes": 257
+    "downloads": 21737,
+    "likes": 258
   },
   "ministral-8b": {
-    "downloads": 127223,
+    "downloads": 135391,
     "likes": 590
   },
   "glm-4-9b": {
-    "downloads": 38697,
+    "downloads": 37856,
     "likes": 723
   },
   "nemotron-nano-9b": {
-    "downloads": 302982,
+    "downloads": 305714,
     "likes": 529
   },
   "qwen3.5-9b": {
-    "downloads": 4844639,
-    "likes": 2433
+    "downloads": 4782413,
+    "likes": 2446
   },
   "ornith-1.0-9b": {
-    "downloads": 735689,
+    "downloads": 736498,
     "likes": 563
   },
   "ornith-1.5-9b": {
-    "downloads": 611299,
-    "likes": 533
+    "downloads": 609864,
+    "likes": 549
   },
   "gemma3-12b": {
-    "downloads": 369698,
-    "likes": 942
+    "downloads": 358871,
+    "likes": 944
   },
   "mistral-nemo-12b": {
-    "downloads": 66066,
+    "downloads": 65067,
     "likes": 1714
   },
   "phi-4-14b": {
-    "downloads": 193363,
+    "downloads": 199552,
     "likes": 2332
   },
   "qwen3-14b": {
-    "downloads": 12698943,
-    "likes": 561
+    "downloads": 12681048,
+    "likes": 562
   },
   "deepseek-r1-14b": {
-    "downloads": 57820,
+    "downloads": 56763,
     "likes": 721
   },
   "llama4-scout-17b": {
-    "downloads": 106911,
-    "likes": 1401
+    "downloads": 106078,
+    "likes": 1402
   },
   "gpt-oss-20b": {
-    "downloads": 5573485,
-    "likes": 5297
+    "downloads": 5625265,
+    "likes": 5302
   },
   "lfm2-24b": {
-    "downloads": 5491,
+    "downloads": 5576,
     "likes": 363
   },
   "lfm2.5-24b-a2b": {
-    "downloads": 18766,
-    "likes": 606
+    "downloads": 18365,
+    "likes": 610
   },
   "mellum-2.1-12b-a2.5b": {
-    "downloads": 40245,
+    "downloads": 40238,
     "likes": 218
   },
   "devstral-small-2-24b": {
-    "downloads": 15887,
-    "likes": 691
+    "downloads": 16217,
+    "likes": 693
   },
   "mistral-small-24b": {
-    "downloads": 176990,
+    "downloads": 179987,
     "likes": 1383
   },
   "gemma4-26b-a4b-it": {
-    "downloads": 3665976,
-    "likes": 1838
+    "downloads": 3613491,
+    "likes": 1880
   },
   "inkling-2-mini": {
-    "downloads": 382728,
-    "likes": 4076
+    "downloads": 399778,
+    "likes": 4136
   },
   "diffusiongemma-26b-a4b-it": {
-    "downloads": 232193,
-    "likes": 1352
+    "downloads": 210799,
+    "likes": 1353
   },
   "qwen3.5-27b": {
-    "downloads": 1397874,
-    "likes": 1090
+    "downloads": 1415146,
+    "likes": 1092
   },
   "gemma4-31b-it": {
-    "downloads": 5217082,
-    "likes": 4450
+    "downloads": 5215186,
+    "likes": 4451
   },
   "gemma4-31b": {
-    "downloads": 38659,
-    "likes": 624
+    "downloads": 39577,
+    "likes": 625
   },
   "qwen3-30b-a3b": {
-    "downloads": 989154,
-    "likes": 976
+    "downloads": 1009349,
+    "likes": 977
   },
   "agents-a1": {
-    "downloads": 2049,
+    "downloads": 1978,
     "likes": 661
   },
   "nemotron-nano-30b": {
-    "downloads": 463756,
+    "downloads": 469334,
     "likes": 833
   },
   "nemotron-3.5-lightning-30b-a3b": {
-    "downloads": 231583,
+    "downloads": 222815,
     "likes": 278
   },
   "nemotron-3.5-bolt-74b-a9b": {
-    "downloads": 70583,
-    "likes": 222
+    "downloads": 70738,
+    "likes": 223
   },
   "granite-4.1-30b": {
-    "downloads": 7483,
+    "downloads": 7703,
     "likes": 149
   },
   "north-mini-code-1.0": {
-    "downloads": 7937,
+    "downloads": 8010,
     "likes": 593
   },
   "qwen3-32b": {
-    "downloads": 4292013,
-    "likes": 763
+    "downloads": 4370711,
+    "likes": 764
   },
   "deepseek-r1-32b": {
-    "downloads": 643156,
-    "likes": 1651
+    "downloads": 655693,
+    "likes": 1652
   },
   "olmo2-32b": {
-    "downloads": 11506,
+    "downloads": 10899,
     "likes": 151
   },
   "command-r-35b": {
-    "downloads": 102016,
+    "downloads": 95182,
     "likes": 1131
   },
   "qwen3.5-35b-a3b": {
-    "downloads": 801227,
-    "likes": 1562
+    "downloads": 789520,
+    "likes": 1564
   },
   "ornith-1.0-35b": {
-    "downloads": 1167216,
-    "likes": 506
+    "downloads": 1168692,
+    "likes": 507
   },
   "ornith-1.5-35b-a3b": {
-    "downloads": 394429,
-    "likes": 889
+    "downloads": 394421,
+    "likes": 911
   },
   "mixtral-8x7b": {
-    "downloads": 292569,
+    "downloads": 292949,
     "likes": 4700
   },
   "qwen3-next-80b-a3b": {
-    "downloads": 122082,
-    "likes": 1025
+    "downloads": 122326,
+    "likes": 1026
   },
   "qwen3-coder-next-80b-a3b": {
-    "downloads": 369535,
-    "likes": 1752
+    "downloads": 369598,
+    "likes": 1754
   },
   "llama3.3-70b": {
-    "downloads": 294795,
-    "likes": 3189
+    "downloads": 312610,
+    "likes": 3193
   },
   "gpt-oss-120b": {
-    "downloads": 1934100,
-    "likes": 5473
+    "downloads": 1908307,
+    "likes": 5479
   },
   "qwen3.5-122b-a10b": {
-    "downloads": 139589,
+    "downloads": 135600,
     "likes": 610
   },
   "ornith-1.5-122b": {
-    "downloads": 352348,
-    "likes": 313
+    "downloads": 357363,
+    "likes": 341
   },
   "llama4-maverick-17b-128e": {
-    "downloads": 20727,
+    "downloads": 20951,
     "likes": 533
   },
   "qwen3-235b-a22b": {
-    "downloads": 159018,
+    "downloads": 176823,
     "likes": 1122
   },
   "qwen3-vl-235b-a22b": {
-    "downloads": 241748,
-    "likes": 424
+    "downloads": 232690,
+    "likes": 425
   },
   "qwen3.5-397b-a17b": {
-    "downloads": 138140,
-    "likes": 1576
+    "downloads": 136278,
+    "likes": 1577
   },
   "qwen3-coder-480b": {
-    "downloads": 49811,
+    "downloads": 49774,
     "likes": 1388
   },
   "hy3": {
-    "downloads": 79177,
+    "downloads": 72041,
     "likes": 981
   },
   "deepseek-r1": {
-    "downloads": 1991650,
-    "likes": 13713
+    "downloads": 2004915,
+    "likes": 13716
   },
   "deepseek-v3.2": {
-    "downloads": 14314978,
+    "downloads": 14411061,
     "likes": 1525
   },
   "qwen3-coder-30b": {
-    "downloads": 1802331,
-    "likes": 1361
+    "downloads": 1788577,
+    "likes": 1363
   },
   "qwen3.6-27b": {
-    "downloads": 1815046,
-    "likes": 2344
+    "downloads": 1778036,
+    "likes": 2343
   },
   "qwen3.6-35b-a3b": {
-    "downloads": 3050449,
-    "likes": 3231
+    "downloads": 3118401,
+    "likes": 3232
   },
   "qwen4-35b-a3b": {
-    "downloads": 155467,
-    "likes": 6817
+    "downloads": 185717,
+    "likes": 7422
   },
   "glm-4.5-air": {
-    "downloads": 309747,
+    "downloads": 292032,
     "likes": 647
   },
   "glm-4.6": {
-    "downloads": 18070,
+    "downloads": 17503,
     "likes": 1235
   },
   "glm-5": {
-    "downloads": 164971,
-    "likes": 2010
+    "downloads": 157923,
+    "likes": 2011
   },
   "glm-5.1": {
-    "downloads": 103298,
+    "downloads": 97321,
     "likes": 1839
   },
   "glm-5.2": {
-    "downloads": 1007953,
+    "downloads": 1038322,
     "likes": 5107
   },
   "glm-5.3": {
-    "downloads": 618846,
-    "likes": 2520
+    "downloads": 615856,
+    "likes": 2523
   },
   "glm-5.3-flash": {
-    "downloads": 5453920,
-    "likes": 3245
+    "downloads": 5443556,
+    "likes": 3247
   },
   "longcat-2.0": {
-    "downloads": 2238,
+    "downloads": 2172,
     "likes": 285
   },
   "deepseek-v4-flash": {
-    "downloads": 702011,
-    "likes": 2350
+    "downloads": 683808,
+    "likes": 2352
   },
   "deepseek-v4-pro": {
-    "downloads": 38849,
+    "downloads": 39219,
     "likes": 880
   },
   "deepseek-v4.1-flash": {
-    "downloads": 520102,
-    "likes": 5503
+    "downloads": 523386,
+    "likes": 5616
   },
   "kimi-k2.6": {
-    "downloads": 130415,
-    "likes": 1631
+    "downloads": 128410,
+    "likes": 1632
   },
   "kimi-k2.7-code": {
-    "downloads": 315087,
+    "downloads": 313251,
     "likes": 1417
   },
   "kimi-k3": {
-    "downloads": 477732,
-    "likes": 11911
+    "downloads": 478776,
+    "likes": 11915
   },
   "kimi-k3.1-pro": {
-    "downloads": 143598,
-    "likes": 1946
+    "downloads": 147459,
+    "likes": 1985
   },
   "qwen3.8-27b": {
-    "downloads": 4260079,
-    "likes": 21129
+    "downloads": 4257099,
+    "likes": 21261
   },
   "qwen3.8-flash-next": {
-    "downloads": 618309,
-    "likes": 7169
+    "downloads": 600706,
+    "likes": 7218
   },
   "muse-glimmer-30b": {
-    "downloads": 151401,
+    "downloads": 153163,
     "likes": 2148
   },
   "muse-spark-open": {
-    "downloads": 10135,
+    "downloads": 10202,
     "likes": 761
   },
   "qwen3.8-2.4t-a95b": {
-    "downloads": 29554,
+    "downloads": 29586,
     "likes": 1406
   },
   "minimax-m3": {
-    "downloads": 381063,
-    "likes": 1326
+    "downloads": 387077,
+    "likes": 1327
   },
   "minimax-m3.1-flash": {
-    "downloads": 134067,
-    "likes": 579
+    "downloads": 134546,
+    "likes": 580
   },
   "mistral-large-4": {
-    "downloads": 22307,
-    "likes": 1681
+    "downloads": 93529,
+    "likes": 1680
   },
   "mimo-v2.6-flash": {
-    "downloads": 46465,
-    "likes": 600
+    "downloads": 46931,
+    "likes": 599
   },
   "minimax-h3": {
-    "downloads": 5520256,
-    "likes": 6980
+    "downloads": 5618717,
+    "likes": 7038
   },
   "minimax-h3-image": {
-    "downloads": 1421090,
-    "likes": 1611
+    "downloads": 1461271,
+    "likes": 1614
   },
   "wan2.1-t2v-1.3b": {
-    "downloads": 99323,
-    "likes": 704
+    "downloads": 99684,
+    "likes": 705
   },
   "wan2.2-ti2v-5b": {
-    "downloads": 20390,
-    "likes": 1138
+    "downloads": 20394,
+    "likes": 1146
   },
   "hunyuan-video-1.5": {
-    "downloads": 2146,
+    "downloads": 2177,
     "likes": 672
   },
   "wan2.2-t2v-a14b": {
-    "downloads": 7682,
-    "likes": 652
+    "downloads": 7756,
+    "likes": 656
   },
   "ltx-2.3": {
-    "downloads": 1050566,
+    "downloads": 1060808,
     "likes": 2048
   },
   "flux2-klein-4b": {
-    "downloads": 463199,
-    "likes": 1175
+    "downloads": 461598,
+    "likes": 1177
   },
   "z-image-turbo": {
-    "downloads": 869785,
-    "likes": 5372
+    "downloads": 867741,
+    "likes": 5377
   },
   "flux2-klein-9b": {
-    "downloads": 76517,
-    "likes": 1941
+    "downloads": 76555,
+    "likes": 1950
   },
   "qwen-image-2512": {
-    "downloads": 34253,
-    "likes": 969
+    "downloads": 33733,
+    "likes": 970
   },
   "flux2-dev": {
-    "downloads": 296065,
-    "likes": 2650
+    "downloads": 299399,
+    "likes": 2653
   },
   "hunyuan-image-3": {
-    "downloads": 5554,
-    "likes": 756
+    "downloads": 5497,
+    "likes": 757
   },
   "hunyuan-image-3-instruct": {
-    "downloads": 1595,
+    "downloads": 1602,
     "likes": 424
   },
   "qwen-image-2.1": {
-    "downloads": 303501,
-    "likes": 3748
+    "downloads": 308241,
+    "likes": 3759
   },
   "krea-2-turbo": {
-    "downloads": 87040,
-    "likes": 2188
+    "downloads": 87172,
+    "likes": 2222
   },
   "ideogram-4": {
-    "downloads": 75142,
-    "likes": 882
+    "downloads": 75776,
+    "likes": 883
   },
   "ernie-image-turbo": {
-    "downloads": 1947,
+    "downloads": 1945,
     "likes": 341
   },
   "longcat-image": {
-    "downloads": 13729,
+    "downloads": 13760,
     "likes": 252
   },
   "glm-image": {
-    "downloads": 27513,
-    "likes": 1098
+    "downloads": 27511,
+    "likes": 1099
   },
   "gemma4-12b-it": {
-    "downloads": 1336871,
+    "downloads": 1351423,
     "likes": 1776
   },
   "mistral-small-4-119b": {
-    "downloads": 28569,
+    "downloads": 31446,
     "likes": 487
   },
   "ministral-3-3b": {
-    "downloads": 86606,
-    "likes": 306
+    "downloads": 87565,
+    "likes": 308
   },
   "ministral-3-14b": {
-    "downloads": 236177,
-    "likes": 353
+    "downloads": 236007,
+    "likes": 354
   },
   "qwen3-vl-4b": {
-    "downloads": 1316822,
+    "downloads": 1258141,
     "likes": 538
   },
   "qwen3-vl-8b": {
-    "downloads": 3496019,
-    "likes": 1233
+    "downloads": 3456305,
+    "likes": 1235
   },
   "qwen3-vl-30b-a3b": {
-    "downloads": 255751,
+    "downloads": 251626,
     "likes": 626
   },
   "bonsai-27b": {
-    "downloads": 105315,
+    "downloads": 107828,
     "likes": 948
   },
   "clef": {
-    "downloads": 38647,
-    "likes": 2337
+    "downloads": 33960,
+    "likes": 2339
   },
   "clef-flash": {
-    "downloads": 32427,
-    "likes": 904
+    "downloads": 32979,
+    "likes": 905
   },
   "clef-omni": {
-    "downloads": 13300,
+    "downloads": 13552,
     "likes": 172
   },
   "pplx-decider-v1.2": {
-    "downloads": 5293,
+    "downloads": 5271,
     "likes": 86
   },
   "pplx-decider-flash-v1.2": {
-    "downloads": 5047,
+    "downloads": 4953,
     "likes": 81
   },
   "d1-2b": {
-    "downloads": 17772,
-    "likes": 344
+    "downloads": 17597,
+    "likes": 348
   },
   "d1-omni-2b": {
-    "downloads": 7432,
+    "downloads": 7282,
     "likes": 151
   },
   "jev-35b": {
-    "downloads": 28976,
+    "downloads": 26207,
     "likes": 107
   },
   "jev-27b-vl": {
-    "downloads": 4788,
+    "downloads": 4717,
     "likes": 557
   },
   "laya": {
-    "downloads": 18227,
-    "likes": 5882
+    "downloads": 18480,
+    "likes": 5887
   },
   "strands-decider-2b": {
-    "downloads": 145,
+    "downloads": 139,
     "likes": 0
   },
   "strands-decider-e2b": {
-    "downloads": 59,
+    "downloads": 55,
     "likes": 2
   },
   "strands-decider-e4b": {
-    "downloads": 70,
+    "downloads": 64,
     "likes": 0
   },
   "strands-decider-12b": {
-    "downloads": 56,
+    "downloads": 50,
     "likes": 0
   },
   "strands-decider-26b-a4b": {
-    "downloads": 58,
+    "downloads": 49,
     "likes": 0
   }
 }
