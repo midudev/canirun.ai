@@ -8,10 +8,10 @@
     "dev": "pnpm packages:build && astro dev",
     "build": "pnpm packages:build && astro build",
     "preview": "astro preview",
-    "deploy": "pnpm build && wrangler deploy",
-    "cf-typegen": "CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false wrangler types",
-    "db:migrate": "wrangler d1 migrations apply canirun-ai --remote",
-    "db:migrate:local": "wrangler d1 migrations apply canirun-ai --local",
+    "deploy": "pnpm build && cf deploy --prebuilt",
+    "cf-typegen": "cf workers types",
+    "db:migrate": "cf d1 migrations apply 7af52729-3912-42c8-945e-ef6ef82ca835 --dir migrations",
+    "db:migrate:local": "cf d1 migrations apply 7af52729-3912-42c8-945e-ef6ef82ca835 --dir migrations --local",
     "astro": "astro",
     "scrape": "tsx scripts/scrape-models.ts",
     "fetch:readmes": "tsx scripts/fetch-ollama-readmes.ts",
@@ -20,7 +20,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@astrojs/cloudflare": "14.4.9",
+    "@astrojs/cloudflare": "15.0.0-beta.6",
     "@astrojs/sitemap": "3.7.6",
     "@canirun/compatibility": "workspace:*",
     "@canirun/models": "workspace:*",
@@ -36,7 +36,9 @@
     "tailwindcss": "4.3.5"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.1",
     "@webgpu/types": "0.1.74",
+    "cf": "^1.0.0",
     "tsx": "4.23.15",
     "typescript": "7.0.2",
     "vitest": "5.1.2",

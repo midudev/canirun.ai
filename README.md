@@ -190,12 +190,12 @@ Open [localhost:4321](http://localhost:4321) to see the site.
 | Command | Action |
 |---|---|
 | `pnpm dev` | Start dev server at `localhost:4321` |
-| `pnpm build` | Build production site to `./dist/` |
+| `pnpm build` | Build production site to `./.cloudflare/output/` |
 | `pnpm preview` | Preview production build locally (workerd) |
-| `pnpm deploy` | Build and deploy to Cloudflare Workers |
+| `pnpm run deploy` | Build and deploy to Cloudflare Workers (`cf deploy --prebuilt`) |
 | `pnpm db:migrate` | Apply D1 migrations (`migrations/`) to the remote database |
 | `pnpm db:migrate:local` | Apply D1 migrations to the local database |
-| `pnpm cf-typegen` | Regenerate `worker-configuration.d.ts` after changing `wrangler.jsonc` |
+| `pnpm cf-typegen` | Regenerate `.cloudflare/types/index.d.ts` after changing `cloudflare.config.ts` |
 | `pnpm scrape` | Fetch model stats from HuggingFace |
 
 ## Project Structure

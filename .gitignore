@@ -26,3 +26,6 @@ pnpm-debug.log*
 # jetbrains setting folder
 .idea/
 .env*.local
+
+# cf: build output, generated types, local state
+.cloudflare/
