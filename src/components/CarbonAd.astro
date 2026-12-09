@@ -1,0 +1,93 @@
+---
+// Carbon Ads slot. A page may render several (e.g. sidebar on desktop and
+// inline on mobile): the ad goes to the one that is visible. See lib/carbon-ads.ts.
+interface Props {
+  class?: string;
+}
+
+const { class: className } = Astro.props;
+---
+
+<aside class:list={["carbon-slot", className]} aria-label="Sponsor" data-carbon-slot>
+  <div class="carbon-slot-mount" data-carbon-mount></div>
+</aside>
+
+<script>
+  import { initCarbonAds } from "@/lib/carbon-ads";
+
+  initCarbonAds();
+</script>
+
+<style is:global>
+  /* Unlayered on purpose: it must beat Tailwind display utilities such as lg:block. */
+  .carbon-slot[data-state="empty"] {
+    display: none;
+  }
+
+  /* Reserve the cover format's height while loading, then hug the ad. */
+  .carbon-slot-mount {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    min-height: 280px;
+    color: var(--color-muted);
+  }
+
+  .carbon-slot[data-state="ready"] .carbon-slot-mount {
+    min-height: 0;
+  }
+
+  .carbon-slot-mount > [id^="carbonads"] {
+    width: 100%;
+    max-width: 400px;
+  }
+
+  /* Cover format: keep Carbon's creative, adopt the site's type and theme. */
+  .carbon-slot #carbon-cover {
+    --carbon-font-family: var(--font-sans);
+  }
+
+  .carbon-slot #carbon-cover .carbon-footer button {
+    background-color: var(--color-surface-card);
+  }
+
+  .carbon-slot #carbon-cover .carbon-footer button:hover {
+    background-color: var(--color-surface-hover);
+  }
+
+  .carbon-slot #carbon-cover button > svg {
+    stroke: var(--color-muted);
+  }
+
+  .carbon-slot #carbon-cover .carbon-via {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    opacity: 1;
+    color: var(--color-muted);
+  }
+
+  .carbon-slot #carbon-cover .carbon-via:hover {
+    color: var(--color-secondary);
+  }
+
+  .carbon-slot #carbon-cover .carbon-share {
+    border-color: var(--color-edge);
+    background-color: var(--color-surface-raised);
+  }
+
+  .carbon-slot #carbon-cover .carbon-share ul {
+    color: var(--color-secondary);
+  }
+
+  /* Fallback format, used when a campaign has no cover creative. */
+  .carbon-slot #carbon-responsive {
+    --carbon-bg-primary: var(--color-surface-card);
+    --carbon-bg-secondary: var(--color-edge);
+    --carbon-text-color: var(--color-secondary);
+    font-family: var(--font-sans);
+  }
+
+  .carbon-slot #carbon-responsive .carbon-responsive-wrap {
+    border-radius: 0.75rem;
+  }
+</style>

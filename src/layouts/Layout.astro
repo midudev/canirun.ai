@@ -52,6 +52,9 @@ const robotsContent = noindex
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="sitemap" href="/sitemap-index.xml" />
     <link rel="canonical" href={canonicalURL.href} />
+    <!-- Carbon Ads (components/CarbonAd.astro): script host, then the ad API it fetches -->
+    <link rel="preconnect" href="https://cdn.carbonads.com" />
+    <link rel="preconnect" href="https://srv.carbonads.net" crossorigin />
 
     <title>{title}</title>
     <meta name="description" content={description} />
