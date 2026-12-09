@@ -2,6 +2,7 @@
 import Layout from "@/layouts/Layout.astro"
 import NavHeader from "@/components/NavHeader.astro"
 import Footer from "@/components/Footer.astro"
+import CarbonAd from "@/components/CarbonAd.astro"
 import CompanyLogo from "@/components/CompanyLogo.astro"
 import Breadcrumbs from "@/components/Breadcrumbs.astro"
 import SeoFaq from "@/components/SeoFaq.astro"
@@ -229,7 +230,8 @@ const companyFaqs = [
 
       <div class="grid gap-3 sm:grid-cols-2">
         {
-          companyModels.map((model) => (
+          companyModels.map((model, index) => (
+            <>
             <a
               href={`/model/${model.id}`}
               class="group flex min-w-0 flex-col rounded-lg border border-edge/70 bg-surface-card p-4 transition-colors hover:border-accent/30 hover:bg-surface-hover"
@@ -299,6 +301,11 @@ const companyFaqs = [
                 </span>
               </div>
             </a>
+            {/* Sponsor after the first rows (or after the last card) */}
+            {index === Math.min(companyModels.length, 6) - 1 && (
+              <CarbonAd class="py-4 sm:col-span-2" />
+            )}
+            </>
           ))
         }
       </div>

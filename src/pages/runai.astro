@@ -2,6 +2,7 @@
 import Layout from "@/layouts/Layout.astro"
 import NavHeader from "@/components/NavHeader.astro"
 import Footer from "@/components/Footer.astro"
+import CarbonAd from "@/components/CarbonAd.astro"
 import Breadcrumbs from "@/components/Breadcrumbs.astro"
 import IconTerminal from "@/icons/terminal.svg"
 import IconCopy from "@/icons/copy.svg"
@@ -107,6 +108,8 @@ const description = "Install runai to download and run local AI models with hard
         </p>
         <pre class="mt-4 overflow-x-auto rounded-lg border border-edge bg-surface-card p-4"><code class="font-mono text-sm text-primary">{uninstallCommand}</code></pre>
       </section>
+
+      <CarbonAd class="mt-12" />
     </article>
   </main>
   <Footer />

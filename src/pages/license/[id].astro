@@ -2,6 +2,7 @@
 import Layout from "@/layouts/Layout.astro";
 import NavHeader from "@/components/NavHeader.astro";
 import Footer from "@/components/Footer.astro";
+import CarbonAd from "@/components/CarbonAd.astro";
 import Breadcrumbs from "@/components/Breadcrumbs.astro";
 import IconLicense from "@/icons/license.svg";
 import IconCheck from "@/icons/check.svg";
@@ -219,6 +220,8 @@ const pageDescription = `${license.fullName}: ${license.summary} What you can an
           Read the full license text
         </a>
       </section>
+
+      <CarbonAd />
 
       <!-- Models using this license -->
       {licenseModels.length > 0 && (

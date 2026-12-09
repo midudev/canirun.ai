@@ -2,6 +2,7 @@
 import Layout from "@/layouts/Layout.astro";
 import NavHeader from "@/components/NavHeader.astro";
 import Footer from "@/components/Footer.astro";
+import CarbonAd from "@/components/CarbonAd.astro";
 import Breadcrumbs from "@/components/Breadcrumbs.astro";
 import VendorLogoSprite from "@/components/VendorLogoSprite.astro";
 import { getActiveParamsBillions, models } from "@/data/models";
@@ -202,6 +203,8 @@ const description = "See which open models your machine can run, ranked S to F. 
     <p class="mt-3 text-center text-xs text-muted">
       Based on Q4_K_M quantization. Your actual results may vary.
     </p>
+
+    <CarbonAd class="mt-12" />
 
     <Footer />
   </main>

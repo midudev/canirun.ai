@@ -32,6 +32,7 @@ import { getCompanyByProvider, getCompanyHref } from "@/data/companies"
 import { getModelTitleTransitionName } from "@/lib/view-transitions"
 import Breadcrumbs from "@/components/Breadcrumbs.astro"
 import SeoFaq from "@/components/SeoFaq.astro"
+import CarbonAd from "@/components/CarbonAd.astro"
 
 export function getStaticPaths() {
   return models.map((model) => ({
@@ -476,6 +477,9 @@ const modelFaqs = [
           </div>
         </section>
 
+        <!-- Sponsor (mobile; the sidebar shows it on desktop) -->
+        <CarbonAd class="mb-8 lg:hidden" />
+
         <!-- Ollama README -->
         {readme && (
           <section class="mb-8">
@@ -616,6 +620,9 @@ const modelFaqs = [
             </p>
           )}
         </div>
+
+        <!-- Sponsor (desktop) -->
+        <CarbonAd class="mb-8 hidden border-b border-edge/20 pb-8 lg:block" />
 
         <!-- Key specs -->
         <div class="pb-8 mb-8 border-b border-edge/20">

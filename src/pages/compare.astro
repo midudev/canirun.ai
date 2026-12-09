@@ -2,6 +2,7 @@
 import Layout from "@/layouts/Layout.astro";
 import NavHeader from "@/components/NavHeader.astro";
 import Footer from "@/components/Footer.astro";
+import CarbonAd from "@/components/CarbonAd.astro";
 import Breadcrumbs from "@/components/Breadcrumbs.astro";
 import { getActiveParamsBillions, models } from "@/data/models";
 import IconGpu from "@/icons/gpu.svg";
@@ -80,6 +81,8 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
         <div id="specs-b" class="rounded-lg border border-edge/40 bg-surface-raised px-4 py-3 font-mono text-[13px] text-secondary"></div>
       </div>
     </section>
+
+    <CarbonAd class="mb-10" />
 
     <!-- Empty state -->
     <div id="empty-state" class="py-20 text-center">

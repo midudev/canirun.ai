@@ -37,6 +37,7 @@ import rawIconCheck from "@/icons/check.svg?raw"
 import { svgToSymbol } from "@/lib/svg-sprite"
 import CompanyLogo from "@/components/CompanyLogo.astro"
 import CompanyLogoSprite from "@/components/CompanyLogoSprite.astro"
+import CarbonAd from "@/components/CarbonAd.astro"
 import VendorLogo from "@/components/VendorLogo.astro"
 import VendorLogoSprite from "@/components/VendorLogoSprite.astro"
 import {
@@ -544,7 +545,8 @@ function timeAgo(dateStr: string | null): string {
     </p>
     <div class="grid gap-12">
       {
-        REC_CATEGORIES.map((cat) => (
+        REC_CATEGORIES.map((cat, index) => (
+          <>
           <div class="rec-group" data-rec-group={cat.key}>
             <div class="rec-head">
               <h3>
@@ -569,6 +571,8 @@ function timeAgo(dateStr: string | null): string {
               ))}
             </div>
           </div>
+          {index === 0 && <CarbonAd />}
+          </>
         ))
       }
     </div>
@@ -1032,6 +1036,8 @@ function timeAgo(dateStr: string | null): string {
       ))
     }
   </div>
+
+  <CarbonAd class="mt-10" />
 
   <!-- Section divider -->
   <div id="rest-divider" class="my-8 flex items-center gap-4">

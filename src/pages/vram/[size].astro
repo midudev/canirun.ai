@@ -2,6 +2,7 @@
 import Layout from "@/layouts/Layout.astro"
 import NavHeader from "@/components/NavHeader.astro"
 import Footer from "@/components/Footer.astro"
+import CarbonAd from "@/components/CarbonAd.astro"
 import SeoFaq from "@/components/SeoFaq.astro"
 import Breadcrumbs from "@/components/Breadcrumbs.astro"
 import CompanyLogo from "@/components/CompanyLogo.astro"
@@ -30,6 +31,9 @@ function q4Vram(model: (typeof models)[number]): number {
 const fitting = models
   .filter((model) => q4Vram(model) <= page.gb)
   .sort((a, b) => a.paramsBillions - b.paramsBillions)
+
+// Sponsor slot after the first rows of the list (or after the last one).
+const adAfterIndex = Math.min(fitting.length, 6) - 1
 
 const logoKeys: CompanyLogoKey[] = [
   ...new Set(
@@ -154,10 +158,11 @@ const pageUrl = `https://canirun.ai/vram/${page.slug}`
 
     <ul class="grid gap-2 sm:grid-cols-2">
       {
-        fitting.map((model) => {
+        fitting.map((model, index) => {
           const company = getCompanyByProvider(model.provider)
           const vram = q4Vram(model)
           return (
+            <>
             <li>
               <a
                 href={`/model/${model.id}`}
@@ -182,6 +187,12 @@ const pageUrl = `https://canirun.ai/vram/${page.slug}`
                 </span>
               </a>
             </li>
+            {index === adAfterIndex && (
+              <li class="py-4 sm:col-span-2">
+                <CarbonAd />
+              </li>
+            )}
+            </>
           )
         })
       }

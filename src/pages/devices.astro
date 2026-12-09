@@ -2,6 +2,7 @@
 import Layout from "@/layouts/Layout.astro"
 import NavHeader from "@/components/NavHeader.astro"
 import Footer from "@/components/Footer.astro"
+import CarbonAd from "@/components/CarbonAd.astro"
 import Breadcrumbs from "@/components/Breadcrumbs.astro"
 import IconSearch from "@/icons/search.svg"
 import DeviceFavorites from "@/components/DeviceFavorites.astro"
@@ -178,9 +179,10 @@ const faqs = [
     </nav>
 
     {
-      families.map((family) => {
+      families.map((family, index) => {
         const showSeriesHeadings = family.categories.length > 1
         return (
+          <>
           <section
             id={family.id}
             class="device-family mb-14 scroll-mt-8"
@@ -269,6 +271,8 @@ const faqs = [
               </div>
             ))}
           </section>
+          {index === 0 && <CarbonAd class="mb-14" />}
+          </>
         )
       })
     }
