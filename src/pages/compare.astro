@@ -174,7 +174,8 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
 
 <script>
   import {
-    detectHardware,
+    catalogHardware,
+    getBrowserHardware,
     evaluateModelComplete,
     getDisplayName,
     getDeviceOverrides,
@@ -216,28 +217,7 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
     const overrides = getDeviceOverrides(deviceKey);
     if (!overrides) return null;
 
-    return {
-      gpuRenderer: null,
-      gpuVendor: null,
-      gpuCores: overrides.gpuCores ?? null,
-      ramGB: overrides.ramGB ?? null,
-      estimatedVRAM: overrides.estimatedVRAM ?? null,
-      memoryBandwidth: overrides.memoryBandwidth ?? null,
-      systemRAM: overrides.systemRAM ?? null,
-      deviceMemoryRaw: null,
-      webgpu: false,
-      webgpuDevice: null,
-      webgpuArch: null,
-      isAppleSilicon: overrides.isAppleSilicon ?? false,
-      isUnifiedMemory: overrides.isUnifiedMemory,
-      isSbc: overrides.isSbc,
-      gpuCount: overrides.gpuCount,
-      totalUsableRAM: overrides.ramGB ?? null,
-      platform: null,
-      cpuBenchmark: null,
-      isMobile: overrides.isMobile ?? false,
-      deviceName: null,
-    };
+    return catalogHardware(overrides);
   }
 
   function getDeviceLabel(deviceKey: string): string {
@@ -456,7 +436,9 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
     const selectA = $<HTMLSelectElement>("#device-a");
     if (!selectA) return;
 
-    detectedHW = await detectHardware();
+    const hardware = await getBrowserHardware();
+    if (!selectA.isConnected) return;
+    detectedHW = hardware;
     const overrides = getHardwareOverrides();
     if (Object.keys(overrides).length > 0) {
       detectedHW = applyOverrides(detectedHW, overrides);

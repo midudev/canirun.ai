@@ -1,4 +1,5 @@
-@import "tailwindcss";
+@import "tailwindcss" source("../");
+@source "../../packages/compatibility/src/ui.ts";
 
 @theme inline {
   --font-sans: var(--font-geist-sans), system-ui, sans-serif;

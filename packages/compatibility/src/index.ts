@@ -1199,7 +1199,9 @@ function estimateVRAMFromWebGPU(adapter: any): number | null {
   }
 }
 
-export async function detectHardware(): Promise<HardwareInfo> {
+export async function detectHardware(
+  { cpuBenchmark: mode = "always" }: { cpuBenchmark?: "always" | "auto" } = {},
+): Promise<HardwareInfo> {
   const deviceMemory = (navigator as any).deviceMemory || null;
   const gpuInfo = getGPUInfo();
   // A masked renderer is a privacy placeholder, not hardware. Ignore it for
@@ -1209,7 +1211,9 @@ export async function detectHardware(): Promise<HardwareInfo> {
   const vendor = gpuInfo.vendor;
   const platform = detectPlatform();
 
-  const cpuBenchmark = runCPUBenchmark();
+  // Only iOS and unidentified Apple chips use CPU speed for identification.
+  // Keep the standalone benchmark available by default to library consumers.
+  let cpuBenchmark = mode === "always" ? runCPUBenchmark() : null;
   const webgpuInfo = await getWebGPUInfo();
 
   let isApple = renderer ? isAppleSiliconCheck(renderer) : false;
@@ -1244,6 +1248,7 @@ export async function detectHardware(): Promise<HardwareInfo> {
   let gpuEstimated = false;
 
   if (platform === "iOS") {
+    cpuBenchmark ??= runCPUBenchmark();
     const iosDevice = detectIOSDevice(cpuBenchmark);
     deviceName = iosDevice.name;
     totalUsableRAM = iosDevice.ram;
@@ -1344,6 +1349,7 @@ export async function detectHardware(): Promise<HardwareInfo> {
       ramSignal = estimateVRAMFromWebGPU(webgpuInfo.adapter);
     }
 
+    cpuBenchmark ??= runCPUBenchmark();
     const chipName = identifyAppleChip({
       measuredBW: memoryBandwidth,
       estimatedRAM: ramSignal,

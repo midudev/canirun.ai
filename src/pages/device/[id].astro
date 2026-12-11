@@ -2,6 +2,7 @@
 import Layout from "@/layouts/Layout.astro";
 import NavHeader from "@/components/NavHeader.astro";
 import ModelListContent from "@/components/ModelListContent.astro";
+import VendorLogoSprite from "@/components/VendorLogoSprite.astro";
 import VendorLogo from "@/components/VendorLogo.astro";
 import Breadcrumbs from "@/components/Breadcrumbs.astro";
 import SeoFaq from "@/components/SeoFaq.astro";
@@ -95,6 +96,9 @@ const deviceFaqs = [
   <NavHeader />
   <ModelListContent deviceKey={deviceKey}>
     <header slot="header" class="page-hero">
+      {device && (
+        <VendorLogoSprite vendors={[device.vendor, ...relatedDevices.map((item) => item.vendor)]} />
+      )}
       <div class="mb-2 flex justify-center">
         <Breadcrumbs
           items={[
@@ -110,6 +114,7 @@ const deviceFaqs = [
             <VendorLogo
               vendor={device.vendor}
               class="size-16 rounded-2xl"
+              sprite
               decorative={false}
             />
           </div>
@@ -148,7 +153,7 @@ const deviceFaqs = [
                     href={`/device/${item.slug}`}
                     class="group flex min-h-14 items-center gap-3 rounded-xl border border-edge/70 bg-surface-card px-3 py-3 transition-colors hover:border-accent/30 hover:bg-surface-hover"
                   >
-                    <VendorLogo vendor={item.vendor} class="size-8 rounded-md" />
+                    <VendorLogo sprite vendor={item.vendor} class="size-8 rounded-md" />
                     <span class="min-w-0">
                       <span class="block truncate text-sm font-medium text-primary transition-colors group-hover:text-accent">
                         {item.name}

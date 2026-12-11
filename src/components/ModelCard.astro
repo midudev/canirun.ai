@@ -1,0 +1,364 @@
+---
+import CompanyLogo from "@/components/CompanyLogo.astro"
+import { getActiveParamsBillions, getLicenseTier, isCommercialLicense, type AIModel } from "@/data/models"
+import { getCompanyByProvider, getCompanyHref } from "@/data/companies"
+import { getLicenseSlug } from "@/data/licenses"
+import { formatBenchmarkScore, getAaBenchmark, type AaBenchmarkEntry } from "@/data/aa-benchmarks"
+import { getModelTitleTransitionName } from "@/lib/view-transitions"
+
+interface Props {
+  model: AIModel
+  featured?: boolean
+  superseded?: boolean
+  downloads: number
+  quantIndex: number
+}
+
+const { model, featured, superseded, downloads, quantIndex } = Astro.props
+const company = getCompanyByProvider(model.provider)
+const companyHref = getCompanyHref(model.provider)
+const aa = getAaBenchmark(model.id)
+
+function aaTooltip(aa: AaBenchmarkEntry): string {
+  return `${aa.benchmarkName} (${aa.source})${aa.preliminary ? " — preliminary" : ""}. Score is for the full / API model.`
+}
+
+function getModelModality(useCase: string[]): {
+  label: "Text" | "Image" | "Video" | "Decision"
+  iconId: string
+} {
+  if (useCase.includes("video")) return { label: "Video", iconId: "ic-video" }
+  if (useCase.includes("image")) return { label: "Image", iconId: "ic-vision" }
+  if (useCase.includes("decision")) return { label: "Decision", iconId: "ic-check" }
+  return { label: "Text", iconId: "ic-chat" }
+}
+
+function licenseTooltip(license: string): string {
+  const tier = getLicenseTier(license)
+  if (tier === "open") return `${license} — Fully open, commercial use allowed`
+  if (tier === "partial") return `${license} — Commercial with conditions`
+  return `${license} — Restrictive license`
+}
+
+function licenseIconClass(license: string): string {
+  const tier = getLicenseTier(license)
+  if (tier === "open") return "text-emerald-400/80"
+  if (tier === "partial") return "text-amber-400/80"
+  return "text-orange-400/70"
+}
+
+function timeAgo(dateStr: string | null): string {
+  if (!dateStr) return ""
+  const now = new Date()
+  const date = new Date(dateStr + "-01")
+  const diffMs = now.getTime() - date.getTime()
+  const days = Math.floor(diffMs / (1000 * 60 * 60 * 24))
+  if (days < 0) return "upcoming"
+  if (days === 0) return "today"
+  if (days === 1) return "1 day ago"
+  if (days < 30) return `${days}d ago`
+  const months = Math.floor(days / 30)
+  if (months === 1) return "1 month ago"
+  if (months < 12) return `${months}mo ago`
+  const years = Math.floor(months / 12)
+  if (years === 1) return "1 year ago"
+  return `${years}y ago`
+}
+---
+
+<a href={`/model/${model.id}`} class="block">
+  <article
+    data-model-id={model.id}
+    data-model-name={model.name}
+    data-quants={model.quants.map((q) => q.vramGB).join(",")}
+    data-selected-quant={quantIndex}
+    data-quant-names={model.quants.map((q) => q.name).join(",")}
+    data-active-label={model.activeParams}
+    data-params={model.paramsBillions}
+    data-active-params={getActiveParamsBillions(model)}
+    data-memory-profile={model.memoryProfile ?? "autoregressive"}
+    data-arch={model.architecture}
+    data-uses={model.useCase.join(",")}
+    data-provider={model.provider}
+    data-company-slug={company?.slug}
+    data-context={model.contextLength}
+    data-release={model.releaseDate || ""}
+    data-featured={featured ? "true" : undefined}
+    data-superseded={superseded ? "true" : undefined}
+    data-license={model.license || ""}
+    data-commercial={
+      isCommercialLicense(model.license) ? "true" : "false"
+    }
+    data-downloads={downloads}
+    data-aa={aa?.normalizedScore ?? ""}
+    class="model-card group relative flex h-full flex-col rounded-lg border border-edge/60 bg-surface-card transition-colors hover:bg-surface-hover"
+  >
+    <div data-card-body class="flex flex-col p-4 pb-3">
+      <div data-card-top class="min-w-0">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            {
+              company && (
+                <span
+                  data-company-link={companyHref}
+                  data-company-preview={model.provider}
+                  class="cursor-pointer"
+                  title={`View all ${model.provider} models`}
+                >
+                  <CompanyLogo
+                    company={company}
+                    class="size-5"
+                    sprite
+                  />
+                </span>
+              )
+            }
+            <h3
+              class="truncate font-pixel text-base text-primary"
+              data-vt-name={getModelTitleTransitionName(model.id)}
+            >
+              {model.name}
+            </h3>
+            {model.license && (
+              <span
+                data-license-icon
+                data-license-link={`/license/${getLicenseSlug(model.license)}`}
+                data-tooltip={licenseTooltip(model.license)}
+                tabindex="0"
+                aria-label={licenseTooltip(model.license)}
+                class:list={[
+                  "hidden size-6 shrink-0 items-center justify-center cursor-pointer",
+                  licenseIconClass(model.license),
+                ]}
+              >
+                {getLicenseTier(model.license) === "open" ? (
+                  <svg class="size-3.5" aria-hidden="true"><use href="#ic-unlock" /></svg>
+                ) : (
+                  <svg class="size-3.5" aria-hidden="true"><use href="#ic-lock" /></svg>
+                )}
+              </span>
+            )}
+            <span
+              data-badges
+              class="inline-flex items-center gap-1 shrink-0"
+            >
+              {model.architecture === "moe" && (
+                <span
+                  class="shrink-0 rounded border border-info/20 bg-info/5 p-0.5 text-info h-5 w-5 inline-flex items-center justify-center"
+                  title="Mixture of Experts"
+                >
+                  <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-moe" /></svg>
+                </span>
+              )}
+              {model.tools && (
+                <span
+                  class="shrink-0 rounded border border-purple-400/30 bg-purple-400/10 p-0.5 text-purple-400 h-5 w-5 inline-flex items-center justify-center"
+                  title="Tool Use"
+                >
+                  <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-tool" /></svg>
+                </span>
+              )}
+              {model.thinking && (
+                <span
+                  class="shrink-0 rounded border border-sky-400/30 bg-sky-400/10 p-0.5 text-sky-400 h-5 w-5 inline-flex items-center justify-center"
+                  title="Thinking / Reasoning"
+                >
+                  <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-thinking" /></svg>
+                </span>
+              )}
+              {model.useCase.includes("vision") && (
+                <span
+                  class="shrink-0 rounded border border-rose-400/30 bg-rose-400/10 p-0.5 text-rose-400 h-5 w-5 inline-flex items-center justify-center"
+                  title="Vision"
+                >
+                  <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-vision" /></svg>
+                </span>
+              )}
+              {model.useCase.includes("image") && (
+                <span
+                  class="shrink-0 rounded border border-rose-400/30 bg-rose-400/10 p-0.5 text-rose-400 h-5 w-5 inline-flex items-center justify-center"
+                  title="Image generation"
+                >
+                  <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-vision" /></svg>
+                </span>
+              )}
+              {model.useCase.includes("video") && (
+                <span
+                  class="shrink-0 rounded border border-orange-400/30 bg-orange-400/10 p-0.5 text-orange-400 h-5 w-5 inline-flex items-center justify-center"
+                  title="Video generation"
+                >
+                  <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-video" /></svg>
+                </span>
+              )}
+              {featured && (
+                <span
+                  class="shrink-0 rounded border border-yellow-400/30 bg-yellow-400/10 p-0.5 text-yellow-400 h-5 w-5 inline-flex items-center justify-center"
+                  title="Popular"
+                >
+                  <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-star" /></svg>
+                </span>
+              )}
+              {model.license &&
+                (() => {
+                  const tier = getLicenseTier(model.license)
+                  const colors =
+                    tier === "open"
+                      ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-400"
+                      : tier === "partial"
+                        ? "border-amber-400/30 bg-amber-400/10 text-amber-400"
+                        : "border-orange-400/30 bg-orange-400/10 text-orange-400"
+                  const hint =
+                    tier === "open"
+                      ? `${model.license} — Fully open, commercial use allowed`
+                      : tier === "partial"
+                        ? `${model.license} — Commercial with conditions`
+                        : `${model.license} — Restrictive license`
+                  return (
+                    <span
+                      data-license-link={`/license/${getLicenseSlug(model.license)}`}
+                      class={`hidden lg:inline-flex h-5 items-center gap-1 rounded border px-1.5 font-mono text-[11px] leading-none cursor-pointer transition-opacity hover:opacity-80 ${colors}`}
+                      title={hint}
+                    >
+                      <svg class="h-2.5 w-2.5 shrink-0" aria-hidden="true"><use href="#ic-license" /></svg>
+                      {model.license}
+                    </span>
+                  )
+                })()}
+            </span>
+          </div>
+          {model.releaseDate && (
+            <span
+              data-time-ago
+              class="shrink-0 font-mono text-[11px] text-muted/60"
+            >
+              {timeAgo(model.releaseDate)}
+            </span>
+          )}
+        </div>
+        <p
+          data-card-provider
+          class="mt-0.5 font-mono text-[13px] text-muted"
+        >
+          <span
+            data-company-link={companyHref}
+            class="cursor-pointer transition-colors hover:text-accent hover:underline hover:decoration-accent/30 hover:underline-offset-2"
+          >
+            {model.provider}
+          </span>{" "}
+          · {model.params}
+          {model.license && ` · ${model.license}`}
+        </p>
+        <p
+          data-description
+          class="mt-1 text-[13px] leading-snug text-secondary/60 italic"
+        >
+          {model.description}
+        </p>
+      </div>
+      {
+        (() => {
+          const { label, iconId } = getModelModality(model.useCase)
+          return (
+            <span
+              data-model-type
+              class="hidden items-center gap-1 font-mono text-[11px] text-muted"
+            >
+              <svg class="size-3 shrink-0" aria-hidden="true"><use href={`#${iconId}`} /></svg>
+              {label}
+            </span>
+          )
+        })()
+      }
+      <div
+        data-card-stats
+        class="mt-3 flex items-center gap-3 font-mono text-[13px]"
+      >
+        {(() => {
+          if (!aa) return null
+          return (
+            <>
+              <span
+                data-aa-score
+                class="inline-flex items-center gap-1 text-muted"
+                data-tooltip={aaTooltip(aa)}
+                tabindex="0"
+                aria-label={`${aa.benchmarkName} score ${formatBenchmarkScore(aa)} ${aa.badge}${aa.preliminary ? ", preliminary" : ""}`}
+              >
+                <span class="text-secondary">
+                  {formatBenchmarkScore(aa)}
+                  {aa.preliminary && (
+                    <abbr
+                      title="Preliminary score"
+                      class="text-muted no-underline"
+                    >
+                      *
+                    </abbr>
+                  )}
+                </span>{" "}
+                {aa.badge}
+              </span>
+              <span data-aa-sep class="text-edge/40">
+                ·
+              </span>
+            </>
+          )
+        })()}
+        <span
+          data-vram
+          class="inline-flex items-center gap-1.5 text-muted"
+        >
+          <span data-vram-size>
+            <span data-vram-val class="text-secondary">
+              {model.quants[quantIndex].vramGB.toFixed(1)}
+            </span>
+            <span data-vram-unit>GB</span>
+          </span>
+          <span
+            data-mem-pct-pill
+            class="hidden rounded-full px-1.5 py-px text-[11px] font-medium"
+            data-mem-pct
+          />
+          <span
+            data-mem-meter
+            hidden
+            role="meter"
+            aria-valuemin="0"
+            aria-valuemax="100"
+          >
+            <span data-mem-meter-fill></span>
+          </span>
+        </span>
+        <span data-ctx-sep class="text-edge/40">
+          ·
+        </span>
+        <span data-ctx class="text-muted">
+          <span class="text-secondary">
+            {model.contextLength >= 1024
+              ? `${Math.round(model.contextLength / 1024)}K`
+              : model.contextLength}
+          </span>{" "}
+          ctx
+        </span>
+        <span data-tok-sep class="text-edge/40">
+          ·
+        </span>
+        <span data-tok-speed class="text-muted" />
+      </div>
+    </div>
+    <div
+      data-card-footer
+      class="mt-auto flex items-center justify-between px-4 pb-3"
+    >
+      <span
+        data-status-label
+        class="font-mono text-xs font-medium uppercase tracking-wider text-muted"
+      />
+      <span
+        data-score-num
+        class="font-mono text-xs text-muted/50"
+        data-tooltip="Score = speed (55%) + memory headroom (35%) + model quality bonus"
+        tabindex="0"
+      />
+    </div>
+  </article>
+</a>

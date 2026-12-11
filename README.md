@@ -166,7 +166,7 @@ estimated tokens/second). `useCase` and `limit` (1–25, default 5) are optional
 
 ## Getting Started
 
-**Prerequisites:** [Node.js](https://nodejs.org) 18+ and [pnpm](https://pnpm.io)
+**Prerequisites:** [Node.js](https://nodejs.org) 24.22+ (24.x) and [pnpm](https://pnpm.io) 12
 
 ```bash
 # Clone the repo

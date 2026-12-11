@@ -3,13 +3,9 @@ import Footer from "@/components/Footer.astro"
 import {
   models,
   getActiveParamsBillions,
-  isCommercialLicense,
-  getLicenseTier,
   LICENSE_LIST,
   isCurrentInLineage,
-  getLineageSuccessor,
 } from "@/data/models"
-import { getLicenseSlug } from "@/data/licenses"
 import hfStats from "@/data/hf-stats.json"
 import IconCpu from "@/icons/cpu.svg"
 import IconRam from "@/icons/ram.svg"
@@ -35,23 +31,21 @@ import rawIconUnlock from "@/icons/unlock.svg?raw"
 import rawIconChat from "@/icons/chat.svg?raw"
 import rawIconCheck from "@/icons/check.svg?raw"
 import { svgToSymbol } from "@/lib/svg-sprite"
-import CompanyLogo from "@/components/CompanyLogo.astro"
+import ModelCard from "@/components/ModelCard.astro"
+import { MODEL_CATEGORY_PAGES } from "@/lib/seo-pages"
 import CompanyLogoSprite from "@/components/CompanyLogoSprite.astro"
 import CarbonAd from "@/components/CarbonAd.astro"
 import VendorLogo from "@/components/VendorLogo.astro"
 import VendorLogoSprite from "@/components/VendorLogoSprite.astro"
 import {
   getCompanyByProvider,
-  getCompanyHref,
   type CompanyLogoKey,
 } from "@/data/companies"
-import { getModelTitleTransitionName } from "@/lib/view-transitions"
 import {
   formatBenchmarkScore,
   getAaBenchmark,
-  type AaBenchmarkEntry,
 } from "@/data/aa-benchmarks"
-import { USE_CATEGORIES, getModelUseCategories, matchesUseCategory } from "@/lib/use-categories"
+import { USE_CATEGORIES, matchesUseCategory } from "@/lib/use-categories"
 import { deviceKeyToSlug } from "@/lib/device-slugs"
 import { getDeviceListing } from "@/lib/devices"
 
@@ -128,14 +122,10 @@ const recPayload =
               memoryProfile:
                 m.memoryProfile === "diffusion" ? "diffusion" : "autoregressive",
               provider: m.provider,
-              arch: m.architecture,
               release: m.releaseDate || "",
               downloads: hfStatsTyped[m.id]?.downloads || 0,
               featured: Boolean(m.featured),
-              thinking: Boolean(m.thinking),
-              tools: Boolean(m.tools),
               vramGB: q.vramGB,
-              aa: getAaBenchmark(m.id)?.normalizedScore ?? null,
               aaLabel: (() => {
                 const b = getAaBenchmark(m.id)
                 return b ? `${formatBenchmarkScore(b)} ${b.badge}` : ""
@@ -175,52 +165,6 @@ const browseIconSprite =
     : ""
 
 const providers = [...new Set(models.map((m) => m.provider))].sort()
-
-function aaTooltip(aa: AaBenchmarkEntry): string {
-  return `${aa.benchmarkName} (${aa.source})${aa.preliminary ? " — preliminary" : ""}. Score is for the full / API model.`
-}
-
-function getModelModality(useCase: string[]): {
-  label: "Text" | "Image" | "Video" | "Decision"
-  iconId: string
-} {
-  if (useCase.includes("video")) return { label: "Video", iconId: "ic-video" }
-  if (useCase.includes("image")) return { label: "Image", iconId: "ic-vision" }
-  if (useCase.includes("decision")) return { label: "Decision", iconId: "ic-check" }
-  return { label: "Text", iconId: "ic-chat" }
-}
-
-function licenseTooltip(license: string): string {
-  const tier = getLicenseTier(license)
-  if (tier === "open") return `${license} — Fully open, commercial use allowed`
-  if (tier === "partial") return `${license} — Commercial with conditions`
-  return `${license} — Restrictive license`
-}
-
-function licenseIconClass(license: string): string {
-  const tier = getLicenseTier(license)
-  if (tier === "open") return "text-emerald-400/80"
-  if (tier === "partial") return "text-amber-400/80"
-  return "text-orange-400/70"
-}
-
-function timeAgo(dateStr: string | null): string {
-  if (!dateStr) return ""
-  const now = new Date()
-  const date = new Date(dateStr + "-01")
-  const diffMs = now.getTime() - date.getTime()
-  const days = Math.floor(diffMs / (1000 * 60 * 60 * 24))
-  if (days < 0) return "upcoming"
-  if (days === 0) return "today"
-  if (days === 1) return "1 day ago"
-  if (days < 30) return `${days}d ago`
-  const months = Math.floor(days / 30)
-  if (months === 1) return "1 month ago"
-  if (months < 12) return `${months}mo ago`
-  const years = Math.floor(months / 12)
-  if (years === 1) return "1 year ago"
-  return `${years}y ago`
-}
 ---
 
 <main
@@ -228,9 +172,13 @@ function timeAgo(dateStr: string | null): string {
   class="page-shell mx-auto max-w-6xl px-4 pb-20 pt-10 sm:px-6"
   data-device-key={deviceKey}
   data-mode={mode}
+  data-category-paths={JSON.stringify(Object.fromEntries(
+    MODEL_CATEGORY_PAGES.map(({ filter, slug }) => [filter, `/models/${slug}`]),
+  ))}
   data-use-filter={useFilter}
 >
-  <VendorLogoSprite />
+  {/* Locked pages include only their own and related devices’ logos. */}
+  {!lockedDevice && <VendorLogoSprite />}
   <!-- Page-specific header -->
   <slot name="header" />
 
@@ -673,368 +621,41 @@ function timeAgo(dateStr: string | null): string {
       </div>
     </div>
 
-  <!-- Popular models -->
+  <!-- Only materialize the controls when the advanced view is requested. -->
+  <template id="advanced-fields">
+    <div data-advanced class="mt-3 border-t border-edge/30 pt-3">
+      <div data-quant-options class="mb-2 flex flex-wrap gap-1"></div>
+      <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+        <div class="flex justify-between">
+          <span class="text-muted">Released</span>
+          <span data-release-label class="font-mono text-secondary"></span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-muted">Architecture</span>
+          <span data-arch-label class="font-mono text-secondary"></span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-muted">Active</span>
+          <span data-active-value class="font-mono text-secondary"></span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-muted">Memory</span>
+          <span data-mem-pct-detail class="font-mono text-secondary">—</span>
+        </div>
+      </div>
+      <div data-use-labels class="mt-2 flex flex-wrap gap-1"></div>
+    </div>
+  </template>
+
   <div id="models-grid" class="grid grid-cols-1 list-view">
-    {
-      featuredModels.map((model) => (
-        <a href={`/model/${model.id}`} class="block">
-          <article
-            data-model-id={model.id}
-            data-model-name={model.name}
-            data-quants={model.quants.map((q) => q.vramGB).join(",")}
-            data-selected-quant={defaultQuantIndex(model)}
-            data-params={model.paramsBillions}
-            data-active-params={getActiveParamsBillions(model)}
-            data-memory-profile={model.memoryProfile ?? "autoregressive"}
-            data-arch={model.architecture}
-            data-uses={model.useCase.join(",")}
-            data-provider={model.provider}
-            data-company-slug={getCompanyByProvider(model.provider)?.slug}
-            data-context={model.contextLength}
-            data-release={model.releaseDate || ""}
-            data-thinking={model.thinking ? "true" : "false"}
-            data-tools={model.tools ? "true" : "false"}
-            data-featured="true"
-            data-lineage={model.lineage || ""}
-            data-superseded={isCurrentInLineage(model, models) ? "false" : "true"}
-            data-successor-id={getLineageSuccessor(model, models)?.id || ""}
-            data-license={model.license || ""}
-            data-commercial={
-              isCommercialLicense(model.license) ? "true" : "false"
-            }
-            data-downloads={hfStatsTyped[model.id]?.downloads || 0}
-            data-aa={getAaBenchmark(model.id)?.normalizedScore ?? ""}
-            data-aa-label={(() => {
-              const b = getAaBenchmark(model.id)
-              return b ? `${formatBenchmarkScore(b)} ${b.badge}` : ""
-            })()}
-            class="model-card list-mode group relative flex h-full flex-col rounded-lg border border-edge/60 bg-surface-card transition-colors hover:bg-surface-hover"
-          >
-            <div data-card-body class="flex flex-col p-4 pb-3">
-              <div data-card-top class="min-w-0">
-                <div class="flex items-center justify-between gap-2">
-                  <div class="flex items-center gap-2 min-w-0">
-                    {
-                      getCompanyByProvider(model.provider) && (
-                        <span
-                          data-company-link={getCompanyHref(model.provider)}
-                          data-company-preview={model.provider}
-                          class="cursor-pointer"
-                          title={`View all ${model.provider} models`}
-                        >
-                          <CompanyLogo
-                            company={getCompanyByProvider(model.provider)!}
-                            class="size-5"
-                            sprite
-                          />
-                        </span>
-                      )
-                    }
-                    <h3
-                      class="truncate font-pixel text-base text-primary"
-                      data-vt-name={getModelTitleTransitionName(model.id)}
-                    >
-                      {model.name}
-                    </h3>
-                    {model.license && (
-                      <span
-                        data-license-icon
-                        data-license-link={`/license/${getLicenseSlug(model.license)}`}
-                        data-tooltip={licenseTooltip(model.license)}
-                        tabindex="0"
-                        aria-label={licenseTooltip(model.license)}
-                        class:list={[
-                          "hidden size-6 shrink-0 items-center justify-center cursor-pointer",
-                          licenseIconClass(model.license),
-                        ]}
-                      >
-                        {getLicenseTier(model.license) === "open" ? (
-                          <svg class="size-3.5" aria-hidden="true"><use href="#ic-unlock" /></svg>
-                        ) : (
-                          <svg class="size-3.5" aria-hidden="true"><use href="#ic-lock" /></svg>
-                        )}
-                      </span>
-                    )}
-                    <span
-                      data-badges
-                      class="inline-flex items-center gap-1 shrink-0"
-                    >
-                      {model.architecture === "moe" && (
-                        <span
-                          class="shrink-0 rounded border border-info/20 bg-info/5 p-0.5 text-info h-5 w-5 inline-flex items-center justify-center"
-                          title="Mixture of Experts"
-                        >
-                          <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-moe" /></svg>
-                        </span>
-                      )}
-                      {model.tools && (
-                        <span
-                          class="shrink-0 rounded border border-purple-400/30 bg-purple-400/10 p-0.5 text-purple-400 h-5 w-5 inline-flex items-center justify-center"
-                          title="Tool Use"
-                        >
-                          <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-tool" /></svg>
-                        </span>
-                      )}
-                      {model.thinking && (
-                        <span
-                          class="shrink-0 rounded border border-sky-400/30 bg-sky-400/10 p-0.5 text-sky-400 h-5 w-5 inline-flex items-center justify-center"
-                          title="Thinking / Reasoning"
-                        >
-                          <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-thinking" /></svg>
-                        </span>
-                      )}
-                      {model.useCase.includes("vision") && (
-                        <span
-                          class="shrink-0 rounded border border-rose-400/30 bg-rose-400/10 p-0.5 text-rose-400 h-5 w-5 inline-flex items-center justify-center"
-                          title="Vision"
-                        >
-                          <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-vision" /></svg>
-                        </span>
-                      )}
-                      {model.useCase.includes("image") && (
-                        <span
-                          class="shrink-0 rounded border border-rose-400/30 bg-rose-400/10 p-0.5 text-rose-400 h-5 w-5 inline-flex items-center justify-center"
-                          title="Image generation"
-                        >
-                          <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-vision" /></svg>
-                        </span>
-                      )}
-                      {model.useCase.includes("video") && (
-                        <span
-                          class="shrink-0 rounded border border-orange-400/30 bg-orange-400/10 p-0.5 text-orange-400 h-5 w-5 inline-flex items-center justify-center"
-                          title="Video generation"
-                        >
-                          <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-video" /></svg>
-                        </span>
-                      )}
-                      <span
-                        class="shrink-0 rounded border border-yellow-400/30 bg-yellow-400/10 p-0.5 text-yellow-400 h-5 w-5 inline-flex items-center justify-center"
-                        title="Popular"
-                      >
-                        <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-star" /></svg>
-                      </span>
-                      {model.license &&
-                        (() => {
-                          const tier = getLicenseTier(model.license)
-                          const colors =
-                            tier === "open"
-                              ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-400"
-                              : tier === "partial"
-                                ? "border-amber-400/30 bg-amber-400/10 text-amber-400"
-                                : "border-orange-400/30 bg-orange-400/10 text-orange-400"
-                          const hint =
-                            tier === "open"
-                              ? `${model.license} — Fully open, commercial use allowed`
-                              : tier === "partial"
-                                ? `${model.license} — Commercial with conditions`
-                                : `${model.license} — Restrictive license`
-                          return (
-                            <span
-                              data-license-link={`/license/${getLicenseSlug(model.license)}`}
-                              class={`hidden lg:inline-flex h-5 items-center gap-1 rounded border px-1.5 font-mono text-[11px] leading-none cursor-pointer transition-opacity hover:opacity-80 ${colors}`}
-                              title={hint}
-                            >
-                              <svg class="h-2.5 w-2.5 shrink-0" aria-hidden="true"><use href="#ic-license" /></svg>
-                              {model.license}
-                            </span>
-                          )
-                        })()}
-                    </span>
-                  </div>
-                  {model.releaseDate && (
-                    <span
-                      data-time-ago
-                      class="shrink-0 font-mono text-[11px] text-muted/60"
-                    >
-                      {timeAgo(model.releaseDate)}
-                    </span>
-                  )}
-                </div>
-                <p
-                  data-card-provider
-                  class="mt-0.5 font-mono text-[13px] text-muted"
-                >
-                  <span
-                    data-company-link={getCompanyHref(model.provider)}
-                    class="cursor-pointer transition-colors hover:text-accent hover:underline hover:decoration-accent/30 hover:underline-offset-2"
-                  >
-                    {model.provider}
-                  </span>{" "}
-                  · {model.params}
-                  {model.license && ` · ${model.license}`}
-                </p>
-                <p
-                  data-description
-                  class="mt-1 text-[13px] leading-snug text-secondary/60 italic"
-                >
-                  {model.description}
-                </p>
-              </div>
-              {
-                (() => {
-                  const { label, iconId } = getModelModality(model.useCase)
-                  return (
-                    <span
-                      data-model-type
-                      class="hidden items-center gap-1 font-mono text-[11px] text-muted"
-                    >
-                      <svg class="size-3 shrink-0" aria-hidden="true"><use href={`#${iconId}`} /></svg>
-                      {label}
-                    </span>
-                  )
-                })()
-              }
-              <div
-                data-card-stats
-                class="mt-3 flex items-center gap-3 font-mono text-[13px]"
-              >
-                {(() => {
-                  const aa = getAaBenchmark(model.id)
-                  if (!aa) return null
-                  return (
-                    <>
-                      <span
-                        data-aa-score
-                        class="inline-flex items-center gap-1 text-muted"
-                        data-tooltip={aaTooltip(aa)}
-                        tabindex="0"
-                        aria-label={`${aa.benchmarkName} score ${formatBenchmarkScore(aa)} ${aa.badge}${aa.preliminary ? ", preliminary" : ""}`}
-                      >
-                        <span class="text-secondary">
-                          {formatBenchmarkScore(aa)}
-                          {aa.preliminary && (
-                            <abbr
-                              title="Preliminary score"
-                              class="text-muted no-underline"
-                            >
-                              *
-                            </abbr>
-                          )}
-                        </span>{" "}
-                        {aa.badge}
-                      </span>
-                      <span data-aa-sep class="text-edge/40">
-                        ·
-                      </span>
-                    </>
-                  )
-                })()}
-                <span
-                  data-vram
-                  class="inline-flex items-center gap-1.5 text-muted"
-                >
-                  <span data-vram-size>
-                    <span data-vram-val class="text-secondary">
-                      {
-                        (
-                          model.quants.find((q) => q.name === "Q4_K_M") ||
-                          model.quants[0]
-                        ).vramGB
-                      }
-                    </span>
-                    <span data-vram-unit>GB</span>
-                  </span>
-                  <span
-                    data-mem-pct-pill
-                    class="hidden rounded-full px-1.5 py-px text-[11px] font-medium"
-                    data-mem-pct
-                  />
-                  <span
-                    data-mem-meter
-                    hidden
-                    role="meter"
-                    aria-valuemin="0"
-                    aria-valuemax="100"
-                  >
-                    <span data-mem-meter-fill></span>
-                  </span>
-                </span>
-                <span data-ctx-sep class="text-edge/40">
-                  ·
-                </span>
-                <span data-ctx class="text-muted">
-                  <span class="text-secondary">
-                    {model.contextLength >= 1024
-                      ? `${Math.round(model.contextLength / 1024)}K`
-                      : model.contextLength}
-                  </span>{" "}
-                  ctx
-                </span>
-                <span data-tok-sep class="text-edge/40">
-                  ·
-                </span>
-                <span data-tok-speed class="text-muted" />
-              </div>
-              <div
-                data-advanced
-                class="mt-3 hidden border-t border-edge/30 pt-3"
-              >
-                <div class="mb-2 flex flex-wrap gap-1">
-                  {model.quants.map((q, i) => (
-                    <button
-                      data-quant-btn={i}
-                      class={`quant-btn rounded px-1.5 py-0.5 text-xs font-mono transition-colors ${i === defaultQuantIndex(model) ? "border border-accent/30 bg-accent/10 text-accent" : "border border-transparent text-muted hover:text-secondary"}`}
-                    >
-                      {q.name}
-                    </button>
-                  ))}
-                </div>
-                <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-                  <div class="flex justify-between">
-                    <span class="text-muted">Released</span>
-                    <span class="font-mono text-secondary">
-                      {model.releaseDate}
-                    </span>
-                  </div>
-                  <div class="flex justify-between">
-                    <span class="text-muted">Architecture</span>
-                    <span class="font-mono text-secondary">
-                      {model.architecture === "moe" ? "MoE" : "Dense"}
-                    </span>
-                  </div>
-                  {model.activeParams && (
-                    <div class="flex justify-between">
-                      <span class="text-muted">Active</span>
-                      <span class="font-mono text-secondary">
-                        {model.activeParams}
-                      </span>
-                    </div>
-                  )}
-                  <div data-mem-pct-row class="flex justify-between">
-                    <span class="text-muted">Memory</span>
-                    <span data-mem-pct-detail class="font-mono text-secondary">
-                      —
-                    </span>
-                  </div>
-                </div>
-                <div class="mt-2 flex flex-wrap gap-1">
-                  {getModelUseCategories(model.useCase, model.paramsBillions).map((cat) => (
-                    <span class="rounded border border-edge/40 px-1.5 py-0.5 text-[11px] text-muted">
-                      {cat.label}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
-            <div
-              data-card-footer
-              class="mt-auto flex items-center justify-between px-4 pb-3"
-            >
-              <span
-                data-status-label
-                class="font-mono text-xs font-medium uppercase tracking-wider text-muted"
-              />
-              <span
-                data-score-num
-                class="font-mono text-xs text-muted/50"
-                data-tooltip="Score = speed (55%) + memory headroom (35%) + model quality bonus"
-                tabindex="0"
-              />
-            </div>
-          </article>
-        </a>
-      ))
-    }
+    {featuredModels.map((model) => (
+      <ModelCard
+        model={model}
+        featured
+        downloads={hfStatsTyped[model.id]?.downloads || 0}
+        quantIndex={defaultQuantIndex(model)}
+      />
+    ))}
   </div>
 
   <CarbonAd class="mt-10" />
@@ -1046,359 +667,15 @@ function timeAgo(dateStr: string | null): string {
     <div class="h-px flex-1 bg-edge/30"></div>
   </div>
 
-  <!-- Rest of models -->
   <div id="models-grid-rest" class="grid grid-cols-1 list-view">
-    {
-      otherModels.map((model) => (
-        <a href={`/model/${model.id}`} class="block">
-          <article
-            data-model-id={model.id}
-            data-model-name={model.name}
-            data-quants={model.quants.map((q) => q.vramGB).join(",")}
-            data-selected-quant={defaultQuantIndex(model)}
-            data-params={model.paramsBillions}
-            data-active-params={getActiveParamsBillions(model)}
-            data-memory-profile={model.memoryProfile ?? "autoregressive"}
-            data-arch={model.architecture}
-            data-uses={model.useCase.join(",")}
-            data-provider={model.provider}
-            data-company-slug={getCompanyByProvider(model.provider)?.slug}
-            data-context={model.contextLength}
-            data-release={model.releaseDate || ""}
-            data-lineage={model.lineage || ""}
-            data-superseded={isCurrentInLineage(model, models) ? "false" : "true"}
-            data-successor-id={getLineageSuccessor(model, models)?.id || ""}
-            data-license={model.license || ""}
-            data-commercial={
-              isCommercialLicense(model.license) ? "true" : "false"
-            }
-            data-downloads={hfStatsTyped[model.id]?.downloads || 0}
-            data-aa={getAaBenchmark(model.id)?.normalizedScore ?? ""}
-            data-aa-label={(() => {
-              const b = getAaBenchmark(model.id)
-              return b ? `${formatBenchmarkScore(b)} ${b.badge}` : ""
-            })()}
-            class="model-card list-mode group relative flex h-full flex-col rounded-lg border border-edge/60 bg-surface-card transition-colors hover:bg-surface-hover"
-          >
-            <div data-card-body class="flex flex-col p-4 pb-3">
-              <div data-card-top class="min-w-0">
-                <div class="flex items-center justify-between gap-2">
-                  <div class="flex items-center gap-2 min-w-0">
-                    {
-                      getCompanyByProvider(model.provider) && (
-                        <span
-                          data-company-link={getCompanyHref(model.provider)}
-                          data-company-preview={model.provider}
-                          class="cursor-pointer"
-                          title={`View all ${model.provider} models`}
-                        >
-                          <CompanyLogo
-                            company={getCompanyByProvider(model.provider)!}
-                            class="size-5"
-                            sprite
-                          />
-                        </span>
-                      )
-                    }
-                    <h3
-                      class="truncate font-pixel text-base text-primary"
-                      data-vt-name={getModelTitleTransitionName(model.id)}
-                    >
-                      {model.name}
-                    </h3>
-                    {model.license && (
-                      <span
-                        data-license-icon
-                        data-license-link={`/license/${getLicenseSlug(model.license)}`}
-                        data-tooltip={licenseTooltip(model.license)}
-                        tabindex="0"
-                        aria-label={licenseTooltip(model.license)}
-                        class:list={[
-                          "hidden size-6 shrink-0 items-center justify-center cursor-pointer",
-                          licenseIconClass(model.license),
-                        ]}
-                      >
-                        {getLicenseTier(model.license) === "open" ? (
-                          <svg class="size-3.5" aria-hidden="true"><use href="#ic-unlock" /></svg>
-                        ) : (
-                          <svg class="size-3.5" aria-hidden="true"><use href="#ic-lock" /></svg>
-                        )}
-                      </span>
-                    )}
-                    <span
-                      data-badges
-                      class="inline-flex items-center gap-1 shrink-0"
-                    >
-                      {model.architecture === "moe" && (
-                        <span
-                          class="shrink-0 rounded border border-info/20 bg-info/5 p-0.5 text-info h-5 w-5 inline-flex items-center justify-center"
-                          title="Mixture of Experts"
-                        >
-                          <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-moe" /></svg>
-                        </span>
-                      )}
-                      {model.tools && (
-                        <span
-                          class="shrink-0 rounded border border-purple-400/30 bg-purple-400/10 p-0.5 text-purple-400 h-5 w-5 inline-flex items-center justify-center"
-                          title="Tool Use"
-                        >
-                          <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-tool" /></svg>
-                        </span>
-                      )}
-                      {model.thinking && (
-                        <span
-                          class="shrink-0 rounded border border-sky-400/30 bg-sky-400/10 p-0.5 text-sky-400 h-5 w-5 inline-flex items-center justify-center"
-                          title="Thinking / Reasoning"
-                        >
-                          <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-thinking" /></svg>
-                        </span>
-                      )}
-                      {model.useCase.includes("vision") && (
-                        <span
-                          class="shrink-0 rounded border border-rose-400/30 bg-rose-400/10 p-0.5 text-rose-400 h-5 w-5 inline-flex items-center justify-center"
-                          title="Vision"
-                        >
-                          <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-vision" /></svg>
-                        </span>
-                      )}
-                      {model.useCase.includes("image") && (
-                        <span
-                          class="shrink-0 rounded border border-rose-400/30 bg-rose-400/10 p-0.5 text-rose-400 h-5 w-5 inline-flex items-center justify-center"
-                          title="Image generation"
-                        >
-                          <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-vision" /></svg>
-                        </span>
-                      )}
-                      {model.useCase.includes("video") && (
-                        <span
-                          class="shrink-0 rounded border border-orange-400/30 bg-orange-400/10 p-0.5 text-orange-400 h-5 w-5 inline-flex items-center justify-center"
-                          title="Video generation"
-                        >
-                          <svg class="h-3 w-3" aria-hidden="true"><use href="#ic-video" /></svg>
-                        </span>
-                      )}
-                      {model.license &&
-                        (() => {
-                          const tier = getLicenseTier(model.license)
-                          const colors =
-                            tier === "open"
-                              ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-400"
-                              : tier === "partial"
-                                ? "border-amber-400/30 bg-amber-400/10 text-amber-400"
-                                : "border-orange-400/30 bg-orange-400/10 text-orange-400"
-                          const hint =
-                            tier === "open"
-                              ? `${model.license} — Fully open, commercial use allowed`
-                              : tier === "partial"
-                                ? `${model.license} — Commercial with conditions`
-                                : `${model.license} — Restrictive license`
-                          return (
-                            <span
-                              data-license-link={`/license/${getLicenseSlug(model.license)}`}
-                              class={`hidden lg:inline-flex h-5 items-center gap-1 rounded border px-1.5 font-mono text-[11px] leading-none cursor-pointer transition-opacity hover:opacity-80 ${colors}`}
-                              title={hint}
-                            >
-                              <svg class="h-2.5 w-2.5 shrink-0" aria-hidden="true"><use href="#ic-license" /></svg>
-                              {model.license}
-                            </span>
-                          )
-                        })()}
-                    </span>
-                  </div>
-                  {model.releaseDate && (
-                    <span
-                      data-time-ago
-                      class="shrink-0 font-mono text-[11px] text-muted/60"
-                    >
-                      {timeAgo(model.releaseDate)}
-                    </span>
-                  )}
-                </div>
-                <p
-                  data-card-provider
-                  class="mt-0.5 font-mono text-[13px] text-muted"
-                >
-                  <span
-                    data-company-link={getCompanyHref(model.provider)}
-                    class="cursor-pointer transition-colors hover:text-accent hover:underline hover:decoration-accent/30 hover:underline-offset-2"
-                  >
-                    {model.provider}
-                  </span>{" "}
-                  · {model.params}
-                  {model.license && ` · ${model.license}`}
-                </p>
-                <p
-                  data-description
-                  class="mt-1 text-[13px] leading-snug text-secondary/60 italic"
-                >
-                  {model.description}
-                </p>
-              </div>
-              {
-                (() => {
-                  const { label, iconId } = getModelModality(model.useCase)
-                  return (
-                    <span
-                      data-model-type
-                      class="hidden items-center gap-1 font-mono text-[11px] text-muted"
-                    >
-                      <svg class="size-3 shrink-0" aria-hidden="true"><use href={`#${iconId}`} /></svg>
-                      {label}
-                    </span>
-                  )
-                })()
-              }
-              <div
-                data-card-stats
-                class="mt-3 flex items-center gap-3 font-mono text-[13px]"
-              >
-                {(() => {
-                  const aa = getAaBenchmark(model.id)
-                  if (!aa) return null
-                  return (
-                    <>
-                      <span
-                        data-aa-score
-                        class="inline-flex items-center gap-1 text-muted"
-                        data-tooltip={aaTooltip(aa)}
-                        tabindex="0"
-                        aria-label={`${aa.benchmarkName} score ${formatBenchmarkScore(aa)} ${aa.badge}${aa.preliminary ? ", preliminary" : ""}`}
-                      >
-                        <span class="text-secondary">
-                          {formatBenchmarkScore(aa)}
-                          {aa.preliminary && (
-                            <abbr
-                              title="Preliminary score"
-                              class="text-muted no-underline"
-                            >
-                              *
-                            </abbr>
-                          )}
-                        </span>{" "}
-                        {aa.badge}
-                      </span>
-                      <span data-aa-sep class="text-edge/40">
-                        ·
-                      </span>
-                    </>
-                  )
-                })()}
-                <span
-                  data-vram
-                  class="inline-flex items-center gap-1.5 text-muted"
-                >
-                  <span data-vram-size>
-                    <span data-vram-val class="text-secondary">
-                      {
-                        (
-                          model.quants.find((q) => q.name === "Q4_K_M") ||
-                          model.quants[0]
-                        ).vramGB
-                      }
-                    </span>
-                    <span data-vram-unit>GB</span>
-                  </span>
-                  <span
-                    data-mem-pct-pill
-                    class="hidden rounded-full px-1.5 py-px text-[11px] font-medium"
-                    data-mem-pct
-                  />
-                  <span
-                    data-mem-meter
-                    hidden
-                    role="meter"
-                    aria-valuemin="0"
-                    aria-valuemax="100"
-                  >
-                    <span data-mem-meter-fill></span>
-                  </span>
-                </span>
-                <span data-ctx-sep class="text-edge/40">
-                  ·
-                </span>
-                <span data-ctx class="text-muted">
-                  <span class="text-secondary">
-                    {model.contextLength >= 1024
-                      ? `${Math.round(model.contextLength / 1024)}K`
-                      : model.contextLength}
-                  </span>{" "}
-                  ctx
-                </span>
-                <span data-tok-sep class="text-edge/40">
-                  ·
-                </span>
-                <span data-tok-speed class="text-muted" />
-              </div>
-              <div
-                data-advanced
-                class="mt-3 hidden border-t border-edge/30 pt-3"
-              >
-                <div class="mb-2 flex flex-wrap gap-1">
-                  {model.quants.map((q, i) => (
-                    <button
-                      data-quant-btn={i}
-                      class={`quant-btn rounded px-1.5 py-0.5 text-xs font-mono transition-colors ${i === defaultQuantIndex(model) ? "border border-accent/30 bg-accent/10 text-accent" : "border border-transparent text-muted hover:text-secondary"}`}
-                    >
-                      {q.name}
-                    </button>
-                  ))}
-                </div>
-                <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-                  <div class="flex justify-between">
-                    <span class="text-muted">Released</span>
-                    <span class="font-mono text-secondary">
-                      {model.releaseDate}
-                    </span>
-                  </div>
-                  <div class="flex justify-between">
-                    <span class="text-muted">Architecture</span>
-                    <span class="font-mono text-secondary">
-                      {model.architecture === "moe" ? "MoE" : "Dense"}
-                    </span>
-                  </div>
-                  {model.activeParams && (
-                    <div class="flex justify-between">
-                      <span class="text-muted">Active</span>
-                      <span class="font-mono text-secondary">
-                        {model.activeParams}
-                      </span>
-                    </div>
-                  )}
-                  <div data-mem-pct-row class="flex justify-between">
-                    <span class="text-muted">Memory</span>
-                    <span data-mem-pct-detail class="font-mono text-secondary">
-                      —
-                    </span>
-                  </div>
-                </div>
-                <div class="mt-2 flex flex-wrap gap-1">
-                  {getModelUseCategories(model.useCase, model.paramsBillions).map((cat) => (
-                    <span class="rounded border border-edge/40 px-1.5 py-0.5 text-[11px] text-muted">
-                      {cat.label}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
-            <div
-              data-card-footer
-              class="mt-auto flex items-center justify-between px-4 pb-3"
-            >
-              <span
-                data-status-label
-                class="font-mono text-xs font-medium uppercase tracking-wider text-muted"
-              />
-              <span
-                data-score-num
-                class="font-mono text-xs text-muted/50"
-                data-tooltip="Score = speed (55%) + memory headroom (35%) + model quality bonus"
-                tabindex="0"
-              />
-            </div>
-          </article>
-        </a>
-      ))
-    }
+    {otherModels.map((model) => (
+      <ModelCard
+        model={model}
+        superseded={!isCurrentInLineage(model, models)}
+        downloads={hfStatsTyped[model.id]?.downloads || 0}
+        quantIndex={defaultQuantIndex(model)}
+      />
+    ))}
   </div>
 
   <!-- No results empty state -->
@@ -1425,7 +702,8 @@ function timeAgo(dateStr: string | null): string {
 
 <script>
   import {
-    detectHardware,
+    catalogHardware,
+    getBrowserHardware,
     evaluateModelComplete,
     getDisplayName,
     getHardwareOverrides,
@@ -1436,7 +714,6 @@ function timeAgo(dateStr: string | null): string {
     usesUnifiedMemory,
     RAM_OPTIONS,
     BW_OPTIONS,
-    GRADES as _GRADES,
   } from "@/lib/hardware"
   import type {
     HardwareInfo,
@@ -1458,10 +735,10 @@ function timeAgo(dateStr: string | null): string {
   import { deviceKeyToSlug, slugToDeviceKey } from "@/lib/device-slugs"
   import { resolveHardwareVendor, VENDOR_LOGO_META } from "@/lib/devices"
   import {
+    getModelUseCategories,
     matchesUseCategory,
     normalizeUseFilter,
   } from "@/lib/use-categories"
-  import { getCategoryPath } from "@/lib/seo-pages"
   import {
     getCompanyByProvider as resolveCompany,
     getCompanyHref as resolveCompanyHref,
@@ -1498,14 +775,6 @@ function timeAgo(dateStr: string | null): string {
     D: { letter: "D", label: "Barely runs", color: "var(--color-grade-d)" },
     F: { letter: "F", label: "Too heavy", color: "var(--color-cannot-run)" },
     "?": { letter: "?", label: "Unknown", color: "var(--color-muted)" },
-  }
-
-  const STATUS_COLORS: Record<ModelStatus, string> = {
-    "can-run": "var(--color-can-run)",
-    tight: "var(--color-maybe)",
-    "can-run-slow": "var(--color-offload)",
-    "cannot-run": "var(--color-cannot-run)",
-    unknown: "var(--color-muted)",
   }
 
   const COMPANY_LOGOS: Record<string, string> = {
@@ -1560,6 +829,12 @@ function timeAgo(dateStr: string | null): string {
   ]
 
   // ── URL / Query Param Helpers ─────────────────────────────
+
+  // Keep the category descriptions and FAQ text out of the browser bundle.
+  function getCategoryPath(filter: string): string {
+    const paths = JSON.parse($("#results")?.dataset.categoryPaths || "{}")
+    return Object.hasOwn(paths, filter) ? paths[filter] : "/models"
+  }
 
   function buildFilterQueryString(): URLSearchParams {
     const params = new URLSearchParams()
@@ -1679,6 +954,11 @@ function timeAgo(dateStr: string | null): string {
     detectedName: string,
     storedDevice: string | undefined,
   ) {
+    if (select.dataset.devicePicker === "ready") {
+      select.value = storedDevice || "auto"
+      enhanceDeviceSelect(select)
+      return
+    }
     select.innerHTML = ""
 
     const autoOpt = document.createElement("option")
@@ -1968,18 +1248,8 @@ function timeAgo(dateStr: string | null): string {
       return
     }
 
-    const deviceOverrides = getDeviceOverrides(deviceKey)
+    const deviceOverrides = previewOverrides(deviceKey)
     if (!deviceOverrides) return
-
-    const prev = getHardwareOverrides()
-    if (
-      prev.systemRAM !== undefined
-      && !deviceOverrides.isAppleSilicon
-      && !deviceOverrides.isMobile
-      && !deviceOverrides.isUnifiedMemory
-    ) {
-      deviceOverrides.systemRAM = prev.systemRAM
-    }
 
     saveHardwareOverrides(deviceOverrides)
     currentHW = applyOverrides(detectedHW, deviceOverrides)
@@ -2153,6 +1423,53 @@ function timeAgo(dateStr: string | null): string {
     return quants
   }
 
+  function mountAdvancedFields() {
+    const template = $<HTMLTemplateElement>("#advanced-fields")
+    if (!template) return
+    for (const { card, uses, params } of catalog) {
+      const data = card.dataset
+      const fields = template.content.cloneNode(true) as DocumentFragment
+      fields.querySelector("[data-release-label]")!.textContent = data.release || ""
+      fields.querySelector("[data-arch-label]")!.textContent = data.arch === "moe" ? "MoE" : "Dense"
+      const active = fields.querySelector("[data-active-value]")!
+      if (data.activeLabel) active.textContent = data.activeLabel
+      else active.parentElement?.remove()
+
+      const options = fields.querySelector("[data-quant-options]")!
+      data.quantNames?.split(",").forEach((name, index) => {
+        const button = document.createElement("button")
+        button.type = "button"
+        button.dataset.quantBtn = String(index)
+        button.textContent = name
+        button.className = "quant-btn rounded px-1.5 py-0.5 text-xs font-mono transition-colors border border-transparent text-muted hover:text-secondary aria-pressed:border-accent/30 aria-pressed:bg-accent/10 aria-pressed:text-accent"
+        button.setAttribute("aria-pressed", String(data.selectedQuant === String(index)))
+        options.append(button)
+      })
+
+      const labels = fields.querySelector("[data-use-labels]")!
+      for (const category of getModelUseCategories(uses, params)) {
+        const label = document.createElement("span")
+        label.className = "rounded border border-edge/40 px-1.5 py-0.5 text-[11px] text-muted"
+        label.textContent = category.label
+        labels.append(label)
+      }
+
+      card.querySelector("[data-card-body]")!.append(fields)
+      syncMemoryDetail(card)
+    }
+    template.remove()
+  }
+
+  function syncMemoryDetail(card: HTMLElement) {
+    const detail = card.querySelector<HTMLElement>("[data-mem-pct-detail]")
+    if (!detail) return
+    const pill = card.querySelector<HTMLElement>("[data-mem-pct-pill]")!
+    detail.textContent = pill.textContent || "—"
+    const level = card.querySelector<HTMLElement>("[data-mem-meter]")?.dataset.level
+    const color = level === "offload" ? "offload" : level === "over" ? "cannot-run" : level === "tight" ? "maybe" : "can-run"
+    detail.style.color = pill.textContent ? `var(--color-${color})` : ""
+  }
+
   function updateModelCard(
     card: HTMLElement,
     hw: HardwareInfo,
@@ -2184,10 +1501,7 @@ function timeAgo(dateStr: string | null): string {
 
     const scoreNumEl = card.querySelector<HTMLElement>("[data-score-num]")
     if (scoreNumEl) {
-      const den = document.createElement("span")
-      den.dataset.scoreDen = ""
-      den.textContent = "/100"
-      scoreNumEl.replaceChildren(document.createTextNode(String(score)), den)
+      scoreNumEl.textContent = String(score)
       scoreNumEl.style.color = gradeInfo.color
     }
 
@@ -2196,7 +1510,6 @@ function timeAgo(dateStr: string | null): string {
     const memPill = card.querySelector<HTMLElement>("[data-mem-pct-pill]")
     if (memPill) {
       if (memPct !== null) {
-        memPill.classList.remove("hidden")
         if (status === "can-run-slow") {
           memPill.textContent = `${memPct}% ↗ RAM`
           memPill.className =
@@ -2214,13 +1527,15 @@ function timeAgo(dateStr: string | null): string {
           memPill.className =
             "rounded-full bg-can-run/15 px-1.5 py-px text-[11px] font-medium text-can-run"
         }
+      } else {
+        memPill.classList.add("hidden")
+        memPill.textContent = ""
       }
     }
 
     const memMeter = card.querySelector<HTMLElement>("[data-mem-meter]")
-    const memFill = card.querySelector<HTMLElement>("[data-mem-meter-fill]")
     const vramEl = card.querySelector<HTMLElement>("[data-vram]")
-    if (memMeter && memFill) {
+    if (memMeter) {
       if (memPct !== null) {
         memMeter.hidden = false
         const level =
@@ -2256,22 +1571,7 @@ function timeAgo(dateStr: string | null): string {
         }
       }
     }
-    const memDetail = card.querySelector<HTMLElement>("[data-mem-pct-detail]")
-    if (memDetail) {
-      if (memPct !== null) {
-        if (status === "can-run-slow") {
-          memDetail.textContent = `${memPct}% ↗ RAM`
-          memDetail.style.color = "var(--color-offload)"
-        } else {
-          memDetail.textContent = `${memPct}%`
-          if (memPct > 100) memDetail.style.color = "var(--color-cannot-run)"
-          else if (memPct > 75) memDetail.style.color = "var(--color-maybe)"
-          else memDetail.style.color = "var(--color-can-run)"
-        }
-      } else {
-        memDetail.textContent = "—"
-      }
-    }
+    syncMemoryDetail(card)
 
     const tokEl = card.querySelector<HTMLElement>("[data-tok-speed]")
     if (tokEl) {
@@ -2301,23 +1601,16 @@ function timeAgo(dateStr: string | null): string {
       }
     }
 
-    const quantBtns = card.querySelectorAll<HTMLElement>("[data-quant-btn]")
-    quantBtns.forEach((btn, i) => {
-      if (i === quantIndex) {
-        btn.className =
-          "quant-btn rounded px-1.5 py-0.5 text-xs font-mono transition-colors border border-accent/30 bg-accent/10 text-accent"
-      } else {
-        btn.className =
-          "quant-btn rounded px-1.5 py-0.5 text-xs font-mono transition-colors border border-transparent text-muted hover:text-secondary"
-      }
-    })
-
-    const vramVal = card.querySelector<HTMLElement>("[data-vram-val]")
-    if (vramVal) vramVal.textContent = Number(vram).toFixed(1)
+    if (card.dataset.selectedQuant !== String(quantIndex)) {
+      card.querySelector('[data-quant-btn][aria-pressed="true"]')?.setAttribute("aria-pressed", "false")
+      card.querySelector(`[data-quant-btn="${quantIndex}"]`)?.setAttribute("aria-pressed", "true")
+      const vramVal = card.querySelector<HTMLElement>("[data-vram-val]")
+      if (vramVal) vramVal.textContent = vram.toFixed(1)
+      card.dataset.selectedQuant = String(quantIndex)
+    }
 
     card.dataset.status = status
     card.dataset.score = String(score)
-    card.dataset.selectedQuant = String(quantIndex)
   }
 
   function updateAllCards(hw: HardwareInfo) {
@@ -2325,12 +1618,13 @@ function timeAgo(dateStr: string | null): string {
       buildRecommendations()
       return
     }
-    $$("[data-model-id]").forEach((card) => {
+    for (const { card } of catalog) {
       const qi = parseInt(card.dataset.selectedQuant || "0")
       updateModelCard(card, hw, qi)
-    })
+    }
     updateSummary()
     sortAndAnimateCards()
+    if (hasGradeFilter()) applyFilters()
   }
 
   function updateSummary() {
@@ -2342,10 +1636,10 @@ function timeAgo(dateStr: string | null): string {
       D: 0,
       F: 0,
     }
-    $$("[data-model-id]").forEach((c) => {
-      const g = c.dataset.grade || "?"
+    for (const { card } of catalog) {
+      const g = card.dataset.grade || "?"
       if (g in counts) counts[g]++
-    })
+    }
     const total = Object.values(counts).reduce((sum, n) => sum + n, 0)
     const fit = counts.S + counts.A + counts.B
     const tight = counts.C + counts.D
@@ -2463,16 +1757,15 @@ function timeAgo(dateStr: string | null): string {
       if (!grid) continue
       const entries = (Array.from(grid.children) as HTMLElement[]).map(extractEntry)
       entries.sort(sortComparator)
-      const frag = document.createDocumentFragment()
-      for (const { link, card } of entries) {
+      const changed = entries.some(({ link }, index) => link !== grid.children[index])
+      for (const { card } of entries) {
         if (animIdx < 18) {
           card.style.animationDelay = `${animIdx * 20}ms`
           card.classList.add("fade-in")
         }
-        frag.appendChild(link)
         animIdx++
       }
-      grid.appendChild(frag)
+      if (changed) grid.replaceChildren(...entries.map(({ link }) => link))
     }
   }
 
@@ -2512,27 +1805,11 @@ function timeAgo(dateStr: string | null): string {
     ],
   }
 
-  interface RecModel {
-    id: string
-    name: string
-    href: string
-    uses: string[]
-    params: number
-    provider: string
-    arch: string
-    release: string
-    downloads: number
-    featured: boolean
-    thinking: boolean
-    tools: boolean
-    vision: boolean
-    grade: string
-    status: string
+  interface RecModel extends RecRawModel {
+    grade: Grade
+    status: ModelStatus
     score: number
     toks: number
-    vram: string
-    aa: number | null
-    aaLabel: string
   }
 
   interface RecRawModel {
@@ -2543,14 +1820,10 @@ function timeAgo(dateStr: string | null): string {
     activeParams: number
     memoryProfile: "autoregressive" | "diffusion"
     provider: string
-    arch: string
     release: string
     downloads: number
     featured: boolean
-    thinking: boolean
-    tools: boolean
     vramGB: number
-    aa: number | null
     aaLabel: string
   }
 
@@ -2575,73 +1848,18 @@ function timeAgo(dateStr: string | null): string {
   }
 
   function collectRecModels(): RecModel[] {
-    if (recRawModels.length > 0 && currentHW) {
-      return recRawModels.map((m): RecModel => {
-        const { status, toksPerSec, score, grade } = evaluateModelComplete(
-          m.vramGB,
-          currentHW,
-          m.params,
-          {
-            activeParamsBillions: m.activeParams,
-            memoryProfile: m.memoryProfile,
-          },
-        )
-        const toks = toksPerSec !== null && status !== "cannot-run" ? toksPerSec : 0
-        return {
-          id: m.id,
-          name: m.name,
-          href: `/model/${m.id}`,
-          uses: m.uses,
-          params: m.params,
-          provider: m.provider,
-          arch: m.arch,
-          release: m.release,
-          downloads: m.downloads,
-          featured: m.featured,
-          thinking: m.thinking,
-          tools: m.tools,
-          vision: m.uses.includes("vision"),
-          grade,
-          status,
-          score,
-          toks,
-          vram: Number(m.vramGB).toFixed(1),
-          aa: m.aa,
-          aaLabel: m.aaLabel,
-        }
-      })
-    }
-    return $$("#models-grid > a, #models-grid-rest > a")
-      .map((link): RecModel | null => {
-        const c = link.querySelector<HTMLElement>("[data-model-id]")
-        if (!c) return null
-        if (c.dataset.superseded === "true") return null
-        const tokEl = c.querySelector<HTMLElement>("[data-tok-speed]")
-        const uses = (c.dataset.uses || "").split(",").filter(Boolean)
-        return {
-          id: c.dataset.modelId || "",
-          name: c.dataset.modelName || "",
-          href: link.getAttribute("href") || "#",
-          uses,
-          params: parseFloat(c.dataset.params || "0"),
-          provider: c.dataset.provider || "",
-          arch: c.dataset.arch || "dense",
-          release: c.dataset.release || "",
-          downloads: parseInt(c.dataset.downloads || "0"),
-          featured: c.dataset.featured === "true",
-          thinking: c.dataset.thinking === "true",
-          tools: c.dataset.tools === "true",
-          vision: uses.includes("vision"),
-          grade: c.dataset.grade || "?",
-          status: c.dataset.status || "unknown",
-          score: parseInt(c.dataset.score || "0"),
-          toks: tokEl?.dataset.tok ? parseInt(tokEl.dataset.tok) : 0,
-          vram: c.querySelector("[data-vram-val]")?.textContent?.trim() || "",
-          aa: c.dataset.aa ? parseFloat(c.dataset.aa) : null,
-          aaLabel: c.dataset.aaLabel || "",
-        }
-      })
-      .filter((m): m is RecModel => m !== null)
+    return recRawModels.map((model) => {
+      const { status, toksPerSec, score, grade } = evaluateModelComplete(
+        model.vramGB,
+        currentHW,
+        model.params,
+        {
+          activeParamsBillions: model.activeParams,
+          memoryProfile: model.memoryProfile,
+        },
+      )
+      return { ...model, grade, status, score, toks: toksPerSec ?? 0 }
+    })
   }
 
   function monthsSince(release: string): number {
@@ -2683,7 +1901,7 @@ function timeAgo(dateStr: string | null): string {
   }
 
   function recCardHTML(m: RecModel): string {
-    const gi = GRADES[m.grade as Grade] || GRADES["?"]
+    const gi = GRADES[m.grade] || GRADES["?"]
     const toksLabel = m.toks > 0 ? `~${m.toks} tok/s` : "slow"
     const company = resolveCompany(m.provider)
     const companyHref = resolveCompanyHref(m.provider)
@@ -2691,9 +1909,9 @@ function timeAgo(dateStr: string | null): string {
       company
         ? `<span ${companyHref ? `data-company-link="${companyHref}"` : ""} data-company-preview="${m.provider}" class="rec-logo">${companyLogoMark(company)}</span>`
         : ""
-    const vram = m.vram ? `${m.vram} GB` : ""
+    const vram = `${m.vramGB.toFixed(1)} GB`
     const aa = m.aaLabel || ""
-    return `<a href="${m.href}" class="rec-card">
+    return `<a href="/model/${m.id}" class="rec-card">
       <span class="rec-grade" style="color:${gi.color}">${gi.letter}</span>
       <span class="rec-name">${companyLogoHTML}<span class="rec-name-text">${m.name}</span></span>
       <span class="rec-provider"><span ${companyHref ? `data-company-link="${companyHref}"` : ""}>${m.provider}</span></span>
@@ -2720,8 +1938,11 @@ function timeAgo(dateStr: string | null): string {
         if (m.status !== "can-run" && m.status !== "tight") return false
         return matchesUseCategory(m.uses, m.params, key)
       })
-      pool.sort((a, b) => recScore(b, key, usage) - recScore(a, key, usage))
-      const picks = pool.slice(0, 3)
+      const picks = pool
+        .map((model) => ({ model, rank: recScore(model, key, usage) }))
+        .sort((a, b) => b.rank - a.rank)
+        .slice(0, 3)
+        .map(({ model }) => model)
 
       const group = $(`[data-rec-group="${key}"]`)
       const container = group?.querySelector<HTMLElement>("[data-rec-cards]")
@@ -2746,8 +1967,6 @@ function timeAgo(dateStr: string | null): string {
       })
     }
 
-    const empty = $("#rec-empty")
-    if (empty) empty.classList.add("hidden")
     $("#recommendations")?.setAttribute("aria-busy", "false")
 
     const nameEl = $("#rec-device-name")
@@ -2777,19 +1996,6 @@ function timeAgo(dateStr: string | null): string {
     return path === "/models" || path.startsWith("/models/")
   }
 
-  function applyRecMode() {
-    const recs = $("#recommendations")
-    const browse = $("#browse-section")
-    const isRecs = recMode === "recs"
-    recs?.classList.toggle("hidden", !isRecs)
-    browse?.classList.toggle("hidden", isRecs)
-    $$("[data-mode-btn]").forEach((btn) => {
-      btn.classList.toggle("mode-tab-active", btn.dataset.modeBtn === recMode)
-    })
-    $("#summary-bar")?.classList.toggle("hidden", isRecs)
-    if (isRecs && currentHW) buildRecommendations()
-  }
-
   // ── Filters ────────────────────────────────────────────────
 
   let activeStatusFilter = "all"
@@ -2799,63 +2005,60 @@ function timeAgo(dateStr: string | null): string {
   let showPreviousVersions = false
   let searchQuery = ""
 
+  // Only grades and display order change when the user edits hardware.
+  // Read the static search fields once per catalog, outside the input handler.
+  function indexCards() {
+    return $$(".model-card").map((card) => {
+      const data = card.dataset
+      return {
+        card,
+        link: card.parentElement!,
+        name: (data.modelName ?? "").toLowerCase(),
+        provider: data.provider,
+        license: data.license,
+        isCommercial: data.commercial === "true",
+        isFeatured: data.featured === "true",
+        superseded: data.superseded === "true",
+        uses: data.uses?.split(",") ?? [],
+        params: Number(data.params),
+      }
+    })
+  }
+
+  let catalog: ReturnType<typeof indexCards> = []
+  document.addEventListener("astro:before-swap", () => { catalog = [] })
+
+  function hasGradeFilter() {
+    return ["can-run", "tight", "cannot-run"].includes(activeStatusFilter)
+  }
+
   function applyFilters() {
     const query = searchQuery.toLowerCase()
     let featuredVisible = 0
     let restVisible = 0
 
-    $$("#models-grid > a, #models-grid-rest > a").forEach((link) => {
-      const card = link.querySelector<HTMLElement>("[data-model-id]")
-      if (!card) return
-      const grade = card.dataset.grade || "?"
-      const uses = (card.dataset.uses || "").split(",").filter(Boolean)
-      const provider = card.dataset.provider || ""
-      const name = (card.dataset.modelName || "").toLowerCase()
-      const isFeatured = card.dataset.featured === "true"
-      const license = card.dataset.license || ""
-      const isCommercial = card.dataset.commercial === "true"
-      let show = true
+    for (const entry of catalog) {
+      const { card, link, name, provider, isFeatured, license, isCommercial } = entry
+      let show = query ? name.includes(query) : showPreviousVersions || !entry.superseded
 
-      if (query && !name.includes(query)) show = false
-      if (
-        !showPreviousVersions &&
-        !query &&
-        card.dataset.superseded === "true"
-      )
-        show = false
-      if (activeStatusFilter === "featured") {
-        if (!isFeatured) show = false
-      } else if (activeStatusFilter === "can-run") {
-        if (!["S", "A", "B"].includes(grade)) show = false
-      } else if (activeStatusFilter === "tight") {
-        if (!["C", "D"].includes(grade)) show = false
-      } else if (activeStatusFilter === "cannot-run") {
-        if (grade !== "F") show = false
-      }
-      if (
-        activeUseFilter !== "all" &&
-        !matchesUseCategory(uses, parseFloat(card.dataset.params || "0"), activeUseFilter)
-      )
-        show = false
-      if (activeProviderFilter !== "all" && provider !== activeProviderFilter)
-        show = false
-      if (activeLicenseFilter === "commercial" && !isCommercial) show = false
-      else if (activeLicenseFilter === "non-commercial" && isCommercial)
-        show = false
-      else if (
-        activeLicenseFilter !== "all" &&
-        activeLicenseFilter !== "commercial" &&
-        activeLicenseFilter !== "non-commercial" &&
-        license !== activeLicenseFilter
-      )
-        show = false
+      if (activeStatusFilter === "featured") show &&= isFeatured
+      else if (activeStatusFilter === "can-run") show &&= ["S", "A", "B"].includes(card.dataset.grade || "")
+      else if (activeStatusFilter === "tight") show &&= ["C", "D"].includes(card.dataset.grade || "")
+      else if (activeStatusFilter === "cannot-run") show &&= card.dataset.grade === "F"
 
-      link.style.display = show ? "" : "none"
+      if (activeUseFilter !== "all") show &&= matchesUseCategory(entry.uses, entry.params, activeUseFilter)
+      if (activeProviderFilter !== "all") show &&= provider === activeProviderFilter
+      if (activeLicenseFilter === "commercial") show &&= isCommercial
+      else if (activeLicenseFilter === "non-commercial") show &&= !isCommercial
+      else if (activeLicenseFilter !== "all") show &&= license === activeLicenseFilter
+
+      const display = show ? "" : "none"
+      if (link.style.display !== display) link.style.display = display
       if (show) {
         if (isFeatured) featuredVisible++
         else restVisible++
       }
-    })
+    }
 
     const totalVisible = featuredVisible + restVisible
     const divider = $("#rest-divider")
@@ -2973,6 +2176,8 @@ function timeAgo(dateStr: string | null): string {
         if (!card || !currentHW) return
         const qi = parseInt(btn.dataset.quantBtn || "0")
         updateModelCard(card, currentHW, qi)
+        updateSummary()
+        if (hasGradeFilter()) applyFilters()
         return
       }
       // Set view-transition-name only on the clicked card title to avoid 147 simultaneous layers.
@@ -3122,6 +2327,11 @@ function timeAgo(dateStr: string | null): string {
       if (!trigger.contains(related)) hide()
     })
 
+    document.addEventListener("astro:before-swap", () => {
+      hide()
+      popup?.remove()
+      popup = null
+    })
     window.addEventListener("scroll", hide, { passive: true })
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape") hide()
@@ -3130,34 +2340,30 @@ function timeAgo(dateStr: string | null): string {
 
   // ── Init ───────────────────────────────────────────────────
 
-  async function init() {
-    detectedHW = await detectHardware()
-
-    const main = document.getElementById("results")
-    const urlDeviceKey = main?.dataset.deviceKey
-
-    if (urlDeviceKey) {
-      const deviceOverrides = getDeviceOverrides(urlDeviceKey)
-      if (deviceOverrides) {
-        const prev = getHardwareOverrides()
-        if (
-          prev.systemRAM !== undefined
-          && !deviceOverrides.isAppleSilicon
-          && !deviceOverrides.isMobile
-          && !deviceOverrides.isUnifiedMemory
-        ) {
-          deviceOverrides.systemRAM = prev.systemRAM
-        }
-        pageOverrides = deviceOverrides
-      }
+  function previewOverrides(key: string) {
+    const overrides = getDeviceOverrides(key)
+    if (overrides && !overrides.isAppleSilicon && !overrides.isMobile && !overrides.isUnifiedMemory) {
+      const { systemRAM } = getHardwareOverrides()
+      if (systemRAM !== undefined) overrides.systemRAM = systemRAM
     }
+    return overrides
+  }
 
+  async function init(main: HTMLElement) {
+    if (!main.isConnected) return
+    const key = main.dataset.deviceKey
+    pageOverrides = key ? previewOverrides(key) : null
+    // Mobile GPU entries can omit RAM and still need the browser's estimate.
+    const hardware = pageOverrides?.ramGB && !pageOverrides.isMobile
+      ? catalogHardware(pageOverrides)
+      : await getBrowserHardware()
+    if (!main.isConnected) return
+    detectedHW = hardware
     currentHW = applyOverrides(detectedHW, pageOverrides ?? undefined)
     updateHardwarePanel(currentHW)
     // Yield to the main thread so the hardware bar paints before card/rec scoring.
     await new Promise<void>((resolve) => setTimeout(resolve, 0))
-    updateAllCards(currentHW)
-    if (recMode === "browse") applyFilters()
+    if (main.isConnected) updateAllCards(currentHW)
   }
 
   // ── Search ───────────────────────────────────────────────
@@ -3220,9 +2426,8 @@ function timeAgo(dateStr: string | null): string {
     const iconList = $("#view-icon-list")
     const label = $("#view-label")
 
-    $$("[data-advanced]").forEach((el) => {
-      el.classList.toggle("hidden", viewMode !== "advanced")
-    })
+    if (viewMode === "advanced") mountAdvancedFields()
+    $("#browse-section")?.classList.toggle("advanced-view", viewMode === "advanced")
 
     grids.forEach((grid) => {
       if (!grid) return
@@ -3233,9 +2438,6 @@ function timeAgo(dateStr: string | null): string {
         grid.classList.remove("grid-cols-1", "list-view")
         grid.classList.add("sm:grid-cols-2", "lg:grid-cols-3", "gap-3")
       }
-    })
-    $$(".model-card").forEach((card) => {
-      card.classList.toggle("list-mode", viewMode === "list")
     })
 
     if (iconSimple) iconSimple.classList.toggle("hidden", viewMode !== "simple")
@@ -3273,37 +2475,14 @@ function timeAgo(dateStr: string | null): string {
   function setupKeyboardNav() {
     if (keyboardNavWired) return
     keyboardNavWired = true
-    let focusedCardIndex = -1
-
-    function getVisibleLinks(): HTMLElement[] {
-      return $$("#models-grid > a, #models-grid-rest > a").filter(
-        (link) => link.style.display !== "none",
-      )
-    }
-
-    function focusCard(index: number) {
-      const links = getVisibleLinks()
-      if (index < 0 || index >= links.length) return
-      focusedCardIndex = index
-      links.forEach((link, i) => {
-        const card = link.querySelector<HTMLElement>("[data-model-id]")
-        if (card) {
-          if (i === index) {
-            card.classList.add("ring-1", "ring-accent/40")
-            link.scrollIntoView({ block: "nearest", behavior: "smooth" })
-          } else {
-            card.classList.remove("ring-1", "ring-accent/40")
-          }
-        }
-      })
-    }
+    let focused: HTMLElement | null = null
 
     function clearFocus() {
-      focusedCardIndex = -1
-      $$("[data-model-id]").forEach((card) => {
-        card.classList.remove("ring-1", "ring-accent/40")
-      })
+      focused?.classList.remove("ring-1", "ring-accent/40")
+      focused = null
     }
+
+    document.addEventListener("astro:before-swap", clearFocus)
 
     document.addEventListener("keydown", (e) => {
       if (!$("#models-grid")) return
@@ -3315,22 +2494,27 @@ function timeAgo(dateStr: string | null): string {
       )
         return
 
-      const links = getVisibleLinks()
-
       switch (e.key) {
         case "j":
+        case "k": {
           e.preventDefault()
-          focusCard(Math.min(focusedCardIndex + 1, links.length - 1))
+          const links = $$("#models-grid > a, #models-grid-rest > a").filter(
+            (link) => link.style.display !== "none",
+          )
+          const index = focused?.parentElement ? links.indexOf(focused.parentElement) : -1
+          const next = e.key === "j" ? Math.min(index + 1, links.length - 1) : Math.max(index - 1, 0)
+          clearFocus()
+          const link = links[next]
+          if (!link) return
+          focused = link.querySelector(".model-card")
+          focused?.classList.add("ring-1", "ring-accent/40")
+          link.scrollIntoView({ block: "nearest", behavior: "smooth" })
           break
-        case "k":
-          e.preventDefault()
-          focusCard(Math.max(focusedCardIndex - 1, 0))
-          break
+        }
         case "Enter":
-          if (focusedCardIndex >= 0 && focusedCardIndex < links.length) {
+          if (focused && focused.parentElement?.style.display !== "none") {
             e.preventDefault()
-            const link = links[focusedCardIndex] as HTMLAnchorElement
-            if (link.href) window.location.href = link.href
+            focused.parentElement?.click()
           }
           break
         case "Escape":
@@ -3364,17 +2548,8 @@ function timeAgo(dateStr: string | null): string {
       if (deviceMatch) {
         const key = slugToDeviceKey(deviceMatch[1])
         if (key && detectedHW) {
-          const deviceOverrides = getDeviceOverrides(key)
+          const deviceOverrides = previewOverrides(key)
           if (deviceOverrides) {
-            const prev = getHardwareOverrides()
-            if (
-              prev.systemRAM !== undefined
-              && !deviceOverrides.isAppleSilicon
-              && !deviceOverrides.isMobile
-              && !deviceOverrides.isUnifiedMemory
-            ) {
-              deviceOverrides.systemRAM = prev.systemRAM
-            }
             pageOverrides = deviceOverrides
             currentHW = applyOverrides(detectedHW, deviceOverrides)
             updateHardwarePanel(currentHW)
@@ -3519,8 +2694,8 @@ function timeAgo(dateStr: string | null): string {
     }
 
     function paintWords(visible: number) {
-      const total = wordEls.length
-      for (let i = 0; i < total; i++) {
+      const start = Math.max(0, Math.min(lastVisible, visible))
+      for (let i = start; i < Math.max(lastVisible, visible); i++) {
         wordEls[i].classList.toggle("is-on", i < visible)
       }
       placeCaret(visible)
@@ -3528,7 +2703,6 @@ function timeAgo(dateStr: string | null): string {
     }
 
     function resetWords() {
-      lastVisible = -1
       paintWords(0)
     }
 
@@ -3748,6 +2922,7 @@ function timeAgo(dateStr: string | null): string {
     } else {
       recRawModels = []
       recCompanyCounts = {}
+      catalog = indexCards()
       readFiltersFromURL()
       if (pageUse && pageUse !== "all") {
         activeUseFilter = pageUse
@@ -3760,7 +2935,7 @@ function timeAgo(dateStr: string | null): string {
       setupSort()
       setupViewToggle()
       setupKeyboardNav()
-      applyViewMode()
+      if (viewMode !== "list") applyViewMode()
       applyFilters()
     }
 
@@ -3770,14 +2945,13 @@ function timeAgo(dateStr: string | null): string {
     setupCompanyPreview()
     setupPopstate()
     setupSpeedPreview()
-    applyRecMode()
     // Defer WebGL/WebGPU hardware detection off the astro:page-load critical task.
-    setTimeout(() => { init() }, 0)
+    setTimeout(() => { init(resultsEl) }, 0)
   })
 </script>
 
-<style>
-  @keyframes fadeIn {
+<style is:global>
+  @keyframes modelFadeIn {
     from {
       opacity: 0;
       transform: translateY(4px);
@@ -3788,8 +2962,8 @@ function timeAgo(dateStr: string | null): string {
     }
   }
 
-  .fade-in {
-    animation: fadeIn 0.25s ease-out both;
+  #browse-section .fade-in {
+    animation: modelFadeIn 0.25s ease-out both;
   }
 
   #models-grid > a,
@@ -3813,7 +2987,9 @@ function timeAgo(dateStr: string | null): string {
   .model-card[data-status="cannot-run"]:hover {
     opacity: 0.55;
   }
+</style>
 
+<style>
   .mode-tab {
     transition:
       color 160ms var(--ease-out),
@@ -4222,7 +3398,7 @@ function timeAgo(dateStr: string | null): string {
     padding: 0.95rem 0.15rem;
     border-bottom: 1px solid var(--color-edge-subtle);
     text-decoration: none;
-    animation: fadeIn 280ms var(--ease-out) both;
+    animation: modelFadeIn 280ms var(--ease-out) both;
     transition:
       background-color 160ms var(--ease-out),
       transform 160ms var(--ease-out);
@@ -4532,9 +3708,19 @@ function timeAgo(dateStr: string | null): string {
     padding: 4px 8px;
     line-height: 1.6;
   }
+</style>
+
+<style is:global>
+  #browse-section:not(.advanced-view) [data-advanced] {
+    display: none;
+  }
+
+  #browse-section > .grid:not(.list-view) [data-score-num]::after {
+    content: "/100";
+  }
 
   /* List mode — one quiet row: name, memory, speed, score */
-  .model-card.list-mode {
+  .list-view .model-card {
     flex-direction: row;
     align-items: center;
     border-radius: 0;
@@ -4543,22 +3729,21 @@ function timeAgo(dateStr: string | null): string {
     border-bottom: 0;
   }
 
-  .model-card.list-mode [data-description],
-  .model-card.list-mode [data-advanced],
-  .model-card.list-mode [data-card-provider],
-  .model-card.list-mode [data-badges],
-  .model-card.list-mode [data-time-ago],
-  .model-card.list-mode [data-aa-score],
-  .model-card.list-mode [data-aa-sep],
-  .model-card.list-mode [data-ctx],
-  .model-card.list-mode [data-ctx-sep],
-  .model-card.list-mode [data-tok-sep],
-  .model-card.list-mode [data-status-label],
-  .model-card.list-mode [data-score-den] {
+  .list-view .model-card [data-description],
+  .list-view .model-card [data-advanced],
+  .list-view .model-card [data-card-provider],
+  .list-view .model-card [data-badges],
+  .list-view .model-card [data-time-ago],
+  .list-view .model-card [data-aa-score],
+  .list-view .model-card [data-aa-sep],
+  .list-view .model-card [data-ctx],
+  .list-view .model-card [data-ctx-sep],
+  .list-view .model-card [data-tok-sep],
+  .list-view .model-card [data-status-label] {
     display: none !important;
   }
 
-  .model-card.list-mode [data-card-body] {
+  .list-view .model-card [data-card-body] {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 4.5rem 6.75rem 7.25rem;
     align-items: center;
@@ -4568,44 +3753,44 @@ function timeAgo(dateStr: string | null): string {
     min-width: 0;
   }
 
-  .model-card.list-mode [data-model-type] {
+  .list-view .model-card [data-model-type] {
     display: inline-flex !important;
     justify-self: start;
     letter-spacing: 0.01em;
   }
 
-  .model-card.list-mode [data-license-icon] {
+  .list-view .model-card [data-license-icon] {
     display: inline-flex !important;
   }
 
-  .model-card.list-mode [data-license-icon]:focus {
+  .list-view .model-card [data-license-icon]:focus {
     outline: none;
   }
 
-  .model-card.list-mode [data-license-icon]:focus-visible {
+  .list-view .model-card [data-license-icon]:focus-visible {
     border-radius: 4px;
     outline: 2px solid color-mix(in srgb, var(--color-accent) 70%, transparent);
     outline-offset: 2px;
   }
 
-  .model-card.list-mode [data-card-top] {
+  .list-view .model-card [data-card-top] {
     min-width: 0;
   }
 
-  .model-card.list-mode [data-card-top] > div {
+  .list-view .model-card [data-card-top] > div {
     justify-content: flex-start;
   }
 
-  .model-card.list-mode h3 {
+  .list-view .model-card h3 {
     font-size: 0.9375rem;
   }
 
-  .model-card.list-mode [data-card-stats] {
+  .list-view .model-card [data-card-stats] {
     display: contents;
   }
 
-  .model-card.list-mode [data-vram],
-  .model-card.list-mode [data-tok-speed] {
+  .list-view .model-card [data-vram],
+  .list-view .model-card [data-tok-speed] {
     box-sizing: border-box;
     margin-top: 0;
     justify-self: stretch;
@@ -4615,7 +3800,7 @@ function timeAgo(dateStr: string | null): string {
     font-variant-numeric: tabular-nums;
   }
 
-  .model-card.list-mode [data-vram] {
+  .list-view .model-card [data-vram] {
     display: flex;
     flex-direction: column;
     align-items: flex-end;
@@ -4623,36 +3808,36 @@ function timeAgo(dateStr: string | null): string {
     line-height: 1.15;
   }
 
-  .model-card.list-mode [data-vram][data-tooltip] {
+  .list-view .model-card [data-vram][data-tooltip] {
     cursor: help;
   }
 
-  .model-card.list-mode [data-vram]:focus {
+  .list-view .model-card [data-vram]:focus {
     outline: none;
   }
 
-  .model-card.list-mode [data-vram]:focus-visible {
+  .list-view .model-card [data-vram]:focus-visible {
     border-radius: 2px;
     outline: 2px solid color-mix(in srgb, var(--color-accent) 70%, transparent);
     outline-offset: 2px;
   }
 
-  .model-card.list-mode [data-vram-size] {
+  .list-view .model-card [data-vram-size] {
     display: inline-flex;
     align-items: baseline;
     gap: 0.3em;
   }
 
-  .model-card.list-mode [data-tok-speed] {
+  .list-view .model-card [data-tok-speed] {
     display: block;
     text-align: right;
   }
 
-  .model-card.list-mode [data-mem-pct-pill] {
+  .list-view .model-card [data-mem-pct-pill] {
     display: none !important;
   }
 
-  .model-card.list-mode [data-mem-meter]:not([hidden]) {
+  .list-view .model-card [data-mem-meter]:not([hidden]) {
     display: block;
     width: 100%;
   }
@@ -4698,56 +3883,57 @@ function timeAgo(dateStr: string | null): string {
   }
 
   @media (prefers-reduced-motion: reduce) {
+    #browse-section .fade-in,
     [data-mem-meter-fill],
     .grade-meter > span,
-    .rec-list :global(.rec-card),
-    .rec-list :global(.rec-skel-bar),
+    .rec-list .rec-card,
+    .rec-list .rec-skel-bar,
     .mode-tab {
       transition: none;
       animation: none;
     }
   }
 
-  .model-card.list-mode [data-card-footer] {
+  .list-view .model-card [data-card-footer] {
     margin-top: 0;
     padding: 0 1.25rem 0 0;
     min-width: 2.5rem;
     justify-content: flex-end;
   }
 
-  .model-card.list-mode [data-score-num] {
+  .list-view .model-card [data-score-num] {
     font-size: 0.875rem;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
   }
 
   @media (max-width: 639px) {
-    .model-card.list-mode [data-tok-speed] {
+    .list-view .model-card [data-tok-speed] {
       display: none !important;
     }
 
-    .model-card.list-mode [data-card-body] {
+    .list-view .model-card [data-card-body] {
       grid-template-columns: minmax(0, 1fr) 4.5rem 6.5rem;
       column-gap: 1rem;
       padding: 0.625rem 1rem;
     }
 
-    .model-card.list-mode [data-card-footer] {
+    .list-view .model-card [data-card-footer] {
       padding-right: 1rem;
     }
   }
 
   @media (max-width: 479px) {
-    .model-card.list-mode [data-vram] {
+    .list-view .model-card [data-vram] {
       display: none !important;
     }
 
-    .model-card.list-mode [data-card-body] {
+    .list-view .model-card [data-card-body] {
       grid-template-columns: minmax(0, 1fr) 4.5rem;
       padding: 0.6rem 0.875rem;
     }
 
-    .model-card.list-mode [data-card-footer] {
+    .list-view .model-card [data-card-footer] {
       padding-right: 0.75rem;
     }
   }
@@ -4763,31 +3949,31 @@ function timeAgo(dateStr: string | null): string {
 
   /* ── Tok/s Hover Preview ─────────────────────────── */
 
-  [data-aa-score] {
+  #browse-section [data-aa-score] {
     cursor: help;
     border-bottom: 1px dotted color-mix(in srgb, currentColor 42%, transparent);
   }
 
-  [data-tok-speed][data-tok] {
+  :where(#browse-section) [data-tok-speed][data-tok] {
     cursor: help;
     border-bottom: 1px dotted color-mix(in srgb, currentColor 42%, transparent);
   }
 
-  .model-card.list-mode [data-tok-speed][data-tok] {
+  .list-view .model-card [data-tok-speed][data-tok] {
     border-bottom-color: transparent;
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .model-card.list-mode [data-tok-speed][data-tok]:hover {
+    .list-view .model-card [data-tok-speed][data-tok]:hover {
       border-bottom-color: color-mix(in srgb, currentColor 42%, transparent);
     }
   }
 
-  [data-tok-speed][data-tok]:focus {
+  :where(#browse-section) [data-tok-speed][data-tok]:focus {
     outline: none;
   }
 
-  [data-tok-speed][data-tok]:focus-visible {
+  :where(#browse-section) [data-tok-speed][data-tok]:focus-visible {
     border-radius: 2px;
     outline: 2px solid color-mix(in srgb, var(--color-accent) 70%, transparent);
     outline-offset: 2px;

@@ -3,7 +3,7 @@
   "type": "module",
   "version": "0.0.1",
   "private": true,
-  "packageManager": "pnpm@11.22.0",
+  "packageManager": "pnpm@12.29.0",
   "scripts": {
     "dev": "pnpm packages:build && astro dev",
     "build": "pnpm packages:build && astro build",
@@ -20,28 +20,29 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@astrojs/cloudflare": "15.0.0-beta.6",
-    "@astrojs/sitemap": "3.7.6",
+    "@astrojs/cloudflare": "15.0.0",
+    "@astrojs/sitemap": "3.7.8",
     "@canirun/compatibility": "workspace:*",
     "@canirun/models": "workspace:*",
+    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/geist-mono": "5.3.1",
     "@huggingface/transformers": "4.3.2",
     "@resvg/resvg-js": "2.6.2",
     "@tailwindcss/vite": "4.3.5",
-    "@zumer/snapdom": "3.8.3",
-    "astro": "7.4.13",
+    "@zumer/snapdom": "3.10.0",
+    "astro": "7.5.1",
     "comlink": "4.4.2",
     "pdfjs-dist": "6.5.438",
-    "satori": "0.63.2",
+    "satori": "0.64.3",
     "sharp": "0.35.6",
     "tailwindcss": "4.3.5"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^2.0.1",
+    "@cloudflare/vite-plugin": "^2.0.3",
     "@webgpu/types": "0.1.74",
-    "cf": "^1.0.0",
+    "cf": "^1.1.0",
     "tsx": "4.23.15",
     "typescript": "7.0.2",
-    "vitest": "5.1.2",
-    "wrangler": "4.169.1"
+    "vitest": "5.1.2"
   }
 }

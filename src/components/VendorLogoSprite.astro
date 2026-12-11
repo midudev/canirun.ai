@@ -24,9 +24,14 @@ const ALL_RAW: Record<DeviceVendor, string> = {
   raspberry: rawRaspberry,
 }
 
+interface Props {
+  vendors?: DeviceVendor[]
+}
+
+const { vendors } = Astro.props
+const keys = vendors ? [...new Set(vendors)] : Object.keys(ALL_RAW) as DeviceVendor[]
 const symbols =
-  (Object.entries(ALL_RAW) as [DeviceVendor, string][])
-    .map(([key, raw]) => svgToSymbol(`vl-${key}`, raw))
+  keys.map((key) => svgToSymbol(`vl-${key}`, ALL_RAW[key]))
     .join("") + svgToSymbol("icon-star", rawStar)
 ---
 

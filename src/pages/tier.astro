@@ -211,7 +211,7 @@ const description = "See which open models your machine can run, ranked S to F. 
 </Layout>
 
 <script>
-  import { detectHardware, evaluateModelComplete, cleanGPUName, getDisplayName, getHardwareOverrides, saveHardwareOverrides, applyOverrides, getDeviceOverrides, bandwidthIsLocked, usesUnifiedMemory, RAM_OPTIONS, BW_OPTIONS, GRADES } from "@/lib/hardware";
+  import { getBrowserHardware, evaluateModelComplete, cleanGPUName, getDisplayName, getHardwareOverrides, saveHardwareOverrides, applyOverrides, getDeviceOverrides, bandwidthIsLocked, usesUnifiedMemory, RAM_OPTIONS, BW_OPTIONS, GRADES } from "@/lib/hardware";
   import type { HardwareInfo, HardwareOverrides } from "@/lib/hardware";
   import { fitSelectWidth, populateSelect, populateCountSelect, appendDeviceOptgroups, setSelectEnabled, openCustomNumberInput, CUSTOM_SELECT_VALUE } from "@/lib/hardware-ui";
   import { enhanceDeviceSelect } from "@/lib/device-picker";
@@ -661,8 +661,11 @@ const description = "See which open models your machine can run, ranked S to F. 
   }
 
   async function init() {
-    modelsData = JSON.parse(document.getElementById("models-data")!.textContent || "[]");
-    detectedHW = await detectHardware();
+    const data = document.getElementById("models-data")!;
+    modelsData = JSON.parse(data.textContent || "[]");
+    const hardware = await getBrowserHardware();
+    if (!data.isConnected) return;
+    detectedHW = hardware;
     currentHW = applyOverrides(detectedHW);
 
     updateHardwareBar(currentHW);

@@ -145,12 +145,14 @@ export function enhanceDeviceSelect(
       list.append(buildGroup("Favorites", favoriteEntries, favoriteSet))
     }
 
-    const seen = new Set<string>()
+    const groups = new Map<string, Entry[]>()
     for (const entry of matching) {
-      if (seen.has(entry.group)) continue
-      seen.add(entry.group)
-      const items = matching.filter((item) => item.group === entry.group)
-      list.append(buildGroup(entry.group, items, favoriteSet))
+      const group = groups.get(entry.group)
+      if (group) group.push(entry)
+      else groups.set(entry.group, [entry])
+    }
+    for (const [label, items] of groups) {
+      list.append(buildGroup(label, items, favoriteSet))
     }
 
     empty.hidden = matching.length > 0
@@ -210,8 +212,16 @@ export function enhanceDeviceSelect(
     return fragment
   }
 
+  let listeners: AbortController | undefined
+
   function open() {
     if (select.disabled) return
+    // Closed pickers need no document listeners or copies of the device list.
+    listeners = new AbortController()
+    const { signal } = listeners
+    document.addEventListener("pointerdown", onPointerDown, { signal })
+    document.addEventListener("astro:before-swap", () => close(), { signal })
+    window.addEventListener(DEVICE_FAVORITES_EVENT, renderList, { signal })
     panel.hidden = false
     trigger.setAttribute("aria-expanded", "true")
     search.value = ""
@@ -228,7 +238,9 @@ export function enhanceDeviceSelect(
 
   function close(restoreFocus = false) {
     if (panel.hidden) return
+    listeners?.abort()
     panel.hidden = true
+    list.replaceChildren()
     trigger.setAttribute("aria-expanded", "false")
     if (restoreFocus) trigger.focus()
   }
@@ -256,6 +268,8 @@ export function enhanceDeviceSelect(
   search.addEventListener("input", renderList)
 
   panel.addEventListener("click", (event) => {
+    // Removing the option on close must not trigger the enclosing GPU tile.
+    event.stopPropagation()
     const target = event.target as HTMLElement | null
     const star = target?.closest<HTMLElement>(".device-picker-favorite")
     if (star?.dataset.value) {
@@ -288,25 +302,9 @@ export function enhanceDeviceSelect(
     if (next instanceof Element && !wrapper.contains(next)) close()
   })
 
-  // Sidebars re-render by replacing their markup, so these page-level listeners
-  // detach themselves once their wrapper is gone.
-  const onPointerDown = (event: PointerEvent) => {
-    if (!wrapper.isConnected) {
-      document.removeEventListener("pointerdown", onPointerDown)
-      return
-    }
-    if (!wrapper.contains(event.target as Node)) close()
+  function onPointerDown(event: PointerEvent) {
+    if (!wrapper.isConnected || !wrapper.contains(event.target as Node)) close()
   }
-  document.addEventListener("pointerdown", onPointerDown)
-
-  const onFavoritesChange = () => {
-    if (!wrapper.isConnected) {
-      window.removeEventListener(DEVICE_FAVORITES_EVENT, onFavoritesChange)
-      return
-    }
-    if (!panel.hidden) renderList()
-  }
-  window.addEventListener(DEVICE_FAVORITES_EVENT, onFavoritesChange)
 
   select.addEventListener("device-picker:refresh", () => {
     syncTrigger()

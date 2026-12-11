@@ -10,7 +10,7 @@ allowBuilds:
   workerd: true
 
 minimumReleaseAgeExclude:
-  - astro@7.2.3
+  - astro@7.2.3 || 7.5.1
   - tsx@4.23.12
   - '@cloudflare/build-output-utils@1.0.0'
   - '@cloudflare/config@1.0.0'
@@ -18,3 +18,12 @@ minimumReleaseAgeExclude:
   - '@cloudflare/vite-plugin@2.0.1'
   - cf@1.0.0
   - miniflare@5.20261207.0 || 5.20261207.1
+  - '@astrojs/cloudflare@15.0.0'
+  - '@astrojs/vite-plugin-astro@0.1.6'
+  - '@astrojs/sitemap@3.7.8'
+
+# Upstream still pins the previous major of these transitive dependencies.
+overrides:
+  'cmake-js@8>tar': '8.1.7'
+  'css-select@6>css-what': '8.1.0'
+  'svgo@4>css-what': '8.1.0'

@@ -37,6 +37,7 @@ export function initDeviceFavoritesList(options: Options): DeviceFavoritesList |
   if (!section || !list || !count || !empty || !clear) return null
 
   let favorites = readDeviceFavorites()
+  const byKey = new Map(cards.map((card) => [card.dataset.key, card]))
 
   function syncButtons() {
     const active = new Set(favorites)
@@ -44,6 +45,7 @@ export function initDeviceFavoritesList(options: Options): DeviceFavoritesList |
       const key = button.closest<HTMLElement>(".device-card")?.dataset.key
       if (!key) continue
       const isFavorite = active.has(key)
+      if (button.getAttribute("aria-pressed") === String(isFavorite)) continue
       const name = button.dataset.label ?? "this device"
       button.setAttribute("aria-pressed", String(isFavorite))
       button.setAttribute(
@@ -57,7 +59,7 @@ export function initDeviceFavoritesList(options: Options): DeviceFavoritesList |
     list!.replaceChildren()
     let rendered = 0
     for (const key of favorites) {
-      const source = cards.find((card) => card.dataset.key === key)
+      const source = byKey.get(key)
       if (!source) continue
       const clone = source.cloneNode(true) as HTMLElement
       clone.hidden = false
@@ -75,26 +77,23 @@ export function initDeviceFavoritesList(options: Options): DeviceFavoritesList |
     event.preventDefault()
     const key = button.closest<HTMLElement>(".device-card")?.dataset.key
     if (!key) return
-    favorites = toggleDeviceFavorite(key)
-    render()
-    onChange()
+    toggleDeviceFavorite(key)
   })
 
-  clear.addEventListener("click", () => {
-    clearDeviceFavorites()
-    favorites = []
-    render()
-    onChange()
-  })
+  clear.addEventListener("click", clearDeviceFavorites)
 
-  // A hardware picker elsewhere on the page can change the same list.
-  window.addEventListener(DEVICE_FAVORITES_EVENT, (event) => {
+  // Both the shelf and the hardware picker dispatch the same change event.
+  function onFavoritesChange(event: Event) {
     const next = (event as CustomEvent<string[]>).detail
     if (!Array.isArray(next) || next.join(" ") === favorites.join(" ")) return
     favorites = next
     render()
     onChange()
-  })
+  }
+  window.addEventListener(DEVICE_FAVORITES_EVENT, onFavoritesChange)
+  document.addEventListener("astro:before-swap", () => {
+    window.removeEventListener(DEVICE_FAVORITES_EVENT, onFavoritesChange)
+  }, { once: true })
 
   render()
 

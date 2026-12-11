@@ -31,9 +31,6 @@ const LATIN_UNICODE_RANGE = [
 // https://astro.build/config
 export default defineConfig({
   site: 'https://canirun.ai',
-  build: {
-    inlineStylesheets: 'always',
-  },
   adapter: cloudflare({
     // OG images (satori + resvg + sharp) are prerendered at build time and need native Node modules.
     prerenderEnvironment: 'node',
@@ -52,11 +49,11 @@ export default defineConfig({
       unicodeRange: LATIN_UNICODE_RANGE,
       options: {
         variants: [
-          { weight: 300, style: 'normal', src: ['./src/assets/fonts/Geist-Light.woff2'] },
-          { weight: 400, style: 'normal', src: ['./src/assets/fonts/Geist-Regular.woff2'] },
-          { weight: 500, style: 'normal', src: ['./src/assets/fonts/Geist-Medium.woff2'] },
-          { weight: 600, style: 'normal', src: ['./src/assets/fonts/Geist-SemiBold.woff2'] },
-          { weight: 700, style: 'normal', src: ['./src/assets/fonts/Geist-Bold.woff2'] },
+          {
+            weight: '100 900',
+            style: 'normal',
+            src: ['@fontsource-variable/geist/files/geist-latin-wght-normal.woff2'],
+          },
         ],
       },
     },
@@ -69,8 +66,11 @@ export default defineConfig({
       unicodeRange: LATIN_UNICODE_RANGE,
       options: {
         variants: [
-          { weight: 400, style: 'normal', src: ['./src/assets/fonts/GeistMono-Regular.woff2'] },
-          { weight: 500, style: 'normal', src: ['./src/assets/fonts/GeistMono-Medium.woff2'] },
+          {
+            weight: '100 900',
+            style: 'normal',
+            src: ['@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2'],
+          },
         ],
       },
     },

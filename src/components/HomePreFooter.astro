@@ -220,7 +220,7 @@ const gradeScale = [
 ]
 ---
 
-<div class:list={className}>
+<div class:list={["home-guides", className]}>
   <script
     type="application/ld+json"
     set:html={JSON.stringify({
@@ -311,7 +311,7 @@ const gradeScale = [
                 {index === 1 &&
                   exampleDevices.map((device) => (
                     <a href={device.href} class="step-chip step-chip-link">
-                      <VendorLogo vendor={device.vendor} class="size-4 rounded-sm border-0 bg-transparent" />
+                      <VendorLogo sprite vendor={device.vendor} class="size-4 rounded-sm border-0 bg-transparent" />
                       {device.name}
                       {device.memory && <span class="text-muted">{device.memory}</span>}
                     </a>
@@ -394,7 +394,7 @@ const gradeScale = [
                     href={tier.example.href}
                     class="inline-flex items-center gap-2 font-mono text-[13px] text-primary transition-colors hover:text-accent"
                   >
-                    <VendorLogo vendor={tier.example.vendor} class="size-5 rounded" />
+                    <VendorLogo sprite vendor={tier.example.vendor} class="size-5 rounded" />
                     <span class="underline decoration-edge underline-offset-2">
                       {tier.example.label}
                     </span>
@@ -429,7 +429,7 @@ const gradeScale = [
                 href={device.href}
                 class="group flex min-h-14 items-center gap-3 rounded-xl border border-edge/70 bg-surface-card px-3 py-3 transition-colors hover:border-accent/30 hover:bg-surface-hover"
               >
-                <VendorLogo vendor={device.vendor} class="size-8 rounded-md" />
+                <VendorLogo sprite vendor={device.vendor} class="size-8 rounded-md" />
                 <span class="min-w-0">
                   <span class="block truncate text-sm font-medium text-primary transition-colors group-hover:text-accent">
                     {device.name}
@@ -599,6 +599,11 @@ const gradeScale = [
 </div>
 
 <style>
+  .home-guides > :is(section, div) {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 24rem;
+  }
+
   .step-chip {
     display: inline-flex;
     align-items: center;

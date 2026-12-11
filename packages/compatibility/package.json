@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Browser compatibility checks for local AI models in CanIRun.ai",
   "type": "module",
-  "packageManager": "pnpm@11.22.0",
+  "packageManager": "pnpm@12.29.0",
   "sideEffects": false,
   "homepage": "https://canirun.ai",
   "repository": {

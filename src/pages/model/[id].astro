@@ -54,7 +54,9 @@ const successor = getLineageSuccessor(model, models)
 const aa = getAaBenchmark(model.id)
 const rawReadme = (ollamaReadmes as Record<string, string>)[model.id] || null
 const readme = rawReadme
-  ? rawReadme.replace(/<(\/?)h1(\b[^>]*)>/gi, "<$1h3$2>")
+  ? rawReadme
+      .replace(/<img\b/gi, '<img loading="lazy" decoding="async"')
+      .replace(/<(\/?)h1(\b[^>]*)>/gi, "<$1h3$2>")
   : null
 const company = getCompanyByProvider(model.provider)
 const companyHref = getCompanyHref(model.provider)
@@ -438,7 +440,7 @@ const modelFaqs = [
                   <th scope="col" class="px-4 py-2.5">Bits</th>
                   <th scope="col" class="px-4 py-2.5">VRAM</th>
                   <th scope="col" class="px-4 py-2.5">Quality</th>
-                  <th scope="col" class="px-4 py-2.5">Status</th>
+                  <th scope="col" class="px-4 py-2.5 sm:w-[38%] sm:min-w-[13rem]">Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -484,7 +486,7 @@ const modelFaqs = [
         {readme && (
           <section class="mb-8">
             <h2 class="mb-4 font-pixel text-sm text-muted">About this model</h2>
-            <div class="model-readme rounded-lg border border-edge bg-surface-card/30 p-5 sm:p-6" set:html={readme} />
+            <div class="model-readme overflow-x-auto rounded-lg border border-edge bg-surface-card/30 p-5 sm:p-6" set:html={readme} />
           </section>
         )}
       </div>
@@ -501,7 +503,7 @@ const modelFaqs = [
           </h2>
           <div
             id="hw-compat"
-            class="space-y-2 font-mono text-[13px]"
+            class="min-h-[164px] space-y-2 font-mono text-[13px]"
             data-params={model.paramsBillions}
             data-active-params={getActiveParamsBillions(model)}
             data-memory-profile={model.memoryProfile ?? "autoregressive"}
@@ -841,7 +843,7 @@ const modelFaqs = [
 
 <script>
   import {
-    detectHardware,
+    getBrowserHardware,
     evaluateModelComplete,
     cleanGPUName,
     getDisplayName,
@@ -925,39 +927,32 @@ const modelFaqs = [
       return html
     }
 
+    const quants = Array.from(document.querySelectorAll<HTMLElement>("[data-quant-row]"), (row) => ({
+      name: row.dataset.quantName || "",
+      bits: Number(row.dataset.quantBits),
+      vram: Number(row.dataset.vram),
+      statusEl: row.querySelector<HTMLElement>("[data-quant-status]")!,
+    }))
+
+    // Score each quant once per hardware change. The table, recommendation
+    // and sidebar must all reflect the same evaluation.
     function updateQuantRows(hw: HardwareInfo) {
-      const rows = document.querySelectorAll<HTMLElement>("[data-quant-row]")
-      rows.forEach((row) => {
-        const vram = parseFloat(row.dataset.vram || "0")
-        const { toksPerSec, grade } = evaluateModelComplete(vram, hw, paramsBillions, evaluationOptions)
-        const info = GRADES[grade]
-        const statusEl = row.querySelector("[data-quant-status]") as HTMLElement
-        if (statusEl) {
-          statusEl.textContent = `${info.label}${toksPerSec ? ` · ~${toksPerSec} t/s` : ""}`
-          statusEl.style.color = info.color
-        }
+      const evaluated = quants.map((quant) => {
+        const result = evaluateModelComplete(quant.vram, hw, paramsBillions, evaluationOptions)
+        const info = GRADES[result.grade]
+        const speed = result.toksPerSec ? ` · ~${result.toksPerSec} t/s` : ""
+        quant.statusEl.textContent = info.label + speed
+        quant.statusEl.style.color = info.color
+        return { ...quant, ...result }
       })
-    }
-
-    function getRecommendedQuant(hw: HardwareInfo): string | null {
-      const candidates = Array.from(document.querySelectorAll<HTMLElement>("[data-quant-row]"))
-        .map((row) => ({
-          name: row.dataset.quantName || "",
-          bits: parseFloat(row.dataset.quantBits || "0"),
-          vram: parseFloat(row.dataset.vram || "0"),
-        }))
-        .filter((quant) => quant.name && quant.vram > 0)
-        .sort((a, b) => b.bits - a.bits)
-
-      let comfortable: string | null = null
-      let tight: string | null = null
-      for (const quant of candidates) {
-        const { status } = evaluateModelComplete(quant.vram, hw, paramsBillions, evaluationOptions)
-        if (status === "can-run" && !comfortable) comfortable = quant.name
-        if ((status === "tight" || status === "can-run-slow") && !tight) tight = quant.name
-      }
-
-      return comfortable ?? tight ?? candidates[candidates.length - 1]?.name ?? null
+      const defaultQuant = evaluated.find((q) => q.name === "Q4_K_M") ?? evaluated[0]
+      evaluated.sort((a, b) => b.bits - a.bits)
+      const recommended = evaluated.find((q) => q.status === "can-run")
+        ?? evaluated.find((q) => q.status === "tight" || q.status === "can-run-slow")
+        ?? evaluated.at(-1)
+      const label = document.getElementById("runai-recommended-quant")
+      if (label) label.textContent = recommended?.name ?? "selected automatically"
+      return defaultQuant
     }
 
     function buildDeviceSelectHTML(detectedName: string, storedDevice: string | undefined): string {
@@ -983,19 +978,8 @@ const modelFaqs = [
     function renderSidebar(hw: HardwareInfo) {
       const overrides = getHardwareOverrides()
 
-      // Models with real GGUF sizes list fewer quants, so Q4_K_M is not always the third row.
-      const rows = Array.from(document.querySelectorAll<HTMLElement>("[data-quant-row]"))
-      const defaultRow = rows.find((row) => row.dataset.quantName === "Q4_K_M") ?? rows[0]
-      const defaultVram = parseFloat(defaultRow?.dataset.vram || "0")
-      const defaultQuantName = defaultRow?.dataset.quantName || "Q4_K_M"
-
-      const { grade, toksPerSec: toks } = evaluateModelComplete(defaultVram, hw, paramsBillions, evaluationOptions)
+      const { name: defaultQuantName, grade, toksPerSec: toks } = updateQuantRows(hw)
       const info = GRADES[grade]
-      const recommendedQuant = getRecommendedQuant(hw)
-      const recommendedQuantEl = document.getElementById("runai-recommended-quant")
-      if (recommendedQuantEl) {
-        recommendedQuantEl.textContent = recommendedQuant ?? "selected automatically"
-      }
 
       const deviceSelect = buildDeviceSelectHTML(
         detectedHW.gpuSanitized
@@ -1096,7 +1080,6 @@ const modelFaqs = [
           saveHardwareOverrides(devOverrides)
           currentHW = applyOverrides(detectedHW, devOverrides)
         }
-        updateQuantRows(currentHW)
         renderSidebar(currentHW)
       })
 
@@ -1127,7 +1110,6 @@ const modelFaqs = [
         }
         saveHardwareOverrides(newOverrides)
         currentHW = applyOverrides(detectedHW, newOverrides)
-        updateQuantRows(currentHW)
         renderSidebar(currentHW)
       }
 
@@ -1158,9 +1140,9 @@ const modelFaqs = [
     }
 
     async function init() {
-      detectedHW = await detectHardware()
+      detectedHW = await getBrowserHardware()
+      if (!container.isConnected) return
       currentHW = applyOverrides(detectedHW)
-      updateQuantRows(currentHW)
       renderSidebar(currentHW)
     }
 
