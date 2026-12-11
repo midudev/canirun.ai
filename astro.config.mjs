@@ -50,9 +50,9 @@ export default defineConfig({
       options: {
         variants: [
           {
-            weight: '100 900',
+            weight: '400 900',
             style: 'normal',
-            src: ['@fontsource-variable/geist/files/geist-latin-wght-normal.woff2'],
+            src: ['./src/assets/fonts/geist-latin.woff2'],
           },
         ],
       },
@@ -67,9 +67,9 @@ export default defineConfig({
       options: {
         variants: [
           {
-            weight: '100 900',
+            weight: '400 900',
             style: 'normal',
-            src: ['@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2'],
+            src: ['./src/assets/fonts/geist-mono-latin.woff2'],
           },
         ],
       },
