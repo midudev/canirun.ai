@@ -705,6 +705,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
     catalogHardware,
     getBrowserHardware,
     evaluateModelComplete,
+    memoryLevel,
     getDisplayName,
     getHardwareOverrides,
     saveHardwareOverrides,
@@ -1507,18 +1508,19 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
 
     card.dataset.grade = grade
 
+    const memLevel = memPct !== null ? memoryLevel(status, memPct) : null
     const memPill = card.querySelector<HTMLElement>("[data-mem-pct-pill]")
     if (memPill) {
       if (memPct !== null) {
-        if (status === "can-run-slow") {
+        if (memLevel === "offload") {
           memPill.textContent = `${memPct}% ↗ RAM`
           memPill.className =
             "rounded-full bg-offload/15 px-1.5 py-px text-[11px] font-medium text-offload"
-        } else if (memPct > 100) {
+        } else if (memLevel === "over") {
           memPill.textContent = `${memPct}%`
           memPill.className =
             "rounded-full bg-cannot-run/15 px-1.5 py-px text-[11px] font-medium text-cannot-run"
-        } else if (memPct > 75) {
+        } else if (memLevel === "tight") {
           memPill.textContent = `${memPct}%`
           memPill.className =
             "rounded-full bg-maybe/15 px-1.5 py-px text-[11px] font-medium text-maybe"
@@ -1538,21 +1540,13 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
     if (memMeter) {
       if (memPct !== null) {
         memMeter.hidden = false
-        const level =
-          status === "can-run-slow"
-            ? "offload"
-            : memPct > 100
-              ? "over"
-              : memPct > 75
-                ? "tight"
-                : "ok"
         const hint =
-          status === "can-run-slow"
+          memLevel === "offload"
             ? `${memPct}% of VRAM — overflow to system RAM`
-            : memPct > 100
+            : memLevel === "over"
               ? `${memPct}% of VRAM — does not fit`
               : `${memPct}% of VRAM`
-        memMeter.dataset.level = level
+        memMeter.dataset.level = memLevel!
         memMeter.style.setProperty(
           "--mem-fill",
           String(Math.min(memPct, 100) / 100),

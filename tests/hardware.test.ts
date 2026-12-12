@@ -18,6 +18,7 @@ import {
   evaluateModel,
   estimateTokensPerSecond,
   memoryPercentage,
+  memoryLevel,
   computeScore,
   scoreToGrade,
   evaluateModelComplete,
@@ -736,6 +737,46 @@ describe("memoryPercentage", () => {
 
   it("returns null when no memory info", () => {
     expect(memoryPercentage(8, makeHW({}))).toBeNull();
+  });
+});
+
+describe("memoryLevel", () => {
+  // The meter must agree with the fit label: the percentage is measured
+  // against different pools, each with its own limits.
+  const levelFor = (vramNeeded: number, hw: HardwareInfo) =>
+    memoryLevel(evaluateModel(vramNeeded, hw), memoryPercentage(vramNeeded, hw)!);
+
+  it("Apple Silicon: a tight fit is tight even below 75% of unified memory", () => {
+    const hw = makeHW({ isAppleSilicon: true, totalUsableRAM: 16 });
+    expect(evaluateModel(9, hw)).toBe("tight");
+    expect(memoryPercentage(9, hw)).toBe(56);
+    expect(levelFor(9, hw)).toBe("tight");
+  });
+
+  it("mobile: a model that cannot run is over even below 100% of RAM", () => {
+    const hw = makeHW({ isMobile: true, platform: "Android", totalUsableRAM: 8 });
+    expect(evaluateModel(4.6, hw)).toBe("cannot-run");
+    expect(memoryPercentage(4.6, hw)).toBe(57);
+    expect(levelFor(4.6, hw)).toBe("over");
+  });
+
+  it("discrete GPU: a tight fit just over 100% of VRAM is tight, not over", () => {
+    const hw = makeHW({ estimatedVRAM: 12 });
+    expect(evaluateModel(12.6, hw)).toBe("tight");
+    expect(levelFor(12.6, hw)).toBe("tight");
+  });
+
+  it("discrete GPU: CPU offload is offload", () => {
+    const hw = makeHW({ estimatedVRAM: 8, systemRAM: 32 });
+    expect(evaluateModel(12, hw)).toBe("can-run-slow");
+    expect(levelFor(12, hw)).toBe("offload");
+  });
+
+  it("discrete GPU: keeps the 75% warning for models that fit", () => {
+    const hw = makeHW({ estimatedVRAM: 16 });
+    expect(levelFor(8, hw)).toBe("ok");
+    expect(levelFor(13, hw)).toBe("tight");
+    expect(levelFor(20, hw)).toBe("over");
   });
 });
 
