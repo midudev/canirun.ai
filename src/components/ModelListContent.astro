@@ -2951,14 +2951,13 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
 </script>
 
 <style is:global>
+  /* No `to` keyframe on purpose: the animation ends on the element's own
+     opacity, so with `fill-mode: both` a dimmed card stays dimmed instead of
+     being held at opacity 1 once it has faded in. */
   @keyframes modelFadeIn {
     from {
       opacity: 0;
       transform: translateY(4px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
     }
   }
 
