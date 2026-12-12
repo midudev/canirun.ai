@@ -2972,19 +2972,22 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
     contain-intrinsic-size: auto 72px;
   }
 
-  .model-card[data-status="can-run-slow"] {
+  /* Dim by grade, the same buckets the summary ("fit comfortably · tight ·
+     too heavy") and the Grade filter count, so the highlighted cards always
+     add up to the numbers above them. */
+  .model-card:is([data-grade="C"], [data-grade="D"]) {
     opacity: 0.65;
   }
 
-  .model-card[data-status="can-run-slow"]:hover {
+  .model-card:is([data-grade="C"], [data-grade="D"]):hover {
     opacity: 0.85;
   }
 
-  .model-card[data-status="cannot-run"] {
+  .model-card[data-grade="F"] {
     opacity: 0.35;
   }
 
-  .model-card[data-status="cannot-run"]:hover {
+  .model-card[data-grade="F"]:hover {
     opacity: 0.55;
   }
 </style>
