@@ -4,6 +4,9 @@
   "version": "0.0.1",
   "private": true,
   "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=24.0.0"
+  },
   "scripts": {
     "dev": "pnpm packages:build && astro dev",
     "build": "pnpm packages:build && astro build",
