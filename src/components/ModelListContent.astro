@@ -2951,14 +2951,13 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
 </script>
 
 <style is:global>
+  /* No `to` keyframe on purpose: the animation ends on the element's own
+     opacity, so with `fill-mode: both` a dimmed card stays dimmed instead of
+     being held at opacity 1 once it has faded in. */
   @keyframes modelFadeIn {
     from {
       opacity: 0;
       transform: translateY(4px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
     }
   }
 
@@ -2972,19 +2971,22 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
     contain-intrinsic-size: auto 72px;
   }
 
-  .model-card[data-status="can-run-slow"] {
+  /* Dim by grade, the same buckets the summary ("fit comfortably · tight ·
+     too heavy") and the Grade filter count, so the highlighted cards always
+     add up to the numbers above them. */
+  .model-card:is([data-grade="C"], [data-grade="D"]) {
     opacity: 0.65;
   }
 
-  .model-card[data-status="can-run-slow"]:hover {
+  .model-card:is([data-grade="C"], [data-grade="D"]):hover {
     opacity: 0.85;
   }
 
-  .model-card[data-status="cannot-run"] {
+  .model-card[data-grade="F"] {
     opacity: 0.35;
   }
 
-  .model-card[data-status="cannot-run"]:hover {
+  .model-card[data-grade="F"]:hover {
     opacity: 0.55;
   }
 </style>
