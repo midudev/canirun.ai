@@ -1,6 +1,6 @@
 {
   "name": "@canirun/runai",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Local AI runtime with hardware-aware recommendations and OpenAI-compatible API",
   "module": "dist/cli.js",
   "type": "module",

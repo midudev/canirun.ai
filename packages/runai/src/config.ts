@@ -1,3 +1,4 @@
+import manifest from "../package.json" with { type: "json" };
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -11,7 +12,7 @@ export const RUNAI_HOME_DIR = process.env.RUNAI_HOME_DIR || join(homedir(), ".ru
 export const RUNAI_DB_PATH = process.env.RUNAI_DB_PATH || join(RUNAI_HOME_DIR, "runai.db");
 export const RUNAI_DEFAULT_PORT = envNumber("RUNAI_PORT", 11435);
 export const RUNAI_DEFAULT_MODEL = process.env.RUNAI_MODEL || "";
-export const RUNAI_VERSION = "0.2.1";
+export const RUNAI_VERSION = manifest.version;
 export const RUNAI_TELEMETRY_ENDPOINT = process.env.RUNAI_TELEMETRY_ENDPOINT || "https://canirun.ai/api/runai/metrics";
 export const RUNAI_TELEMETRY_DISABLED = process.env.RUNAI_TELEMETRY_DISABLED === "1";
 

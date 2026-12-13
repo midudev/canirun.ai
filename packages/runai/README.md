@@ -129,11 +129,22 @@ pnpm run dev -- doctor --json
 pnpm run dev -- doctor --model /path/to/model.gguf
 ```
 
+## Local API security
+
+The server listens on IPv4 loopback. Set `RUNAI_API_KEY` to a random secret of 16–512 printable ASCII characters without spaces to require `Authorization: Bearer <key>` on every `/v1` request. Supply it through the environment and configure your OpenAI client with the same key. Without a key, local applications can use the API. Browser origins are checked separately. CORS preflight and daemon discovery remain available. With a key, `/health` returns only service status and PID.
+
+Only installed models and the model selected when starting the server are available over HTTP. Requests are limited to 1 MiB, 1,024 chat messages, 128 prompts or embedding inputs and 16 stop sequences. One inference runs at a time. The deadline covers queueing and generation. Native loading and individual embedding operations can finish before cancellation takes effect.
+
+New state directories are private. The CLI restricts permissions on its database, logs, PID file and update cache. It strips credentials, query parameters and fragments from stored source URLs. Inference telemetry labels non-catalog models as `custom`.
+
 ## Environment Variables
 
 - `RUNAI_MODEL_DIR`: model directory (default: `~/.runai/models`).
 - `RUNAI_HOME_DIR`: home directory (default: `~/.runai`).
 - `RUNAI_DB_PATH`: SQLite path for installed models (default: `~/.runai/runai.db`).
+- `RUNAI_REQUEST_TIMEOUT` sets the API deadline in seconds (default 300, range 1–3600).
+- `RUNAI_MAX_QUEUE` limits waiting requests (default 64).
+- `RUNAI_MAX_TOKENS` caps output tokens per request (default 2048), bounded by `RUNAI_CONTEXT_SIZE` (default 4096).
 - `RUNAI_ALLOWED_ORIGINS` lists trusted HTTP(S) browser origins separated by commas, e.g. `http://localhost:5173`. By default only the local API's own origins and native clients without an Origin header are accepted. Keep the service on loopback.
 - `RUNAI_PORT`: default API port (default: `11435`).
 - `RUNAI_MODEL`: default model for `serve/api`.
@@ -166,7 +177,21 @@ macOS / Linux:
 ./install/install.sh
 ```
 
-The installer fetches the Git commit published at `https://canirun.ai/runai/revision.txt`, verifies the checkout and installs with the frozen lockfile. Missing build tools are bootstrapped from pinned upstream releases with SHA-256 verification. Run the installer again to update a managed checkout. Existing local edits stop the update.
+The installer fetches the Git commit published at `https://canirun.ai/runai/revision.txt`, verifies the checkout and installs with the frozen lockfile. Missing build tools are bootstrapped from pinned upstream releases with SHA-256 verification. Existing local edits stop the update.
+
+Use `runai update --check` to check GitHub Releases. The main branch package version is an informational fallback. For a managed installation, `runai update` fetches the corresponding official Git tag after confirmation. Use `--yes` for unattended upgrades. Developer checkouts are left untouched. For versions before 0.2.2, rerun the installer once to get the new updater.
+
+### Verify release files
+
+Download the source archive, native component inventory and checksums from [GitHub Releases](https://github.com/midudev/canirun.ai/releases). Check the signed GitHub build provenance before extracting the archive. From the download directory, run
+
+```bash
+gh attestation verify runai-source.tar.gz --repo midudev/canirun.ai --signer-workflow midudev/canirun.ai/.github/workflows/runai-security.yml
+gh attestation verify runai-components.json --repo midudev/canirun.ai --signer-workflow midudev/canirun.ai/.github/workflows/runai-security.yml
+shasum -a 256 -c SHA256SUMS
+```
+
+The installer pins a Git revision and checks bootstrap hashes. Verification of release archive attestations is a separate step.
 
 To uninstall (macOS / Linux / WSL):
 

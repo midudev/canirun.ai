@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
 
 # Bootstrap only verified release assets. Update the SHA-256 pins with the versions.
 BUN_VERSION=1.4.5
@@ -84,7 +85,13 @@ if [ "$(pnpm --version </dev/null 2>/dev/null || true)" != "$PNPM_VERSION" ]; th
 fi
 bin_dir=$(pnpm bin --global </dev/null 2>/dev/null || echo "$PNPM_HOME/bin")
 mkdir -p "$bin_dir"
-revision=$(download https://canirun.ai/runai/revision.txt)
+if [ "${1:-}" = --release ]; then
+  [[ "${2:-}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid release version." >&2; exit 1; }
+  tag="refs/tags/runai-v$2"
+  revision=$(git ls-remote --exit-code --refs "$REPO" "$tag" </dev/null | cut -f1)
+else
+  revision=$(download https://canirun.ai/runai/revision.txt)
+fi
 if ! [[ "$revision" =~ ^[a-f0-9]{40}$ ]]; then
   echo "Invalid runai release revision." >&2; exit 1
 fi
@@ -105,6 +112,9 @@ git -C "$src" checkout --quiet --detach "$revision" </dev/null
 [ "$(git -C "$src" rev-parse HEAD)" = "$revision" ] || exit 1
 (
   cd "$src"
+  if [ "${1:-}" = --release ]; then
+    [ "$(bun -p 'require("./packages/runai/package.json").version' </dev/null)" = "$2" ] || exit 1
+  fi
   pnpm install --frozen-lockfile --filter @canirun/runai... </dev/null
   pnpm --filter @canirun/compatibility --filter @canirun/models build </dev/null
   pnpm --filter @canirun/runai build </dev/null

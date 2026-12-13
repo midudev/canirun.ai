@@ -94,3 +94,34 @@ describe("fetchLatestVersion", () => {
     await expect(fetchLatestVersion({ fetchImpl: fetchImpl as typeof fetch })).resolves.toBeNull();
   });
 });
+
+describe("managed GitHub updates", () => {
+  test("only accepts stable release versions", () => {
+    for (const tag_name of ["runai-v0.3.0-beta", "runai-v0.3.0 extra", "v01.0.0", "v1.0.1.1", "v1.0.0+build"]) {
+      expect(parseGitHubLatest({ tag_name })).toBeNull();
+    }
+    expect(isCacheFresh({ checkedAt: 9999, latestVersion: "1.0.0" }, 1)).toBe(false);
+  });
+
+  test("distinguishes a managed checkout from a developer's working tree", async () => {
+    const { managedInstaller } = await import("../src/update");
+    expect(managedInstaller("/dev/packages/runai/dist/cli.js", "/home/test")).toBeNull();
+    const prefix = "/home/test/.local/share/runai/src/packages/runai";
+    expect(managedInstaller(prefix + "/bin/../dist/cli.js", "/home/test")).toBe(prefix + "/install/install.sh");
+  });
+
+  test("uses the official release for source builds and falls back to the project manifest", async () => {
+    const calls: string[] = [];
+    const fetchImpl = async (input: RequestInfo | URL) => {
+      calls.push(String(input));
+      if (String(input).includes("raw.githubusercontent.com")) {
+        return Response.json({ name: "@canirun/runai", version: "0.2.2" });
+      }
+      return calls.length === 1 ? Response.json({ tag_name: "runai-v0.2.3" }) : new Response(null, { status: 404 });
+    };
+    const options = { fetchImpl: fetchImpl as typeof fetch, sourceCheckout: true };
+    expect(await fetchLatestVersion(options)).toBe("0.2.3");
+    expect(await fetchLatestVersion(options)).toBe("0.2.2");
+    expect(calls.some(url => url.includes("npmjs.org"))).toBe(false);
+  });
+});

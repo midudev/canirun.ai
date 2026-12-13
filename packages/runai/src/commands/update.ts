@@ -1,7 +1,8 @@
+import { readFile } from "node:fs/promises";
 import * as p from "@clack/prompts";
 import { hasFlag } from "../cli-utils";
 import { RUNAI_NPM_PACKAGE } from "../config";
-import { checkForCliUpdate, isSourceCheckout } from "../update";
+import { checkForCliUpdate, isSourceCheckout, managedInstaller } from "../update";
 
 const INSTALL_HINT = "curl -fsSL https://canirun.ai/runai/install.sh | bash";
 
@@ -46,15 +47,20 @@ export async function handleUpdate(args: string[]): Promise<void> {
     return;
   }
 
-  if (isSourceCheckout()) {
+  const installer = managedInstaller();
+  if (isSourceCheckout() && !installer) {
     p.log.info("This is a source checkout. Reinstall using the verified release installer:");
     p.log.info(`  ${INSTALL_HINT}`);
     return;
   }
 
-  if (process.stdin.isTTY && !skipConfirm) {
+  if (!process.stdin.isTTY && !skipConfirm) {
+    p.log.info("Pass --yes to install the update non-interactively.");
+    return;
+  }
+  if (!skipConfirm) {
     const confirmed = await p.confirm({
-      message: `Install runai ${update.latest} with pnpm?`,
+      message: `Install runai ${update.latest} from ${installer ? "GitHub" : "npm"}?`,
       initialValue: true,
     });
     if (p.isCancel(confirmed) || !confirmed) {
@@ -63,6 +69,15 @@ export async function handleUpdate(args: string[]): Promise<void> {
     }
   }
 
+  if (installer) {
+    // Read before checkout so an update never switches scripts mid-execution.
+    const script = await readFile(installer, "utf8");
+    const child = Bun.spawn(["bash", "-s", "--", "--release", update.latest], {
+      stdin: new Blob([script]), stdout: "inherit", stderr: "inherit",
+    });
+    if (await child.exited !== 0) throw new Error("Could not install the verified GitHub release.");
+    return;
+  }
   const pnpm = await resolvePnpm();
   if (!pnpm) {
     p.log.error("pnpm was not found in PATH.");

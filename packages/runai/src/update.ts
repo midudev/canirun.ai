@@ -1,5 +1,7 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { readFile, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { homedir } from "node:os";
+import { preparePrivateFile } from "./private-files";
 import {
   RUNAI_GITHUB_RELEASES_URL,
   RUNAI_NPM_LATEST_URL,
@@ -25,6 +27,7 @@ export interface FetchLatestOptions {
   fetchImpl?: typeof fetch;
   npmUrl?: string;
   githubUrl?: string;
+  sourceCheckout?: boolean;
 }
 
 export function normalizeVersionTag(tag: string): string {
@@ -32,8 +35,8 @@ export function normalizeVersionTag(tag: string): string {
 }
 
 export function parseSemver(version: string): [number, number, number] | null {
-  const match = normalizeVersionTag(version).match(/^(\d+)\.(\d+)\.(\d+)/);
-  if (!match) return null;
+  const match = normalizeVersionTag(version).match(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
+  if (!match || !match.slice(1).every(part => Number.isSafeInteger(Number(part)))) return null;
   return [Number(match[1]), Number(match[2]), Number(match[3])];
 }
 
@@ -48,7 +51,7 @@ export function isVersionNewer(latest: string, current: string): boolean {
 }
 
 export function isCacheFresh(cache: UpdateCache, now = Date.now(), ttlMs = RUNAI_UPDATE_CHECK_TTL_MS): boolean {
-  return now - cache.checkedAt < ttlMs;
+  return now >= cache.checkedAt && now - cache.checkedAt < ttlMs;
 }
 
 export function parseNpmLatest(payload: unknown): string | null {
@@ -62,6 +65,7 @@ export function parseGitHubLatest(payload: unknown): string | null {
   if (!payload || typeof payload !== "object") return null;
   const tag = (payload as { tag_name?: unknown }).tag_name;
   if (typeof tag !== "string") return null;
+  if (!/^(?:runai-)?v?\d+\.\d+\.\d+$/.test(tag)) return null;
   const version = normalizeVersionTag(tag);
   return parseSemver(version) ? version : null;
 }
@@ -77,6 +81,11 @@ export function isSourceCheckout(cliPath = process.argv[1] ?? ""): boolean {
   return normalized.includes("/packages/runai/src/")
     || normalized.endsWith("/src/cli.ts")
     || normalized.includes("/packages/runai/dist/cli.js");
+}
+
+export function managedInstaller(cliPath = process.argv[1] ?? "", home = homedir()): string | null {
+  const pkg = join(home, ".local/share/runai/src/packages/runai");
+  return resolve(cliPath) === join(pkg, "dist/cli.js") ? join(pkg, "install/install.sh") : null;
 }
 
 async function readCache(path = RUNAI_UPDATE_CACHE_PATH): Promise<UpdateCache | null> {
@@ -97,7 +106,7 @@ async function readCache(path = RUNAI_UPDATE_CACHE_PATH): Promise<UpdateCache | 
 }
 
 async function writeCache(latestVersion: string, path = RUNAI_UPDATE_CACHE_PATH): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
+  preparePrivateFile(path);
   const cache: UpdateCache = { checkedAt: Date.now(), latestVersion };
   await writeFile(path, JSON.stringify(cache));
 }
@@ -114,6 +123,7 @@ async function fetchJson(
         accept: "application/json",
         "user-agent": `runai/${RUNAI_VERSION}`,
       },
+      redirect: "error",
       signal: controller.signal,
     });
     if (!response.ok) return null;
@@ -127,11 +137,18 @@ async function fetchJson(
 
 export async function fetchLatestVersion(options: FetchLatestOptions = {}): Promise<string | null> {
   const fetchImpl = options.fetchImpl ?? fetch;
-  const [npmPayload, githubPayload] = await Promise.all([
-    fetchJson(options.npmUrl ?? RUNAI_NPM_LATEST_URL, fetchImpl),
-    fetchJson(options.githubUrl ?? RUNAI_GITHUB_RELEASES_URL, fetchImpl),
-  ]);
-  return parseNpmLatest(npmPayload) ?? parseGitHubLatest(githubPayload);
+  const githubUrl = options.githubUrl ?? RUNAI_GITHUB_RELEASES_URL;
+  if (options.sourceCheckout) {
+    const version = parseGitHubLatest(await fetchJson(githubUrl, fetchImpl));
+    if (version) return version;
+    // The branch manifest is informational only. Installation still requires an official release tag.
+    const manifest = await fetchJson(
+      "https://raw.githubusercontent.com/midudev/canirun.ai/main/packages/runai/package.json", fetchImpl,
+    );
+    return (manifest as { name?: unknown } | null)?.name === "@canirun/runai" ? parseNpmLatest(manifest) : null;
+  }
+  const npmVersion = parseNpmLatest(await fetchJson(options.npmUrl ?? RUNAI_NPM_LATEST_URL, fetchImpl));
+  return npmVersion ?? parseGitHubLatest(await fetchJson(githubUrl, fetchImpl));
 }
 
 export async function checkForCliUpdate(options: {
@@ -148,7 +165,7 @@ export async function checkForCliUpdate(options: {
     return toUpdateCheck(cache.latestVersion, current);
   }
 
-  const latest = await fetchLatestVersion({ fetchImpl: options.fetchImpl });
+  const latest = await fetchLatestVersion({ fetchImpl: options.fetchImpl, sourceCheckout: isSourceCheckout() });
   if (latest) {
     try {
       await writeCache(latest);
@@ -158,6 +175,6 @@ export async function checkForCliUpdate(options: {
     return toUpdateCheck(latest, current);
   }
 
-  if (cache) return toUpdateCheck(cache.latestVersion, current);
+  if (!options.force && cache && isVersionNewer(cache.latestVersion, current)) return toUpdateCheck(cache.latestVersion, current);
   return { state: "unknown", current };
 }
