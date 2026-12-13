@@ -731,6 +731,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
     openCustomNumberInput,
     CUSTOM_SELECT_VALUE,
   } from "@/lib/hardware-ui"
+  import { gradeGroup, summarizeGrades } from "@/lib/model-grades"
   import { enhanceDeviceSelect } from "@/lib/device-picker"
   import { deviceKeyToSlug, slugToDeviceKey } from "@/lib/device-slugs"
   import { resolveHardwareVendor, VENDOR_LOGO_META } from "@/lib/devices"
@@ -1506,6 +1507,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
     }
 
     card.dataset.grade = grade
+    card.dataset.gradeGroup = gradeGroup(grade)
 
     const memPill = card.querySelector<HTMLElement>("[data-mem-pct-pill]")
     if (memPill) {
@@ -1622,27 +1624,12 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
       const qi = parseInt(card.dataset.selectedQuant || "0")
       updateModelCard(card, hw, qi)
     }
-    updateSummary()
     sortAndAnimateCards()
-    if (hasGradeFilter()) applyFilters()
+    applyFilters()
   }
 
-  function updateSummary() {
-    const counts: Record<string, number> = {
-      S: 0,
-      A: 0,
-      B: 0,
-      C: 0,
-      D: 0,
-      F: 0,
-    }
-    for (const { card } of catalog) {
-      const g = card.dataset.grade || "?"
-      if (g in counts) counts[g]++
-    }
-    const total = Object.values(counts).reduce((sum, n) => sum + n, 0)
-    const fit = counts.S + counts.A + counts.B
-    const tight = counts.C + counts.D
+  function updateSummary(grades: Grade[]) {
+    const { counts, total, fit, tight } = summarizeGrades(grades)
     for (const [grade, count] of Object.entries(counts)) {
       const key = grade.toLowerCase()
       $("#count-" + key)!.textContent = String(count)
@@ -2028,12 +2015,9 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
   let catalog: ReturnType<typeof indexCards> = []
   document.addEventListener("astro:before-swap", () => { catalog = [] })
 
-  function hasGradeFilter() {
-    return ["can-run", "tight", "cannot-run"].includes(activeStatusFilter)
-  }
-
   function applyFilters() {
     const query = searchQuery.toLowerCase()
+    const visibleGrades: Grade[] = []
     let featuredVisible = 0
     let restVisible = 0
 
@@ -2042,9 +2026,8 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
       let show = query ? name.includes(query) : showPreviousVersions || !entry.superseded
 
       if (activeStatusFilter === "featured") show &&= isFeatured
-      else if (activeStatusFilter === "can-run") show &&= ["S", "A", "B"].includes(card.dataset.grade || "")
-      else if (activeStatusFilter === "tight") show &&= ["C", "D"].includes(card.dataset.grade || "")
-      else if (activeStatusFilter === "cannot-run") show &&= card.dataset.grade === "F"
+      else if (["can-run", "tight", "cannot-run"].includes(activeStatusFilter))
+        show &&= card.dataset.gradeGroup === activeStatusFilter
 
       if (activeUseFilter !== "all") show &&= matchesUseCategory(entry.uses, entry.params, activeUseFilter)
       if (activeProviderFilter !== "all") show &&= provider === activeProviderFilter
@@ -2055,11 +2038,13 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
       const display = show ? "" : "none"
       if (link.style.display !== display) link.style.display = display
       if (show) {
+        if (card.dataset.grade) visibleGrades.push(card.dataset.grade as Grade)
         if (isFeatured) featuredVisible++
         else restVisible++
       }
     }
 
+    if (catalog.some(({ card }) => card.dataset.grade)) updateSummary(visibleGrades)
     const totalVisible = featuredVisible + restVisible
     const divider = $("#rest-divider")
     const featuredGrid = $("#models-grid")
@@ -2176,8 +2161,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
         if (!card || !currentHW) return
         const qi = parseInt(btn.dataset.quantBtn || "0")
         updateModelCard(card, currentHW, qi)
-        updateSummary()
-        if (hasGradeFilter()) applyFilters()
+        applyFilters()
         return
       }
       // Set view-transition-name only on the clicked card title to avoid 147 simultaneous layers.
@@ -2956,14 +2940,11 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
       opacity: 0;
       transform: translateY(4px);
     }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
   }
 
   #browse-section .fade-in {
-    animation: modelFadeIn 0.25s ease-out both;
+    /* After entry, the grade and hover rules control opacity. */
+    animation: modelFadeIn 0.25s ease-out backwards;
   }
 
   #models-grid > a,
@@ -2972,19 +2953,19 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
     contain-intrinsic-size: auto 72px;
   }
 
-  .model-card[data-status="can-run-slow"] {
+  .model-card[data-grade-group="tight"] {
     opacity: 0.65;
   }
 
-  .model-card[data-status="can-run-slow"]:hover {
+  .model-card[data-grade-group="tight"]:hover {
     opacity: 0.85;
   }
 
-  .model-card[data-status="cannot-run"] {
+  .model-card[data-grade-group="cannot-run"] {
     opacity: 0.35;
   }
 
-  .model-card[data-status="cannot-run"]:hover {
+  .model-card[data-grade-group="cannot-run"]:hover {
     opacity: 0.55;
   }
 </style>
