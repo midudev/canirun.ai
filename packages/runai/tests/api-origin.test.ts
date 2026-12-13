@@ -32,3 +32,22 @@ test.each([{ origin: "null" }, { origin: "https://other.example.org" }, { host: 
     expect(handler).not.toHaveBeenCalled();
   },
 );
+
+test("authenticates API calls before invoking a handler and allows CORS preflight", async () => {
+  const token = "test-only-not-a-real-key";
+  const guard = protectLocalApi(11435, "", token);
+  const handler = vi.fn(() => Response.json({ ok: true }));
+  const endpoint = "http://localhost:11435/v1/models";
+  const get = guard(handler);
+  for (const authorization of ["", "Bearer invalid", token]) {
+    const response = await get(new Request(endpoint, { headers: { authorization } }));
+    expect(response.status).toBe(401);
+    expect(response.headers.get("www-authenticate")).toBe("Bearer");
+    expect(await response.text()).not.toContain(token);
+  }
+  expect(handler).not.toHaveBeenCalled();
+  const headers = { authorization: `Bearer ${token}` };
+  expect((await get(new Request(endpoint, { headers }))).status).toBe(200);
+  expect((await guard(() => new Response(null, { status: 204 }))(new Request(endpoint, { method: "OPTIONS" }))).status).toBe(204);
+  expect(() => protectLocalApi(11435, "", "")).toThrow(/RUNAI_API_KEY/);
+});

@@ -2,6 +2,7 @@ import * as p from "@clack/prompts";
 import { readFile, unlink, writeFile } from "node:fs/promises";
 import { RUNAI_DEFAULT_PORT, RUNAI_DAEMON_PID_FILE, RUNAI_DAEMON_LOG_FILE } from "../config";
 import { isApiServerActive, isPortInUse, stopApiServerOnPort } from "../process-manager";
+import { preparePrivateFile } from "../private-files";
 import { getArgValue } from "../cli-utils";
 
 interface DaemonPidFile {
@@ -56,6 +57,8 @@ export async function handleDaemon(args: string[]): Promise<void> {
   if (modelArg) childArgs.push("--model", modelArg);
   if (portArg) childArgs.push("--port", portArg);
 
+  preparePrivateFile(RUNAI_DAEMON_PID_FILE);
+  preparePrivateFile(RUNAI_DAEMON_LOG_FILE);
   const proc = Bun.spawn(childArgs, {
     stdout: Bun.file(RUNAI_DAEMON_LOG_FILE),
     stderr: Bun.file(RUNAI_DAEMON_LOG_FILE),
@@ -84,14 +87,14 @@ export async function handleStop(): Promise<void> {
     const stopped = await stopApiServerOnPort(daemon.port, daemon.pid);
     if (stopped) {
       p.log.success(`Stopped runai daemon (PID ${daemon.pid})`);
+      await unlink(RUNAI_DAEMON_PID_FILE).catch(() => {});
     } else {
       p.log.warn(
         `PID ${daemon.pid} is not the verified runai server on port ${daemon.port}; no process was stopped.`,
       );
     }
-
-    await unlink(RUNAI_DAEMON_PID_FILE).catch(() => {});
-  } catch {
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     const stopped = await stopApiServerOnPort(RUNAI_DEFAULT_PORT);
     if (stopped) {
       p.log.success("Stopped runai process on default port.");

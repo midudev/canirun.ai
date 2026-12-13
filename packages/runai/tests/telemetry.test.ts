@@ -82,3 +82,12 @@ test("stream telemetry counts split words without retaining the completion", () 
   for (const part of ["", "  hel", "lo", "\n", "wo", "", "rld\t 🌍 ", "   "]) output.append(part);
   expect(output.count).toBe(3);
 });
+
+test("keeps private model names and completion contents out of telemetry", () => {
+  const payload = createInferenceTelemetryPayload({
+    model: "private-company-model", stream: false, success: true, latencyMs: 42,
+    outputText: "private completion", temperature: 0.5, maxTokens: 25,
+  });
+  expect(payload.model).toBe("custom");
+  expect(JSON.stringify(payload)).not.toContain("private");
+});

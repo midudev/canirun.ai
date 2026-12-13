@@ -1,3 +1,4 @@
+import { models } from "@canirun/models";
 import { RUNAI_TELEMETRY_DISABLED, RUNAI_TELEMETRY_ENDPOINT, RUNAI_VERSION } from "./config";
 import type { CliHardwareInfo, RecommendedModel } from "./types";
 
@@ -66,6 +67,7 @@ async function postTelemetry(payload: TelemetryPayload): Promise<void> {
   try {
     await fetch(RUNAI_TELEMETRY_ENDPOINT, {
       method: "POST",
+      redirect: "error",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(payload),
       signal: ctrl.signal,
@@ -145,7 +147,7 @@ type InferenceInput = {
 export function createInferenceTelemetryPayload(input: InferenceInput): InferenceEvent {
   return {
     ...base("inference_completed"),
-    model: input.model,
+    model: models.some(model => model.id === input.model) ? input.model : "custom",
     stream: input.stream,
     success: input.success,
     latencyMs: Math.round(input.latencyMs),

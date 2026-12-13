@@ -18,6 +18,7 @@ async function requireLlamaModule(): Promise<LlamaModule> {
 }
 
 export interface LlamaRunOptions {
+  signal?: AbortSignal;
   modelPath: string;
   prompt: string;
   temperature: number;
@@ -32,6 +33,7 @@ export interface LlamaRunOptions {
 }
 
 export interface LlamaChatOptions {
+  signal?: AbortSignal;
   modelPath: string;
   messages: ChatMessage[];
   params: InferenceParams;
@@ -68,7 +70,7 @@ const UNSUPPORTED_MAIN_ARCHITECTURES = new Set<string>([]);
 const GPU_OOM_HINT = "GPU memory exhausted while running the model. Try a smaller quant/model, lower max tokens, or close GPU-heavy apps and retry.";
 const inferenceQueue = new FifoInferenceQueue(RUNAI_MAX_QUEUE);
 
-export function queueInference<T>(fn: () => Promise<T>): Promise<T> {
+export function queueInference<T>(fn: () => Promise<T>, signal?: AbortSignal): Promise<T> {
   return inferenceQueue.run(async () => {
     inferenceRunning = true;
     if (keepAliveTimer) {
@@ -81,7 +83,7 @@ export function queueInference<T>(fn: () => Promise<T>): Promise<T> {
       inferenceRunning = false;
       if (cachedModel) resetKeepAliveTimer();
     }
-  });
+  }, signal);
 }
 
 export function getInferenceQueueSnapshot(): {
@@ -387,10 +389,12 @@ export async function countTokens(modelPath: string, text: string): Promise<numb
   return tokens.length;
 }
 
-export async function generateEmbedding(modelPath: string, input: string): Promise<{ embedding: number[]; tokenCount: number }> {
+export async function generateEmbedding(modelPath: string, input: string, signal?: AbortSignal): Promise<{ embedding: number[]; tokenCount: number }> {
   try {
     const { model, context } = await getEmbeddingContext(modelPath);
+    signal?.throwIfAborted();
     const result = await context.getEmbeddingFor(input);
+    signal?.throwIfAborted();
     const tokenCount = model.tokenize(input).length;
     return { embedding: Array.from(result.vector), tokenCount };
   } catch (error) {
@@ -436,6 +440,8 @@ export async function runLlamaOnce(options: LlamaRunOptions): Promise<{ text: st
       frequencyPenalty: options.frequencyPenalty,
       presencePenalty: options.presencePenalty,
     });
+    options.signal?.throwIfAborted();
+    promptOpts.signal = options.signal;
     const text = await session.prompt(options.prompt, promptOpts as never);
     const promptTokens = model.tokenize(options.prompt).length;
     const completionTokens = model.tokenize(text).length;
@@ -451,6 +457,8 @@ export async function runLlamaChatOnce(options: LlamaChatOptions): Promise<{ tex
     const prompt = restoreChatHistory(session, options.messages);
 
     const promptOpts = buildPromptOptions(options.params);
+    options.signal?.throwIfAborted();
+    promptOpts.signal = options.signal;
     const text = await session.prompt(prompt, promptOpts as never);
 
     let promptTokenCount = 0;
@@ -487,6 +495,8 @@ export async function runLlamaStream(
 
     let hasChunks = false;
     let fullText = "";
+    options.signal?.throwIfAborted();
+    promptOpts.signal = options.signal;
     const text = await session.prompt(options.prompt, {
       ...promptOpts,
       onTextChunk: (chunk: string) => {
@@ -523,6 +533,8 @@ export async function runLlamaChatStream(
     const promptOpts = buildPromptOptions(options.params);
     let hasChunks = false;
     let fullText = "";
+    options.signal?.throwIfAborted();
+    promptOpts.signal = options.signal;
     const text = await session.prompt(prompt, {
       ...promptOpts,
       onTextChunk: (chunk: string) => {

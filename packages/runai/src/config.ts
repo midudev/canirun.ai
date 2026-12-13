@@ -19,6 +19,7 @@ export const RUNAI_KEEP_ALIVE_MS = Math.max(0, envNumber("RUNAI_KEEP_ALIVE", 300
 export const RUNAI_MAX_QUEUE = Math.max(0, Math.floor(envNumber("RUNAI_MAX_QUEUE", 64)));
 export const RUNAI_DEFAULT_MAX_TOKENS = Math.max(1, Math.floor(envNumber("RUNAI_MAX_TOKENS", 2048)));
 export const RUNAI_CONTEXT_SIZE = Math.max(512, Math.floor(envNumber("RUNAI_CONTEXT_SIZE", 4096)));
+export const RUNAI_REQUEST_TIMEOUT_MS = Math.max(1000, Math.min(3_600_000, Math.floor(envNumber("RUNAI_REQUEST_TIMEOUT", 300) * 1000)));
 export const RUNAI_HARDWARE_CACHE_TTL_MS = Math.max(
   0,
   envNumber("RUNAI_HARDWARE_CACHE_TTL", 30) * 1000,

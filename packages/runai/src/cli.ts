@@ -61,6 +61,8 @@ Environment:
   RUNAI_MODEL_DIR         Model storage directory (~/.runai/models)
   RUNAI_PORT              API server port (11435)
   RUNAI_MODEL             Default model for API
+  RUNAI_API_KEY           Optional bearer key for /v1 (16–512 non-space ASCII characters)
+  RUNAI_REQUEST_TIMEOUT   Request deadline in seconds (300)
   RUNAI_ALLOWED_ORIGINS   Comma-separated browser origins for the local API
   RUNAI_KEEP_ALIVE        Idle model unload time in seconds (300)
   RUNAI_MAX_QUEUE         Max queued requests (64)
@@ -119,7 +121,7 @@ async function main(): Promise<void> {
       return;
     }
     const { handleServe } = await import("./commands/simple");
-    await handleServe(args);
+    if (!await handleServe(args)) process.exitCode = 1;
     return;
   }
   if (cmd === "chat") {
@@ -187,6 +189,7 @@ if (Bun.semver.order(Bun.version, "1.4.5") < 0) {
   console.error("runai requires Bun 1.4.5 or newer.");
   process.exit(1);
 }
+process.umask(0o077);
 setupHardExitOnCtrlC();
 try {
   await main();

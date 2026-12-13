@@ -1,6 +1,7 @@
 import { protectLocalApi } from "./api-origin";
+import { requestError, inferenceFailure } from "./api-limits";
 import { basename } from "node:path";
-import { RUNAI_DEFAULT_MAX_TOKENS, RUNAI_DEFAULT_MODEL, RUNAI_DEFAULT_PORT } from "./config";
+import { RUNAI_CONTEXT_SIZE, RUNAI_REQUEST_TIMEOUT_MS, RUNAI_DEFAULT_MAX_TOKENS, RUNAI_DEFAULT_MODEL, RUNAI_DEFAULT_PORT } from "./config";
 import { modelPathFromId } from "./model-store";
 import { isModelFilePresent, listInstalledModels } from "./db";
 import {
@@ -66,14 +67,9 @@ async function resolveApiModel(requestedModel: string | undefined, fallbackPath:
     };
   }
 
-  if (token.includes("/") || token.endsWith(".gguf")) {
-    if (!isModelFilePresent(token)) {
-      throw new Error(`Model file not found: ${token}`);
-    }
-    return {
-      id: stripGguf(basename(token)),
-      path: token,
-    };
+  // Only the operator's configured file and installed models are addressable over HTTP.
+  if (token === fallbackPath || token === basename(fallbackPath) || token === stripGguf(basename(fallbackPath))) {
+    return { id: stripGguf(basename(fallbackPath)), path: fallbackPath };
   }
 
   const normalized = token.toLowerCase();
@@ -103,6 +99,7 @@ async function resolveApiModel(requestedModel: string | undefined, fallbackPath:
     return { id: match.id, path: match.path };
   }
 
+  if (token.includes("/") || token.includes("\\")) throw new Error("Unknown model");
   const derivedPath = modelPathFromId(token);
   if (isModelFilePresent(derivedPath)) {
     return {
@@ -144,32 +141,36 @@ export function startServer(options: ServeOptions): void {
   const modelLabel = stripGguf(basename(modelPath));
   const port = options.port || RUNAI_DEFAULT_PORT;
 
-  const protect = protectLocalApi(port, process.env.RUNAI_ALLOWED_ORIGINS);
+  const key = process.env.RUNAI_API_KEY;
+  const protect = protectLocalApi(port, process.env.RUNAI_ALLOWED_ORIGINS, key);
+  // Keep daemon discovery independent of credentials. Never forward a key to a port being probed.
+  const health = protectLocalApi(port, process.env.RUNAI_ALLOWED_ORIGINS);
   const preflight = protect(optionsResponse);
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port,
+    maxRequestBodySize: 1024 * 1024,
+    idleTimeout: 120,
     routes: {
       "/v1/chat/completions": {
         POST: protect(async (req) => {
+          const signal = AbortSignal.any([req.signal, AbortSignal.timeout(RUNAI_REQUEST_TIMEOUT_MS)]);
           let body: ChatCompletionRequest;
           try {
             body = await req.json() as ChatCompletionRequest;
           } catch {
             return json({ error: { message: "Invalid JSON body", type: "invalid_request_error" } }, 400);
           }
+          const invalid = requestError(body, "messages");
+          if (invalid) return json({ error: { message: invalid, type: "invalid_request_error" } }, 400);
 
-          if (!body.messages?.length) {
-            return json({ error: { message: "messages is required", type: "invalid_request_error" } }, 400);
-          }
-
-          const params = extractInferenceParams(body, RUNAI_DEFAULT_MAX_TOKENS);
+          const params = extractInferenceParams(body, Math.min(RUNAI_DEFAULT_MAX_TOKENS, RUNAI_CONTEXT_SIZE));
           let activeModel: ResolvedApiModel;
           try {
             activeModel = await resolveApiModel(body.model, modelPath);
-          } catch (error) {
+          } catch {
             return json(
-              { error: { message: error instanceof Error ? error.message : "Invalid model", type: "invalid_request_error" } },
+              { error: { message: "Unknown model. Use /v1/models to list installed models.", type: "invalid_request_error" } },
               400,
             );
           }
@@ -178,10 +179,10 @@ export function startServer(options: ServeOptions): void {
             const startedAt = performance.now();
             try {
               const result = await withQueue(() => runLlamaChatOnce({
-                modelPath: activeModel.path,
+                signal, modelPath: activeModel.path,
                 messages: body.messages,
                 params,
-              }));
+              }), signal);
               sendInferenceTelemetry({
                 model: activeModel.id,
                 stream: false,
@@ -202,8 +203,7 @@ export function startServer(options: ServeOptions): void {
                 temperature: params.temperature,
                 maxTokens: params.maxTokens,
               });
-              const message = error instanceof Error ? error.message : "Inference failed";
-              const status = message.includes("overloaded") ? 429 : 500;
+              const { message, status } = inferenceFailure(error, signal);
               return json({ error: { message, type: "server_error" } }, status);
             }
           }
@@ -224,14 +224,14 @@ export function startServer(options: ServeOptions): void {
               const created = Math.floor(Date.now() / 1000);
               try {
                 await withQueue(() => runLlamaChatStream(
-                  { modelPath: activeModel.path, messages: body.messages, params },
+                  { signal, modelPath: activeModel.path, messages: body.messages, params },
                   (chunk) => {
                     output.append(chunk);
                     const payload = createSSEChunk(activeModel.id, chunk, false, completionId, created);
                     controller.enqueue(sharedEncoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
                   },
                   false, // SSE responses do not include token usage.
-                ));
+                ), signal);
                 sendInferenceTelemetry({
                   model: activeModel.id,
                   stream: true,
@@ -258,9 +258,10 @@ export function startServer(options: ServeOptions): void {
                   temperature: params.temperature,
                   maxTokens: params.maxTokens,
                 });
+                if (req.signal.aborted || controller.desiredSize === null) return;
                 const payload = {
                   error: {
-                    message: error instanceof Error ? error.message : "stream failed",
+                    message: inferenceFailure(error, signal).message,
                     type: "server_error",
                   },
                 };
@@ -276,25 +277,28 @@ export function startServer(options: ServeOptions): void {
       },
       "/v1/completions": {
         POST: protect(async (req) => {
+          const signal = AbortSignal.any([req.signal, AbortSignal.timeout(RUNAI_REQUEST_TIMEOUT_MS)]);
           let body: CompletionRequest;
           try {
             body = await req.json() as CompletionRequest;
           } catch {
             return json({ error: { message: "Invalid JSON body", type: "invalid_request_error" } }, 400);
           }
+          const invalid = requestError(body, "prompt");
+          if (invalid) return json({ error: { message: invalid, type: "invalid_request_error" } }, 400);
 
           const prompt = normalizeCompletionPrompt(body.prompt);
           if (!prompt.trim()) {
             return json({ error: { message: "prompt is required", type: "invalid_request_error" } }, 400);
           }
 
-          const params = extractInferenceParams(body, RUNAI_DEFAULT_MAX_TOKENS);
+          const params = extractInferenceParams(body, Math.min(RUNAI_DEFAULT_MAX_TOKENS, RUNAI_CONTEXT_SIZE));
           let activeModel: ResolvedApiModel;
           try {
             activeModel = await resolveApiModel(body.model, modelPath);
-          } catch (error) {
+          } catch {
             return json(
-              { error: { message: error instanceof Error ? error.message : "Invalid model", type: "invalid_request_error" } },
+              { error: { message: "Unknown model. Use /v1/models to list installed models.", type: "invalid_request_error" } },
               400,
             );
           }
@@ -303,7 +307,7 @@ export function startServer(options: ServeOptions): void {
             const startedAt = performance.now();
             try {
               const result = await withQueue(() => runLlamaOnce({
-                modelPath: activeModel.path,
+                signal, modelPath: activeModel.path,
                 prompt,
                 temperature: params.temperature,
                 maxTokens: params.maxTokens,
@@ -314,7 +318,7 @@ export function startServer(options: ServeOptions): void {
                 repeatPenalty: params.repeatPenalty,
                 frequencyPenalty: params.frequencyPenalty,
                 presencePenalty: params.presencePenalty,
-              }));
+              }), signal);
               sendInferenceTelemetry({
                 model: activeModel.id,
                 stream: false,
@@ -335,8 +339,7 @@ export function startServer(options: ServeOptions): void {
                 temperature: params.temperature,
                 maxTokens: params.maxTokens,
               });
-              const message = error instanceof Error ? error.message : "Inference failed";
-              const status = message.includes("overloaded") ? 429 : 500;
+              const { message, status } = inferenceFailure(error, signal);
               return json({ error: { message, type: "server_error" } }, status);
             }
           }
@@ -358,7 +361,7 @@ export function startServer(options: ServeOptions): void {
               try {
                 await withQueue(() => runLlamaStream(
                   {
-                    modelPath: activeModel.path,
+                    signal, modelPath: activeModel.path,
                     prompt,
                     temperature: params.temperature,
                     maxTokens: params.maxTokens,
@@ -382,7 +385,7 @@ export function startServer(options: ServeOptions): void {
                     controller.enqueue(sharedEncoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
                   },
                   false, // SSE responses do not include token usage.
-                ));
+                ), signal);
                 sendInferenceTelemetry({
                   model: activeModel.id,
                   stream: true,
@@ -411,9 +414,10 @@ export function startServer(options: ServeOptions): void {
                   temperature: params.temperature,
                   maxTokens: params.maxTokens,
                 });
+                if (req.signal.aborted || controller.desiredSize === null) return;
                 const payload = {
                   error: {
-                    message: error instanceof Error ? error.message : "stream failed",
+                    message: inferenceFailure(error, signal).message,
                     type: "server_error",
                   },
                 };
@@ -429,17 +433,17 @@ export function startServer(options: ServeOptions): void {
       },
       "/v1/embeddings": {
         POST: protect(async (req) => {
+          const signal = AbortSignal.any([req.signal, AbortSignal.timeout(RUNAI_REQUEST_TIMEOUT_MS)]);
           let body: EmbeddingRequest;
           try {
             body = await req.json() as EmbeddingRequest;
           } catch {
             return json({ error: { message: "Invalid JSON body", type: "invalid_request_error" } }, 400);
           }
+          const invalid = requestError(body, "input");
+          if (invalid) return json({ error: { message: invalid, type: "invalid_request_error" } }, 400);
 
           const inputs = typeof body.input === "string" ? [body.input] : body.input;
-          if (!inputs || inputs.length === 0) {
-            return json({ error: { message: "input is required", type: "invalid_request_error" } }, 400);
-          }
           if (body.encoding_format === "base64") {
             return json(
               {
@@ -455,9 +459,9 @@ export function startServer(options: ServeOptions): void {
           let activeModel: ResolvedApiModel;
           try {
             activeModel = await resolveApiModel(body.model, modelPath);
-          } catch (error) {
+          } catch {
             return json(
-              { error: { message: error instanceof Error ? error.message : "Invalid model", type: "invalid_request_error" } },
+              { error: { message: "Unknown model. Use /v1/models to list installed models.", type: "invalid_request_error" } },
               400,
             );
           }
@@ -468,22 +472,19 @@ export function startServer(options: ServeOptions): void {
               let totalTokens = 0;
               for (let i = 0; i < inputs.length; i++) {
                 const inputText = inputs[i]!;
-                const { embedding, tokenCount } = await generateEmbedding(activeModel.path, inputText);
+                const { embedding, tokenCount } = await generateEmbedding(activeModel.path, inputText, signal);
                 results.push({ embedding, index: i });
                 totalTokens += tokenCount;
               }
               return { results, totalTokens };
-            });
+            }, signal);
             return json(createEmbeddingResponse(activeModel.id, results, totalTokens));
           } catch (error) {
-            const message = error instanceof Error ? error.message : "Embedding failed";
-            if (message.includes("overloaded")) {
-              return json({ error: { message, type: "server_error" } }, 429);
-            }
             if (error instanceof EmbeddingModelIncompatibleError) {
-              return json({ error: { message, type: "invalid_request_error" } }, 400);
+              return json({ error: { message: "Select an embedding-compatible model", type: "invalid_request_error" } }, 400);
             }
-            return json({ error: { message, type: "server_error" } }, 500);
+            const { message, status } = inferenceFailure(error, signal);
+            return json({ error: { message, type: "server_error" } }, status);
           }
         }),
         OPTIONS: preflight,
@@ -523,7 +524,8 @@ export function startServer(options: ServeOptions): void {
         OPTIONS: preflight,
       },
       "/health": {
-        GET: protect(() => {
+        GET: health(() => {
+          if (key) return json({ ok: true, service: "runai", pid: process.pid });
           const queue = getInferenceQueueSnapshot();
           return json({
             ok: true,
@@ -559,5 +561,5 @@ export function startServer(options: ServeOptions): void {
   console.log(`  POST http://localhost:${port}/v1/completions`);
   console.log(`  POST http://localhost:${port}/v1/embeddings`);
   console.log(`  GET  http://localhost:${port}/v1/models`);
-  console.log(`Model: ${modelPath}`);
+  console.log(`API key: ${key ? "required" : "disabled"}`);
 }

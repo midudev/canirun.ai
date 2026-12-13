@@ -3,7 +3,7 @@ import { mkdir, readdir } from "node:fs/promises";
 import { RUNAI_MODEL_DIR } from "./config";
 
 export async function ensureModelDir(): Promise<string> {
-  await mkdir(RUNAI_MODEL_DIR, { recursive: true });
+  await mkdir(RUNAI_MODEL_DIR, { recursive: true, mode: 0o700 });
   return RUNAI_MODEL_DIR;
 }
 

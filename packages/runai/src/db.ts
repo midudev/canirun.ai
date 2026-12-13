@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync } from "node:fs";
-import { dirname } from "node:path";
+import { existsSync } from "node:fs";
+import { preparePrivateFile, publicSourceUrl } from "./private-files";
 import { Database, type Statement } from "bun:sqlite";
 import { RUNAI_DB_PATH } from "./config";
 
@@ -28,7 +28,7 @@ function mapRow(row: RawRow): InstalledModelRecord {
     id: row.id,
     name: row.name,
     path: row.path,
-    sourceUrl: row.source_url,
+    sourceUrl: publicSourceUrl(row.source_url),
     sourceRepo: row.source_repo,
     sourceFile: row.source_file,
     installedAt: row.installed_at,
@@ -46,8 +46,7 @@ let _stmtGetById: Statement | null = null;
 
 function getDb(): Database {
   if (dbInstance) return dbInstance;
-  const dir = dirname(RUNAI_DB_PATH);
-  mkdirSync(dir, { recursive: true });
+  preparePrivateFile(RUNAI_DB_PATH);
   dbInstance = new Database(RUNAI_DB_PATH);
   dbInstance.exec("PRAGMA journal_mode = WAL;");
   if (!dbInitialized) {
@@ -64,6 +63,19 @@ function getDb(): Database {
       CREATE INDEX IF NOT EXISTS idx_installed_models_installed_at
         ON installed_models(installed_at DESC);
     `);
+    // Clear legacy signed download parameters once on upgrade.
+    if (dbInstance.query<{ user_version: number }, []>("PRAGMA user_version").get()?.user_version === 0) {
+      const rows = dbInstance.query<{ id: string; source_url: string }, []>(
+        "SELECT id, source_url FROM installed_models WHERE source_url IS NOT NULL",
+      ).all();
+      dbInstance.transaction(() => {
+        for (const row of rows) {
+          const clean = publicSourceUrl(row.source_url);
+          if (clean !== row.source_url) dbInstance!.run("UPDATE installed_models SET source_url = ? WHERE id = ?", [clean, row.id]);
+        }
+        dbInstance!.exec("PRAGMA user_version = 1;");
+      })();
+    }
     dbInitialized = true;
   }
   return dbInstance;
@@ -142,7 +154,7 @@ export function upsertInstalledModel(input: {
     input.id,
     input.name,
     input.path,
-    input.sourceUrl ?? null,
+    publicSourceUrl(input.sourceUrl),
     input.sourceRepo ?? null,
     input.sourceFile ?? null,
     new Date().toISOString(),
