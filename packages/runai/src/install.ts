@@ -74,14 +74,19 @@ function isMainModelGGUF(fileName: string): boolean {
 }
 
 export function pickBestGGUFFile(files: string[], quantName: string): string | undefined {
-  const preferredFiles = files.filter(isMainModelGGUF);
-  const ranked = [...(preferredFiles.length > 0 ? preferredFiles : files)]
-    .map((filename) => ({
-      filename,
-      score: scoreCandidate(filename, quantName),
-    }))
-    .sort((a, b) => b.score - a.score || a.filename.length - b.filename.length);
-  return ranked[0]?.filename;
+  // The installer saves one file. A single shard or projector cannot stand alone.
+  const complete = files.filter(filename => !/mmproj|projector|\d+-of-\d+\.gguf$/i.test(filename));
+  const preferred = complete.filter(isMainModelGGUF);
+  let best: string | undefined;
+  let bestScore = -1;
+  for (const filename of preferred.length ? preferred : complete) {
+    const score = scoreCandidate(filename, quantName);
+    if (!best || score > bestScore || (score === bestScore && filename.length < best.length)) {
+      best = filename;
+      bestScore = score;
+    }
+  }
+  return best;
 }
 
 async function fetchRepoMetadata(repo: string): Promise<HuggingFaceModelApi | null> {
@@ -135,20 +140,28 @@ export async function resolveHfGGUFDownload(model: DownloadableModel): Promise<{
     if (!/(instruct|chat)/i.test(name!)) candidates.add(`${source}-Instruct-GGUF`);
   }
 
-  // Fetch candidates concurrently, but always prefer the publisher's curated entry.
-  const pending = [...candidates].map(repo => fetchRepoMetadata(repo));
-  for (const [index, repo] of [...candidates].entries()) {
-    const metadata = await pending[index];
-    if (metadata?.id?.toLowerCase() !== repo.toLowerCase() || !metadata?.sha?.match(/^[a-f0-9]{40}$/i)) continue;
+  async function resolveRepo(repo: string) {
+    const metadata = await fetchRepoMetadata(repo);
+    if (metadata?.id?.toLowerCase() !== repo.toLowerCase() || !metadata?.sha?.match(/^[a-f0-9]{40}$/i)) return null;
     const files = (metadata.siblings ?? []).filter(f => /\.gguf$/i.test(f.rfilename)
+      && /^[a-f0-9]{64}$/i.test(f.lfs?.sha256 ?? "")
       && !f.rfilename.split("/").some(part => !part || part === "." || part === ".."));
     const file = pickBestGGUFFile(files.map(f => f.rfilename), model.quant);
     const info = files.find(f => f.rfilename === file);
     const sha256 = info?.lfs?.sha256;
-    if (!file || !sha256 || !/^[a-f0-9]{64}$/i.test(sha256)) continue;
+    if (!file || !sha256) return null;
     const encoded = file.split("/").map(encodeURIComponent).join("/");
     const url = `https://huggingface.co/${repo}/resolve/${metadata.sha}/${encoded}?download=true`;
     return { url, repo, file, sizeBytes: info?.size ?? null, sha256 };
+  }
+
+  // Avoid speculative requests on a curated hit. Probe fallbacks in parallel.
+  if (model.ggufRepo && candidates.delete(model.ggufRepo)) {
+    const preferred = await resolveRepo(model.ggufRepo);
+    if (preferred) return preferred;
+  }
+  for (const result of await Promise.all([...candidates].map(resolveRepo))) {
+    if (result) return result;
   }
   throw new Error(`No verifiable GGUF found for ${model.name} from ${owner}. Pass an explicit GGUF URL to runai pull.`);
 }

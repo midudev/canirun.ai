@@ -19,7 +19,7 @@ function recommendationOptionLabel(item: RecommendedModel, index: number): strin
   const fitLine = `   ${paint("☆ Fit:", ANSI.magenta, true)} ${paint(`${fit}/100`, ANSI.green, true)}`;
   const metricsLine = `   ${paint("⛁", ANSI.cyan, true)} ${paint("Disk:", ANSI.cyan, true)} ${paint(`${item.diskNeededGB} GB`, ANSI.cyan, true)}   ${paint("⛃", ANSI.cyan, true)} ${paint("VRAM:", ANSI.cyan, true)} ${paint(`~${item.memoryNeededGB} GB`, ANSI.cyan, true)}`;
   const speedLine = `   ${paint("⚡Speed expected:", ANSI.yellow)} ~${item.expectedTokensPerSec ?? "?"} tok/s`;
-  const sourceLine = `   ${paint("Source:", ANSI.gray, true)} ${item.ggufRepo ?? item.provider}`;
+  const sourceLine = `   ${paint("Publisher:", ANSI.gray, true)} ${item.provider}`;
   return `${paint(String(index + 1), ANSI.bold)}. ${item.name} ${quant}\n${fitLine}\n${metricsLine}\n${speedLine}\n${sourceLine}\n`;
 }
 

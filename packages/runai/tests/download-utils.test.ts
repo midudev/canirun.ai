@@ -38,6 +38,12 @@ describe("GGUF source resolution", () => {
     ).toBe("model-Q4_K_M.gguf");
   });
 
+  test("never installs a projector or an individual shard as the model", () => {
+    const partials = ["mmproj-f16.gguf", "model-Q4_K_M-00001-of-00002.gguf"];
+    expect(pickBestGGUFFile(partials, "Q4_K_M")).toBeUndefined();
+    expect(pickBestGGUFFile([...partials, "full-Q5.gguf"], "Q4_K_M")).toBe("full-Q5.gguf");
+  });
+
   test("prioritizes curated repos and caches metadata and file size", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const url = String(input);
@@ -72,9 +78,7 @@ describe("GGUF source resolution", () => {
     expect(first.sha256).toBe("b".repeat(64));
     expect(first.sizeBytes).toBe(1024);
     expect(first.url).toContain(`/resolve/${"a".repeat(40)}/`);
-    expect(fetchMock.mock.calls.filter(([input]) =>
-      String(input).endsWith("/api/models/Qwen/Qwen3-8B-GGUF?blobs=true")
-    )).toHaveLength(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "HEAD")).toHaveLength(0);
   });
 
