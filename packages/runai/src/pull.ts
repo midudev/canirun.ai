@@ -1,5 +1,7 @@
-import { createWriteStream, existsSync } from "node:fs";
-import { rename, stat, statfs } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { finished } from "node:stream/promises";
+import { constants, createReadStream, createWriteStream, existsSync } from "node:fs";
+import { lstat, rename, stat, statfs, unlink } from "node:fs/promises";
 import { dirname } from "node:path";
 import { once } from "node:events";
 import { ensureModelDir, modelPathFromUrl } from "./model-store";
@@ -159,17 +161,41 @@ async function fetchDownload(url: string, offset: number): Promise<Response> {
   throw lastError instanceof Error ? lastError : new Error("Download failed");
 }
 
-export async function pullModel(url: string, explicitName?: string, label = "download"): Promise<string> {
+async function expectedDigest(url: string, provided?: string) {
+  const parsed = new URL(url);
+  if (!["https:", "http:"].includes(parsed.protocol)) throw new Error("Expected an HTTP(S) model URL.");
+  let digest = provided;
+  if (!digest && parsed.origin === "https://huggingface.co" && parsed.pathname.includes("/resolve/")) {
+    // Read the Hub's LFS digest before it redirects to the content CDN.
+    const response = await fetch(url, { method: "HEAD", redirect: "manual", signal: AbortSignal.timeout(10000) });
+    digest = response.headers.get("x-linked-etag")?.replace(/^"|"$/g, "");
+  }
+  if (!digest || !/^[a-f0-9]{64}$/i.test(digest)) {
+    throw new Error("A trusted SHA-256 is required. Pass --sha256 <64 hex digits> with the direct GGUF URL.");
+  }
+  return digest.toLowerCase();
+}
+
+async function hashFile(path: string) {
+  const hash = createHash("sha256");
+  if (!(await lstat(path)).isFile()) throw new Error("Expected a regular model file.");
+  for await (const chunk of createReadStream(path, { highWaterMark: 1024 * 1024 })) hash.update(chunk);
+  return hash;
+}
+
+export async function pullModel(url: string, explicitName?: string, label = "download", sha256?: string): Promise<string> {
+  const expected = await expectedDigest(url, sha256);
   await ensureModelDir();
   const targetPath = modelPathFromUrl(url, explicitName);
   const tempPath = `${targetPath}.part`;
 
   if (existsSync(targetPath)) {
-    const existing = await stat(targetPath);
-    if (existing.size > 0) return targetPath;
+    if ((await hashFile(targetPath)).digest("hex") === expected) return targetPath;
+    throw new Error("Existing file does not match the SHA-256. Choose a different --name.");
   }
 
-  let downloaded = existsSync(tempPath) ? (await stat(tempPath)).size : 0;
+  let downloaded = existsSync(tempPath) ? (await lstat(tempPath)).size : 0;
+  let hash = downloaded ? await hashFile(tempPath) : createHash("sha256");
   let total = 0;
   let lastUpdate = 0;
   let lastPercentPrinted = -1;
@@ -207,12 +233,19 @@ export async function pullModel(url: string, explicitName?: string, label = "dow
       if (!response.body) throw new Error("Download failed: empty response body");
 
       const isResumed = downloaded > 0 && response.status === 206;
-      if (downloaded > 0 && !isResumed) downloaded = 0;
+      if (downloaded > 0 && !isResumed) {
+        downloaded = 0;
+        hash = createHash("sha256");
+      }
       const contentLength = Number(response.headers.get("content-length") || "0");
       total = rangeTotal ?? (contentLength > 0 ? downloaded + contentLength : 0);
       await assertEnoughDiskSpace(targetPath, total > 0 ? total - downloaded : 0);
 
-      const file = createWriteStream(tempPath, { flags: isResumed ? "a" : "w" });
+      const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_NOFOLLOW
+        | (isResumed ? constants.O_APPEND : constants.O_TRUNC);
+      const file = createWriteStream(tempPath, { flags, mode: 0o600, highWaterMark: 1024 * 1024 });
+      const flushed = finished(file);
+      void flushed.catch(() => {}); // Await in finally, including early disk errors.
       const reader = response.body.getReader();
       try {
         while (true) {
@@ -223,7 +256,9 @@ export async function pullModel(url: string, explicitName?: string, label = "dow
           }
           if (!value) continue;
           downloaded += value.length;
-          if (!file.write(Buffer.from(value))) await once(file, "drain");
+          hash.update(value);
+          if (file.destroyed) throw file.errored ?? new Error("File closed during download");
+          if (!file.write(value)) await once(file, "drain");
           const now = Date.now();
           if (now - lastUpdate < 80) continue;
           lastUpdate = now;
@@ -274,10 +309,9 @@ export async function pullModel(url: string, explicitName?: string, label = "dow
         if (attempt === DOWNLOAD_RETRIES) throw error;
         await sleep(retryDelayMs(attempt));
       } finally {
-        await new Promise<void>((resolve, reject) => {
-          file.once("error", reject);
-          file.end(() => resolve());
-        });
+        file.end();
+        await flushed;
+        reader.releaseLock();
       }
     }
 
@@ -288,8 +322,12 @@ export async function pullModel(url: string, explicitName?: string, label = "dow
       );
     }
 
+    if (hash.digest("hex") !== expected) {
+      await unlink(tempPath);
+      throw new Error("SHA-256 mismatch. Discarded the partial download.");
+    }
     await rename(tempPath, targetPath);
-    const details = await stat(targetPath);
+    const details = partial;
     if (process.stdout.isTTY) {
       const bar = formatBar(100);
       const pctLabel = "100%";
@@ -301,8 +339,6 @@ export async function pullModel(url: string, explicitName?: string, label = "dow
     }
     console.log(`Installed ${label} (${formatBytes(details.size)})`);
     return targetPath;
-  } catch (error) {
-    throw error;
   } finally {
     clearTwoLineBlock(renderedTwoLineBlock);
     if (cursorHidden) setCursorVisible(true);

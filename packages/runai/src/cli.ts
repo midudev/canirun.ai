@@ -41,7 +41,7 @@ Discover:
 
 Advanced:
   runai chat [--model <path-or-id>]      Open interactive chat
-  runai pull <url> [--name ...]          Save a direct GGUF URL with a custom name
+  runai pull <url> [--name ...] [--sha256 ...]  Verify and save a GGUF file
   runai show [model] [--json]            Show model metadata & info
   runai bench [--model <path-or-id>]     Benchmark a model (tok/s, TTFT)
   runai load [model]                     Pre-load a model into memory
@@ -61,6 +61,7 @@ Environment:
   RUNAI_MODEL_DIR         Model storage directory (~/.runai/models)
   RUNAI_PORT              API server port (11435)
   RUNAI_MODEL             Default model for API
+  RUNAI_ALLOWED_ORIGINS   Comma-separated browser origins for the local API
   RUNAI_KEEP_ALIVE        Idle model unload time in seconds (300)
   RUNAI_MAX_QUEUE         Max queued requests (64)
   RUNAI_MAX_TOKENS        Default max tokens (2048)

@@ -167,10 +167,10 @@ export async function handleBrowse(args: string[]): Promise<void> {
 }
 
 export async function handlePull(args: string[]): Promise<void> {
-  const request = positionalArgs(args, ["--name"]).join(" ");
+  const request = positionalArgs(args, ["--name", "--sha256"]).join(" ");
   const name = getArgValue(args, "--name");
   const installed = request
-    ? await installRequestedModel(request, name)
+    ? await installRequestedModel(request, name, getArgValue(args, "--sha256"))
     : await installModelInteractively();
   if (!installed) {
     if (!request && !process.stdin.isTTY) {

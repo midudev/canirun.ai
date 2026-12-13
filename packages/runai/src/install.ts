@@ -4,47 +4,18 @@ import type { RecommendedModel } from "./types";
 
 interface HuggingFaceModelApi {
   id?: string;
-  siblings?: Array<{ rfilename?: string }>;
+  sha?: string;
+  siblings?: Array<{ rfilename: string; size?: number; lfs?: { sha256?: string } }>;
 }
 
 const HF_METADATA_TTL_MS = 5 * 60 * 1000;
-const HF_RESOLVE_CONCURRENCY = 4;
 const metadataCache = new Map<string, {
   expiresAt: number;
   value: Promise<HuggingFaceModelApi | null>;
 }>();
-const sizeCache = new Map<string, {
-  expiresAt: number;
-  value: Promise<number | null>;
-}>();
-const searchCache = new Map<string, {
-  expiresAt: number;
-  value: Promise<string[]>;
-}>();
-
 export function clearHfResolutionCaches(): void {
   metadataCache.clear();
-  sizeCache.clear();
-  searchCache.clear();
 }
-
-const TRUSTED_GGUF_PUBLISHERS = new Set([
-  "bartowski",
-  "deepseek-ai",
-  "google",
-  "huggingfacetb",
-  "lmstudio-community",
-  "meta-llama",
-  "meta-models",
-  "microsoft",
-  "minimaxai",
-  "mistralai",
-  "moonshotai",
-  "nvidia",
-  "openai",
-  "qwen",
-  "unsloth",
-]);
 
 export function getRepoFromModelUrl(modelUrl: string): string {
   let parsed: URL;
@@ -53,11 +24,11 @@ export function getRepoFromModelUrl(modelUrl: string): string {
   } catch {
     throw new Error(`Invalid model URL: ${modelUrl}`);
   }
-  if (parsed.hostname !== "huggingface.co") {
+  if (parsed.origin !== "https://huggingface.co" || parsed.username || parsed.password) {
     throw new Error(`Unsupported source host (${parsed.hostname}). Only Hugging Face is supported for now.`);
   }
   const parts = parsed.pathname.split("/").filter(Boolean);
-  if (parts.length < 2) {
+  if (parts.length < 2 || !parts.slice(0, 2).every(part => /^[a-z0-9][a-z0-9_.-]*$/i.test(part))) {
     throw new Error(`Cannot parse Hugging Face repo from URL: ${modelUrl}`);
   }
   return `${parts[0]}/${parts[1]}`;
@@ -117,10 +88,10 @@ async function fetchRepoMetadata(repo: string): Promise<HuggingFaceModelApi | nu
   const cached = metadataCache.get(repo);
   if (cached && cached.expiresAt > Date.now()) return cached.value;
 
-  const metadataUrl = `https://huggingface.co/api/models/${repo}`;
+  const metadataUrl = `https://huggingface.co/api/models/${repo}?blobs=true`;
   const value = (async () => {
     try {
-      const response = await fetch(metadataUrl);
+      const response = await fetch(metadataUrl, { redirect: "error", signal: AbortSignal.timeout(10000) });
       if (!response.ok) return null;
       return await response.json() as HuggingFaceModelApi;
     } catch {
@@ -134,108 +105,9 @@ async function fetchRepoMetadata(repo: string): Promise<HuggingFaceModelApi | nu
   return value;
 }
 
-function getGGUFFiles(payload: HuggingFaceModelApi): string[] {
-  return (payload.siblings || [])
-    .map((item) => item.rfilename || "")
-    .filter((name) => name.toLowerCase().endsWith(".gguf"));
-}
-
-function normalizeModelName(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/-gguf$/, "")
-    .replace(/[^a-z0-9]/g, "");
-}
-
-function directRepoCandidates(sourceRepo: string): string[] {
-  const [owner, rawName] = sourceRepo.split("/");
-  const names = new Set([rawName]);
-  if (!/-gguf$/i.test(rawName)) {
-    names.add(`${rawName}-GGUF`);
-    if (!/(instruct|chat)/i.test(rawName)) names.add(`${rawName}-Instruct-GGUF`);
-  }
-
-  const repos = new Set<string>([sourceRepo]);
-  for (const name of names) {
-    repos.add(`${owner}/${name}`);
-    repos.add(`lmstudio-community/${name}`);
-    repos.add(`bartowski/${name}`);
-    repos.add(`unsloth/${name}`);
-  }
-  return [...repos];
-}
-
-async function searchTrustedGGUFRepos(sourceRepo: string): Promise<string[]> {
-  const cached = searchCache.get(sourceRepo);
-  if (cached && cached.expiresAt > Date.now()) return cached.value;
-
-  const value = searchTrustedGGUFReposUncached(sourceRepo);
-  searchCache.set(sourceRepo, {
-    expiresAt: Date.now() + HF_METADATA_TTL_MS,
-    value,
-  });
-  return value;
-}
-
-async function searchTrustedGGUFReposUncached(sourceRepo: string): Promise<string[]> {
-  const sourceName = sourceRepo.split("/")[1] || sourceRepo;
-  const query = sourceName
-    .replace(/-(instruct|chat)(-.+)?$/i, "")
-    .replace(/-gguf$/i, "");
-  const url = new URL("https://huggingface.co/api/models");
-  url.searchParams.set("search", `${query} GGUF`);
-  url.searchParams.set("filter", "gguf");
-  url.searchParams.set("sort", "downloads");
-  url.searchParams.set("direction", "-1");
-  url.searchParams.set("limit", "30");
-
-  try {
-    const response = await fetch(url);
-    if (!response.ok) return [];
-    const results = await response.json() as HuggingFaceModelApi[];
-    const normalizedSource = normalizeModelName(sourceName);
-    return results
-      .map((result) => result.id || "")
-      .filter((id) => {
-        const [publisher, name] = id.split("/");
-        if (!publisher || !name || !TRUSTED_GGUF_PUBLISHERS.has(publisher.toLowerCase())) {
-          return false;
-        }
-        const normalizedCandidate = normalizeModelName(name);
-        return (
-          normalizedCandidate.includes(normalizedSource)
-          || normalizedSource.includes(normalizedCandidate)
-        );
-      });
-  } catch {
-    return [];
-  }
-}
-
 function formatDownloadSize(bytes: number): string {
   const gb = bytes / (1024 ** 3);
   return gb >= 1 ? `${gb.toFixed(1)} GB` : `${Math.ceil(bytes / (1024 ** 2))} MB`;
-}
-
-async function getRemoteFileSize(url: string): Promise<number | null> {
-  const cached = sizeCache.get(url);
-  if (cached && cached.expiresAt > Date.now()) return cached.value;
-
-  const value = (async () => {
-    try {
-      const response = await fetch(url, { method: "HEAD", redirect: "follow" });
-      if (!response.ok) return null;
-      const bytes = Number(response.headers.get("content-length") || "0");
-      return Number.isFinite(bytes) && bytes > 0 ? bytes : null;
-    } catch {
-      return null;
-    }
-  })();
-  sizeCache.set(url, {
-    expiresAt: Date.now() + HF_METADATA_TTL_MS,
-    value,
-  });
-  return value;
 }
 
 type DownloadableModel = Pick<
@@ -248,44 +120,37 @@ export async function resolveHfGGUFDownload(model: DownloadableModel): Promise<{
   repo: string;
   file: string;
   sizeBytes: number | null;
+  sha256: string;
 }> {
-  const sourceRepo = getRepoFromModelUrl(model.sourceUrl);
-  const tryCandidates = async (candidates: string[]) => {
-    const uniqueCandidates = [...new Set(candidates)];
-    for (let index = 0; index < uniqueCandidates.length; index += HF_RESOLVE_CONCURRENCY) {
-      const batch = uniqueCandidates.slice(index, index + HF_RESOLVE_CONCURRENCY);
-      const matches = await Promise.all(batch.map(async (repo) => {
-        const metadata = await fetchRepoMetadata(repo);
-        if (!metadata) return null;
-        const file = pickBestGGUFFile(getGGUFFiles(metadata), model.quant);
-        return file ? { repo, file } : null;
-      }));
-      const match = matches.find((candidate) => candidate !== null);
-      if (!match) continue;
-
-      const encodedFile = encodeURIComponent(match.file).replace(/%2F/g, "/");
-      const url = `https://huggingface.co/${match.repo}/resolve/main/${encodedFile}?download=true`;
-      const sizeBytes = await getRemoteFileSize(url);
-      return { url, repo: match.repo, file: match.file, sizeBytes };
-    }
-    return null;
-  };
-
-  const directCandidates = model.ggufRepo
-    ? [model.ggufRepo, ...directRepoCandidates(sourceRepo)]
-    : directRepoCandidates(sourceRepo);
-  const directMatch = await tryCandidates(directCandidates);
-  if (directMatch) return directMatch;
-
-  const searchedMatch = await tryCandidates(await searchTrustedGGUFRepos(sourceRepo));
-  if (searchedMatch) {
-    return searchedMatch;
+  const source = getRepoFromModelUrl(model.sourceUrl);
+  const [owner, name] = source.split("/");
+  const candidates = new Set<string>();
+  if (model.ggufRepo && model.ggufRepo.split("/")[0]?.toLowerCase() === owner!.toLowerCase()
+    && /^[a-z0-9_.-]+\/[a-z0-9][a-z0-9_.-]*$/i.test(model.ggufRepo)) {
+    candidates.add(model.ggufRepo);
+  }
+  candidates.add(source);
+  if (!/-gguf$/i.test(name!)) {
+    candidates.add(`${source}-GGUF`);
+    if (!/(instruct|chat)/i.test(name!)) candidates.add(`${source}-Instruct-GGUF`);
   }
 
-  throw new Error(
-    `No compatible ${model.quant} GGUF was found for ${model.name} in its official or trusted community repositories. `
-    + "Try another model or pass a direct GGUF URL to `runai pull`.",
-  );
+  // Fetch candidates concurrently, but always prefer the publisher's curated entry.
+  const pending = [...candidates].map(repo => fetchRepoMetadata(repo));
+  for (const [index, repo] of [...candidates].entries()) {
+    const metadata = await pending[index];
+    if (metadata?.id?.toLowerCase() !== repo.toLowerCase() || !metadata?.sha?.match(/^[a-f0-9]{40}$/i)) continue;
+    const files = (metadata.siblings ?? []).filter(f => /\.gguf$/i.test(f.rfilename)
+      && !f.rfilename.split("/").some(part => !part || part === "." || part === ".."));
+    const file = pickBestGGUFFile(files.map(f => f.rfilename), model.quant);
+    const info = files.find(f => f.rfilename === file);
+    const sha256 = info?.lfs?.sha256;
+    if (!file || !sha256 || !/^[a-f0-9]{64}$/i.test(sha256)) continue;
+    const encoded = file.split("/").map(encodeURIComponent).join("/");
+    const url = `https://huggingface.co/${repo}/resolve/${metadata.sha}/${encoded}?download=true`;
+    return { url, repo, file, sizeBytes: info?.size ?? null, sha256 };
+  }
+  throw new Error(`No verifiable GGUF found for ${model.name} from ${owner}. Pass an explicit GGUF URL to runai pull.`);
 }
 
 export async function installCatalogModel(model: DownloadableModel): Promise<{
@@ -299,7 +164,7 @@ export async function installCatalogModel(model: DownloadableModel): Promise<{
   log.info(`File: ${resolved.file}`);
   if (resolved.sizeBytes) log.info(`Download: ${formatDownloadSize(resolved.sizeBytes)}`);
   console.log("");
-  const installedPath = await pullModel(resolved.url, `${model.id}.gguf`, model.id);
+  const installedPath = await pullModel(resolved.url, `${model.id}.gguf`, model.id, resolved.sha256);
   log.success(`Saved at ${installedPath}`);
   return {
     path: installedPath,

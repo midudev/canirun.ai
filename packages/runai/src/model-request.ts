@@ -166,6 +166,7 @@ async function persistCatalogInstall(model: RecommendedModel): Promise<Installed
 export async function installRequestedModel(
   request: string,
   explicitName?: string,
+  sha256?: string,
 ): Promise<InstalledModelRecord> {
   const value = request.trim();
   if (!value) throw new Error("A model name or GGUF URL is required.");
@@ -174,6 +175,7 @@ export async function installRequestedModel(
     const url = new URL(value);
     const isDirectGguf = url.pathname.toLowerCase().endsWith(".gguf")
       || url.pathname.includes("/resolve/");
+    if (sha256 && !isDirectGguf && url.hostname === "huggingface.co") throw new Error("--sha256 requires a direct file URL.");
     let path: string;
     let sourceRepo: string | null = null;
     let sourceFile: string | null = null;
@@ -182,8 +184,9 @@ export async function installRequestedModel(
       const hardware = await detectHardware();
       const parts = url.pathname.split("/").filter(Boolean);
       if (parts.length < 2) throw new Error(`Invalid Hugging Face model URL: ${value}`);
-      const catalogModel = findModelByName(parts[1]!, hardware)
-        ?? findModelByName(`${parts[0]}/${parts[1]}`, hardware);
+      const repo = `${parts[0]}/${parts[1]}`;
+      const match = findModelByName(repo, hardware);
+      const catalogModel = match?.sourceUrl.toLowerCase() === `https://huggingface.co/${repo.toLowerCase()}` ? match : null;
       const fallbackId = normalizeModelId(explicitName || parts[1] || "model");
       const installed = catalogModel
         ? await persistCatalogInstall(catalogModel)
@@ -204,7 +207,7 @@ export async function installRequestedModel(
       return installed;
     }
 
-    path = await pullModel(value, explicitName);
+    path = await pullModel(value, explicitName, "download", sha256);
     sourceFile = basename(path);
 
     const record: InstalledModelRecord = {
@@ -220,6 +223,7 @@ export async function installRequestedModel(
     return record;
   }
 
+  if (sha256) throw new Error("--sha256 requires a direct file URL.");
   const normalized = normalizeModelId(value);
   const byId = getInstalledModelById(normalized);
   if (byId && isModelFilePresent(byId.path)) return byId;

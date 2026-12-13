@@ -4,11 +4,11 @@ import { installModelInteractively, installRequestedModel } from "../model-reque
 import { handleChat } from "./chat";
 
 export async function handleRun(args: string[]): Promise<void> {
-  const modelName = positionalArgs(args, ["--model"]).join(" ") || getArgValue(args, "--model");
+  const modelName = positionalArgs(args, ["--model", "--sha256"]).join(" ") || getArgValue(args, "--model");
 
   try {
     const installed = modelName
-      ? await installRequestedModel(modelName)
+      ? await installRequestedModel(modelName, undefined, getArgValue(args, "--sha256"))
       : await installModelInteractively();
     if (!installed) {
       if (!modelName && !process.stdin.isTTY) {

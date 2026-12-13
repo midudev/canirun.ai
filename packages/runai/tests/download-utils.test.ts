@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   clearHfResolutionCaches,
   getRepoFromModelUrl,
@@ -8,7 +8,7 @@ import {
 import { parseContentRangeTotal } from "../src/pull";
 
 describe("GGUF source resolution", () => {
-  beforeEach(() => {
+  afterEach(() => {
     clearHfResolutionCaches();
     vi.restoreAllMocks();
   });
@@ -47,10 +47,11 @@ describe("GGUF source resolution", () => {
           headers: { "content-length": String(4 * 1024 ** 3) },
         });
       }
-      if (url.endsWith("/api/models/Qwen/Qwen3-8B-GGUF")) {
+      if (url.endsWith("/api/models/Qwen/Qwen3-8B-GGUF?blobs=true")) {
         return Response.json({
           id: "Qwen/Qwen3-8B-GGUF",
-          siblings: [{ rfilename: "qwen3-8b-Q4_K_M.gguf" }],
+          sha: "a".repeat(40),
+          siblings: [{ rfilename: "qwen3-8b-Q4_K_M.gguf", size: 1024, lfs: { sha256: "b".repeat(64) } }],
         });
       }
       return new Response(null, { status: 404 });
@@ -68,10 +69,24 @@ describe("GGUF source resolution", () => {
 
     expect(first.repo).toBe("Qwen/Qwen3-8B-GGUF");
     expect(second).toEqual(first);
+    expect(first.sha256).toBe("b".repeat(64));
+    expect(first.sizeBytes).toBe(1024);
+    expect(first.url).toContain(`/resolve/${"a".repeat(40)}/`);
     expect(fetchMock.mock.calls.filter(([input]) =>
-      String(input).endsWith("/api/models/Qwen/Qwen3-8B-GGUF")
+      String(input).endsWith("/api/models/Qwen/Qwen3-8B-GGUF?blobs=true")
     )).toHaveLength(1);
-    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "HEAD")).toHaveLength(1);
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "HEAD")).toHaveLength(0);
+  });
+
+  test("automatic installs only consider the original publisher and require a hash", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({
+      id: "Qwen/Example", sha: "a".repeat(40), siblings: [{ rfilename: "example.gguf" }],
+    }));
+    await expect(resolveHfGGUFDownload({
+      id: "example", name: "Example", sourceUrl: "https://huggingface.co/Qwen/Example",
+      ggufRepo: "third-party/Example-GGUF", quant: "Q4_K_M",
+    })).rejects.toThrow("No verifiable GGUF");
+    expect(fetchMock.mock.calls.every(([url]) => String(url).startsWith("https://huggingface.co/api/models/Qwen/"))).toBe(true);
   });
 });
 
