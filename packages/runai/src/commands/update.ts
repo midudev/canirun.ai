@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { dirname } from "node:path";
 import * as p from "@clack/prompts";
 import { hasFlag } from "../cli-utils";
 import { RUNAI_NPM_PACKAGE } from "../config";
@@ -71,9 +71,12 @@ export async function handleUpdate(args: string[]): Promise<void> {
 
   if (installer) {
     // Read before checkout so an update never switches scripts mid-execution.
-    const script = await readFile(installer, "utf8");
+    const script = Bun.spawnSync(["git", "show", "HEAD:packages/runai/install/install.sh"], {
+      cwd: dirname(installer), stdout: "pipe", stderr: "ignore",
+    });
+    if (script.exitCode !== 0 || !script.stdout.length) throw new Error("Cannot read the installed Git revision.");
     const child = Bun.spawn(["bash", "-s", "--", "--release", update.latest], {
-      stdin: new Blob([script]), stdout: "inherit", stderr: "inherit",
+      stdin: new Blob([script.stdout]), stdout: "inherit", stderr: "inherit",
     });
     if (await child.exited !== 0) throw new Error("Could not install the verified GitHub release.");
     return;

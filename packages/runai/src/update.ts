@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { homedir } from "node:os";
@@ -85,7 +86,16 @@ export function isSourceCheckout(cliPath = process.argv[1] ?? ""): boolean {
 
 export function managedInstaller(cliPath = process.argv[1] ?? "", home = homedir()): string | null {
   const pkg = join(home, ".local/share/runai/src/packages/runai");
-  return resolve(cliPath) === join(pkg, "dist/cli.js") ? join(pkg, "install/install.sh") : null;
+  const entry = join(pkg, "dist/cli.js");
+  if (resolve(cliPath) !== entry) {
+    // Bun resolves the entrypoint, while HOME may still use a symlink.
+    try {
+      if (realpathSync(entry) !== realpathSync(cliPath)) return null;
+    } catch {
+      return null;
+    }
+  }
+  return join(pkg, "install/install.sh");
 }
 
 async function readCache(path = RUNAI_UPDATE_CACHE_PATH): Promise<UpdateCache | null> {

@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import {
   fetchLatestVersion,
@@ -108,6 +111,22 @@ describe("managed GitHub updates", () => {
     expect(managedInstaller("/dev/packages/runai/dist/cli.js", "/home/test")).toBeNull();
     const prefix = "/home/test/.local/share/runai/src/packages/runai";
     expect(managedInstaller(prefix + "/bin/../dist/cli.js", "/home/test")).toBe(prefix + "/install/install.sh");
+  });
+
+  test("recognizes an installation under a symlinked home", async () => {
+    const { managedInstaller } = await import("../src/update");
+    const dir = mkdtempSync(join(tmpdir(), "runai-update-"));
+    try {
+      const home = join(dir, "alias");
+      const pkg = join(home, ".local/share/runai/src/packages/runai");
+      symlinkSync(dir, home);
+      mkdirSync(join(pkg, "dist"), { recursive: true });
+      const entry = join(pkg, "dist/cli.js");
+      writeFileSync(entry, "");
+      expect(managedInstaller(realpathSync(entry), home)).toBe(join(pkg, "install/install.sh"));
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
   });
 
   test("uses the official release for source builds and falls back to the project manifest", async () => {
