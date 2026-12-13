@@ -282,13 +282,15 @@ export async function detectLinuxHardware(): Promise<CliHardwareInfo> {
   const ramGB = parseMemTotalGB(meminfo)
     ?? Math.round((totalmem() / (1024 ** 3)) * 10) / 10
     ?? null;
-  const fallbackCpu = cpus()[0]?.model?.trim() || null;
-  const cpuName = parseCpuName(cpuinfo) ?? fallbackCpu ?? "Unknown CPU";
-  const cpuCores = Number.parseInt(run("nproc", []), 10) || cpus().length || 1;
-  const lspciGpu = parseLspciGpu(run("lspci", ["-nn"]));
+  const parsedName = parseCpuName(cpuinfo);
+  const coreCount = Number.parseInt(run("nproc", []), 10);
+  const fallback = parsedName && coreCount ? [] : cpus();
+  const cpuName = parsedName || fallback[0]?.model?.trim() || "Unknown CPU";
+  const cpuCores = coreCount || fallback.length || 1;
 
   let gpu = detectNvidiaGpu(isWsl);
-  if (!gpu && lspciGpu) {
+  const lspciGpu = gpu ? null : parseLspciGpu(run("lspci", ["-nn"]));
+  if (lspciGpu) {
     const amdVram = lspciGpu.vendor === "AMD" ? detectAmdVram(lspciGpu) : null;
     gpu = enrichLinuxGpu({
       name: lspciGpu.name,

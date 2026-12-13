@@ -1,5 +1,6 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import {
+  detectLinuxHardware,
   enrichLinuxGpu,
   isWslEnvironment,
   normalizePciAddress,
@@ -12,6 +13,32 @@ import {
 import { parseAppleGpuRegistry, parseAppleChip, parseMacGpuProfile } from "../src/hardware-macos";
 
 describe("Linux and WSL hardware parsing", () => {
+  test("uses PCI discovery only when the NVIDIA probe has no GPU", async () => {
+    let hasNvidia = true;
+    const commands: string[] = [];
+    vi.stubGlobal("Bun", {
+      file: () => ({ text: async () => "model name : Test CPU" }),
+      spawnSync: ([command]: string[]) => {
+        commands.push(command!);
+        const output = command === "nproc" ? "8"
+          : command === "lspci" ? "00:02.0 VGA compatible controller: Intel UHD Graphics"
+          : hasNvidia ? "NVIDIA GeForce RTX 4090, 24564, 00000000:01:00.0" : "";
+        return { exitCode: 0, stdout: new TextEncoder().encode(output) };
+      },
+    });
+    try {
+      expect(await detectLinuxHardware()).toMatchObject({
+        cpuName: "Test CPU", cpuCores: 8, gpuVendor: "NVIDIA", computeBackend: "cuda",
+      });
+      expect(commands).not.toContain("lspci");
+      hasNvidia = false;
+      expect(await detectLinuxHardware()).toMatchObject({ gpuVendor: "Intel" });
+      expect(commands).toContain("lspci");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   test("detects WSL from kernel metadata or environment", () => {
     expect(isWslEnvironment("Linux version 5.15.153.1-microsoft-standard-WSL2", "", {})).toBe(true);
     expect(isWslEnvironment("Linux version 6.8", "6.8.0-generic", { WSL_DISTRO_NAME: "Ubuntu" })).toBe(true);
