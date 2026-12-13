@@ -156,7 +156,7 @@ const pageUrl = `https://canirun.ai/vram/${page.slug}`
       </nav>
     </header>
 
-    <ul class="grid gap-2 sm:grid-cols-2">
+    <ul class="grid grid-cols-1 gap-2 sm:grid-cols-2">
       {
         fitting.map((model, index) => {
           const company = getCompanyByProvider(model.provider)
