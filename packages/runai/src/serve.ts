@@ -1,3 +1,4 @@
+import { protectLocalApi } from "./api-origin";
 import { basename } from "node:path";
 import { RUNAI_DEFAULT_MAX_TOKENS, RUNAI_DEFAULT_MODEL, RUNAI_DEFAULT_PORT } from "./config";
 import { modelPathFromId } from "./model-store";
@@ -118,16 +119,9 @@ function json(data: unknown, status = 200): Response {
     status,
     headers: {
       "content-type": "application/json; charset=utf-8",
-      ...CORS_HEADERS,
     },
   });
 }
-
-const CORS_HEADERS = {
-  "access-control-allow-origin": "*",
-  "access-control-allow-headers": "authorization,content-type",
-  "access-control-allow-methods": "GET,POST,OPTIONS",
-};
 
 const sharedEncoder = new TextEncoder();
 
@@ -137,13 +131,12 @@ function sse(stream: ReadableStream<Uint8Array>): Response {
       "content-type": "text/event-stream",
       "cache-control": "no-cache",
       connection: "keep-alive",
-      ...CORS_HEADERS,
     },
   });
 }
 
 function optionsResponse(): Response {
-  return new Response(null, { status: 204, headers: CORS_HEADERS });
+  return new Response(null, { status: 204 });
 }
 
 export function startServer(options: ServeOptions): void {
@@ -151,12 +144,14 @@ export function startServer(options: ServeOptions): void {
   const modelLabel = stripGguf(basename(modelPath));
   const port = options.port || RUNAI_DEFAULT_PORT;
 
+  const protect = protectLocalApi(port, process.env.RUNAI_ALLOWED_ORIGINS);
+  const preflight = protect(optionsResponse);
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port,
     routes: {
       "/v1/chat/completions": {
-        POST: async (req) => {
+        POST: protect(async (req) => {
           let body: ChatCompletionRequest;
           try {
             body = await req.json() as ChatCompletionRequest;
@@ -276,11 +271,11 @@ export function startServer(options: ServeOptions): void {
           });
 
           return sse(stream);
-        },
-        OPTIONS: optionsResponse,
+        }),
+        OPTIONS: preflight,
       },
       "/v1/completions": {
-        POST: async (req) => {
+        POST: protect(async (req) => {
           let body: CompletionRequest;
           try {
             body = await req.json() as CompletionRequest;
@@ -429,11 +424,11 @@ export function startServer(options: ServeOptions): void {
           });
 
           return sse(stream);
-        },
-        OPTIONS: optionsResponse,
+        }),
+        OPTIONS: preflight,
       },
       "/v1/embeddings": {
-        POST: async (req) => {
+        POST: protect(async (req) => {
           let body: EmbeddingRequest;
           try {
             body = await req.json() as EmbeddingRequest;
@@ -490,11 +485,11 @@ export function startServer(options: ServeOptions): void {
             }
             return json({ error: { message, type: "server_error" } }, 500);
           }
-        },
-        OPTIONS: optionsResponse,
+        }),
+        OPTIONS: preflight,
       },
       "/v1/models": {
-        GET: async () => {
+        GET: protect(async () => {
           const now = Math.floor(Date.now() / 1000);
           const installed = listInstalledModels();
           const available = installed.filter((item) => isModelFilePresent(item.path));
@@ -524,11 +519,11 @@ export function startServer(options: ServeOptions): void {
             object: "list",
             data,
           });
-        },
-        OPTIONS: optionsResponse,
+        }),
+        OPTIONS: preflight,
       },
       "/health": {
-        GET: () => {
+        GET: protect(() => {
           const queue = getInferenceQueueSnapshot();
           return json({
             ok: true,
@@ -538,8 +533,8 @@ export function startServer(options: ServeOptions): void {
             active_requests: queue.activeRequests,
             queued_requests: queue.queuedRequests,
           });
-        },
-        OPTIONS: optionsResponse,
+        }),
+        OPTIONS: preflight,
       },
     },
     fetch() {
