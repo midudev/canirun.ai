@@ -47,9 +47,8 @@ export async function handleUpdate(args: string[]): Promise<void> {
   }
 
   if (isSourceCheckout()) {
-    p.log.info("This is a source checkout. Pull the repo instead of updating the published CLI:");
-    p.log.info("  git pull");
-    p.log.info("  pnpm --filter @canirun/runai build");
+    p.log.info("This is a source checkout. Reinstall using the verified release installer:");
+    p.log.info(`  ${INSTALL_HINT}`);
     return;
   }
 
@@ -73,8 +72,9 @@ export async function handleUpdate(args: string[]): Promise<void> {
     return;
   }
 
+  if (!/^\d+\.\d+\.\d+$/.test(update.latest)) throw new Error("Invalid release version");
   p.log.step(`Updating runai to ${update.latest}...`);
-  const proc = Bun.spawn([pnpm, "add", "--global", `${RUNAI_NPM_PACKAGE}@latest`], {
+  const proc = Bun.spawn([pnpm, "add", "--global", `${RUNAI_NPM_PACKAGE}@${update.latest}`], {
     stdout: "inherit",
     stderr: "inherit",
     stdin: "ignore",

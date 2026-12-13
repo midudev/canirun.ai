@@ -12,10 +12,10 @@ Local AI runtime with hardware-aware model recommendations and an OpenAI-compati
 
 ## Requirements
 
-- Supported installer platforms: macOS, Linux, and Windows.
+- Supported installer platforms: macOS, Linux, and WSL.
 - Model recommendation quality is currently optimized for macOS/Apple Silicon.
 - [pnpm](https://pnpm.io/) installed.
-- [Bun](https://bun.sh/) runtime installed.
+- [Bun](https://bun.sh/) 1.4.5 or later.
 
 ## Development Setup
 
@@ -60,6 +60,8 @@ pnpm run browse -- --json
 ```bash
 pnpm run dev -- pull "https://huggingface.co/<repo>/resolve/main/model.gguf?download=true" --name my-model.gguf
 ```
+
+Automatic installs use the source publisher's Hugging Face namespace, pin the model revision and verify the LFS SHA-256. Models without official GGUF weights may require a direct URL. Only use sources you trust. For a direct file without a Hugging Face LFS digest, supply the publisher's SHA-256 with `runai pull <url> --sha256 <digest>` or `runai run <url> --sha256 <digest>`. A matching digest confirms the file matches the supplied checksum, without establishing that its contents are safe.
 
 ### 4) Start local interactive chat
 
@@ -132,6 +134,7 @@ pnpm run dev -- doctor --model /path/to/model.gguf
 - `RUNAI_MODEL_DIR`: model directory (default: `~/.runai/models`).
 - `RUNAI_HOME_DIR`: home directory (default: `~/.runai`).
 - `RUNAI_DB_PATH`: SQLite path for installed models (default: `~/.runai/runai.db`).
+- `RUNAI_ALLOWED_ORIGINS` lists trusted HTTP(S) browser origins separated by commas, e.g. `http://localhost:5173`. By default only the local API's own origins and native clients without an Origin header are accepted. Keep the service on loopback.
 - `RUNAI_PORT`: default API port (default: `11435`).
 - `RUNAI_MODEL`: default model for `serve/api`.
 - `RUNAI_TELEMETRY_DISABLED=1`: disables anonymous telemetry.
@@ -163,13 +166,7 @@ macOS / Linux:
 ./install/install.sh
 ```
 
-Windows (PowerShell):
-
-```powershell
-.\install\install.ps1
-```
-
-These scripts install the Bun runtime if needed and then install `runai` globally with pnpm.
+The installer fetches the Git commit published at `https://canirun.ai/runai/revision.txt`, verifies the checkout and installs with the frozen lockfile. Missing build tools are bootstrapped from pinned upstream releases with SHA-256 verification. Run the installer again to update a managed checkout. Existing local edits stop the update.
 
 To uninstall (macOS / Linux / WSL):
 

@@ -1,124 +1,115 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-OS="$(uname -s)"
-case "${OS}" in
-  Darwin) OS_LABEL="macOS" ;;
-  Linux)
-    case "$(uname -r)" in
-      *[Mm]icrosoft*|*[Ww][Ss][Ll]*) OS_LABEL="WSL" ;;
-      *) OS_LABEL="Linux" ;;
-    esac
-    ;;
-  *)
-    echo "Unsupported OS: ${OS}. runai currently supports macOS, Linux, and WSL." >&2
-    exit 1
-    ;;
+# Bootstrap only verified release assets. Update the SHA-256 pins with the versions.
+BUN_VERSION=1.4.5
+PNPM_VERSION=12.29.0
+REPO=https://github.com/midudev/canirun.ai.git
+case "$(uname -s)" in
+  Darwin) os=darwin; export PNPM_HOME="${PNPM_HOME:-$HOME/Library/pnpm}" ;;
+  Linux) os=linux; export PNPM_HOME="${PNPM_HOME:-$HOME/.local/share/pnpm}" ;;
+  *) echo "runai supports macOS, Linux and WSL." >&2; exit 1 ;;
 esac
-
-echo "Installing runai (${OS_LABEL})..."
+case "$(uname -m)" in
+  arm64|aarch64) arch=arm64; bun_arch=aarch64 ;;
+  x86_64) arch=x64; bun_arch=x64 ;;
+  *) echo "Unsupported CPU architecture." >&2; exit 1 ;;
+esac
+libc=""
+if [ "$os" = linux ] && ldd --version 2>&1 | grep -qi musl; then libc=-musl; fi
 
 download() {
   if command -v curl >/dev/null 2>&1; then
-    curl -fsSL "$1"
-  elif command -v wget >/dev/null 2>&1; then
-    wget -qO- "$1"
+    curl -fsSL --proto '=https' --proto-redir '=https' "$1"
   else
-    echo "curl or wget is required to install runai." >&2
+    wget --https-only -qO- "$1"
+  fi
+}
+
+verified_asset() {
+  local asset="$1" url="$2" hash actual
+  case "$asset" in
+    bun-darwin-aarch64.zip) hash=b5d6bc2e13caf14e57c89661e89efd073ff16165b41bfe43882616410609cd10 ;;
+    bun-darwin-x64-baseline.zip) hash=fb0121739a7e80e7511b6bfe4d2116422b48ba18a013acadef0c425348e95891 ;;
+    bun-linux-aarch64-musl.zip) hash=d655765d3a0c0fdf707e27c7aa1a4f2c84f1bbc1f759db7e6e3d3c5be414396c ;;
+    bun-linux-aarch64.zip) hash=18656a3bf0ea5641f5796ae4213b75255579a70a0fded2f337933785568cdf84 ;;
+    bun-linux-x64-baseline.zip) hash=dcb23a18a1c2fff12d57bcef696dbbb42eb67fde29f43816ecb595459a24c463 ;;
+    bun-linux-x64-musl-baseline.zip) hash=96fb94108eed872ff623ed39007d6b5699a83a5d0086fcfba84921c18145e3e6 ;;
+    pnpm-darwin-arm64.tar.gz) hash=4718bb2908ac21ceab16abc4d9d075d9ef4c4998982e95b334846f9386381a52 ;;
+    pnpm-darwin-x64.tar.gz) hash=432c7ca3b4b4789a176dd5760d881d45dc87fad1464eed3c838be2654c95dcb9 ;;
+    pnpm-linux-arm64-musl.tar.gz) hash=0743d9881b6fb531ed44c0c92fde9a064e77c0227d9762794e5efe4a5b7bad01 ;;
+    pnpm-linux-arm64.tar.gz) hash=62da1af9a1f23233c9871b5501cfc5ba380d985f9e584018871314d7359780e2 ;;
+    pnpm-linux-x64-musl.tar.gz) hash=c996895e2487dc6946336576d188f24ac2ed315759f109bea0ef529deeac3b06 ;;
+    pnpm-linux-x64.tar.gz) hash=a53b536f534d100d1b1d7e7409495910bd52b2014a73156ae1dd463db8b61eaf ;;
+    *) echo "No verified release for $asset" >&2; exit 1 ;;
+  esac
+  download "$url/$asset" >"$tmp/$asset"
+  if command -v sha256sum >/dev/null; then
+    actual=$(sha256sum "$tmp/$asset")
+  else
+    actual=$(shasum -a 256 "$tmp/$asset")
+  fi
+  if [ "${actual%% *}" != "$hash" ]; then
+    echo "SHA-256 mismatch for $asset. Installation stopped." >&2
     exit 1
   fi
 }
 
-if ! command -v bun >/dev/null 2>&1; then
-  echo "Bun runtime not found. Installing Bun..."
-  download https://bun.sh/install | bash
-  export BUN_INSTALL="${BUN_INSTALL:-${HOME}/.bun}"
-  export PATH="${BUN_INSTALL}/bin:${PATH}"
+command -v git >/dev/null || { echo "Install Git to build runai." >&2; exit 1; }
+tmp=$(mktemp -d)
+trap 'rm -r -- "$tmp"' EXIT
+tools="$HOME/.local/share/runai/tools"
+mkdir -p "$tools"
+if ! command -v bun >/dev/null; then
+  target="bun-$os-$bun_arch$libc"
+  if [ "$arch" = x64 ]; then target="$target-baseline"; fi
+  verified_asset "$target.zip" "https://github.com/oven-sh/bun/releases/download/bun-v$BUN_VERSION"
+  unzip -q "$tmp/$target.zip" "$target/bun" -d "$tmp"
+  install -m 755 "$tmp/$target/bun" "$tools/bun"
+  export PATH="$tools:$PATH"
 fi
-
-if ! command -v bun >/dev/null 2>&1; then
-  echo "Bun installation failed. Add ~/.bun/bin to PATH and retry." >&2
+bun_version=$(bun --version </dev/null)
+if ! [[ "$bun_version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] ||
+  (( BASH_REMATCH[1] < 1 || (BASH_REMATCH[1] == 1 && (BASH_REMATCH[2] < 4 || (BASH_REMATCH[2] == 4 && BASH_REMATCH[3] < 5))) )); then
+  echo "Upgrade Bun to $BUN_VERSION or newer before installing runai." >&2
   exit 1
 fi
 
-if ! command -v pnpm >/dev/null 2>&1 && command -v corepack >/dev/null 2>&1; then
-  echo "pnpm not found. Enabling it with Corepack..."
-  corepack prepare pnpm@latest --activate >/dev/null 2>&1 || corepack enable pnpm >/dev/null 2>&1 || true
+if [ "$(pnpm --version </dev/null 2>/dev/null || true)" != "$PNPM_VERSION" ]; then
+  asset="pnpm-$os-$arch$libc.tar.gz"
+  verified_asset "$asset" "https://github.com/pnpm/pnpm/releases/download/v$PNPM_VERSION"
+  mkdir -p "$tmp/pnpm-bin"
+  tar -xzf "$tmp/$asset" -C "$tmp/pnpm-bin"
+  export PATH="$tmp/pnpm-bin:$PATH"
+fi
+bin_dir=$(pnpm bin --global </dev/null 2>/dev/null || echo "$PNPM_HOME/bin")
+mkdir -p "$bin_dir"
+revision=$(download https://canirun.ai/runai/revision.txt)
+if ! [[ "$revision" =~ ^[a-f0-9]{40}$ ]]; then
+  echo "Invalid runai release revision." >&2; exit 1
 fi
 
-if ! command -v pnpm >/dev/null 2>&1; then
-  echo "Installing pnpm..."
-  download https://get.pnpm.io/install.sh | env SHELL="${SHELL:-/bin/sh}" sh -
+src="$HOME/.local/share/runai/src"
+if [ ! -d "$src/.git" ]; then
+  mkdir "$src"
+  git -C "$src" init -q
+  git -C "$src" remote add origin "$REPO"
 fi
-
-if [ "${OS}" = "Darwin" ]; then
-  export PNPM_HOME="${PNPM_HOME:-${HOME}/Library/pnpm}"
-else
-  export PNPM_HOME="${PNPM_HOME:-${HOME}/.local/share/pnpm}"
+if [ "$(git -C "$src" remote get-url origin)" != "$REPO" ] ||
+   [ -n "$(git -C "$src" status --porcelain --untracked-files=normal)" ]; then
+  echo "Unexpected source checkout or local changes in $src. Installation stopped." >&2; exit 1
 fi
-export PATH="${PNPM_HOME}:${HOME}/Library/pnpm:${PATH}"
-
-if ! command -v pnpm >/dev/null 2>&1; then
-  echo "pnpm installation failed. Open a new shell and retry." >&2
-  exit 1
-fi
-
-if ! pnpm bin --global >/dev/null 2>&1; then
-  mkdir -p "${PNPM_HOME}"
-  pnpm config set global-bin-dir "${PNPM_HOME}"
-fi
-
-# pnpm 11 puts global bins in $PNPM_HOME/bin, older versions in $PNPM_HOME.
-PNPM_BIN_DIR="$(pnpm bin --global 2>/dev/null)"
-export PATH="${PNPM_BIN_DIR}:${PATH}"
-
-install_runai_from_github() {
-  if ! command -v git >/dev/null 2>&1; then
-    echo "git is required to install runai while @canirun/runai is not on npm." >&2
-    exit 1
-  fi
-
-  local src="${HOME}/.local/share/runai/src"
-  mkdir -p "$(dirname "${src}")"
-  if [ -d "${src}/.git" ]; then
-    echo "Updating the runai source checkout..."
-    git -C "${src}" pull --ff-only </dev/null
-  else
-    rm -rf "${src}"
-    echo "Cloning canirun.ai..."
-    git clone --depth 1 https://github.com/midudev/canirun.ai.git "${src}" </dev/null
-  fi
-
-  echo "Building runai..."
-  (
-    cd "${src}"
-    pnpm install --frozen-lockfile --filter @canirun/runai... </dev/null
-    pnpm --filter @canirun/compatibility build </dev/null
-    pnpm --filter @canirun/models build </dev/null
-    pnpm --filter @canirun/runai build </dev/null
-  )
-
-  mkdir -p "${PNPM_BIN_DIR}"
-  ln -sfn "${src}/packages/runai/bin/runai" "${PNPM_BIN_DIR}/runai"
-}
-
-echo "Installing runai globally with pnpm..."
-# Unscoped `runai` on npm is a different CLI (Run:ai / NVIDIA). This package is @canirun/runai.
-# Until that package is published, install the CLI from the GitHub checkout.
-if ! pnpm add --global @canirun/runai@latest >/dev/null 2>&1 </dev/null; then
-  echo "@canirun/runai is not on npm yet. Installing from GitHub instead..."
-  install_runai_from_github
-fi
-
-echo "Checking the installation..."
-runai doctor </dev/null || {
-  echo "runai was installed, but the diagnostic reported a problem." >&2
-  echo "Run 'runai doctor' again after fixing the issue shown above." >&2
-}
-
-echo ""
-echo "Done."
-echo "Try:"
-echo "  runai"
-echo "  runai pull qwen3.5-4b"
-echo "  runai run qwen3.5-4b"
+echo "Installing runai from $revision..."
+git -C "$src" fetch --quiet --depth=1 "$REPO" "$revision" </dev/null
+git -C "$src" checkout --quiet --detach "$revision" </dev/null
+[ "$(git -C "$src" rev-parse HEAD)" = "$revision" ] || exit 1
+(
+  cd "$src"
+  pnpm install --frozen-lockfile --filter @canirun/runai... </dev/null
+  pnpm --filter @canirun/compatibility --filter @canirun/models build </dev/null
+  pnpm --filter @canirun/runai build </dev/null
+)
+ln -sfn "$src/packages/runai/bin/runai" "$bin_dir/runai"
+"$bin_dir/runai" doctor </dev/null || echo "Run 'runai doctor' to review the installation."
+case ":$PATH:" in *":$bin_dir:"*) ;; *) echo "Add $bin_dir to your PATH." ;; esac
+echo "Done. Try runai browse or runai run qwen3.5-4b"

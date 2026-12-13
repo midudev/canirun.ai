@@ -81,7 +81,23 @@ describe("install/install.sh", () => {
     );
   });
 
-  test("silences the npm 404 on GitHub fallback and preserves piped script lines", () => {
+  test("rejects unverified bootstrap tools before extraction", () => {
+    const home = mkdtempSync(join(tmpdir(), "runai-tools-"));
+    try {
+      const result = spawnSync("bash", [], {
+        input: "bun() { echo 1.4.5; }\npnpm() { echo 0; }\ncurl() { echo invalid; }\n" +
+          readFileSync(PACKAGE_INSTALL_SCRIPT, "utf8"),
+        encoding: "utf8", env: { HOME: home, PATH: "/usr/bin:/bin" },
+      });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("SHA-256 mismatch");
+      expect(existsSync(join(home, ".local/share/runai/src"))).toBe(false);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  test("builds the verified source revision and preserves piped script lines", () => {
     const root = mkdtempSync(join(tmpdir(), "runai-install-"));
     try {
       const home = join(root, "home");
@@ -93,30 +109,28 @@ describe("install/install.sh", () => {
       mkdirSync(join(home, ".local", "share", "runai", "src", ".git"), { recursive: true });
       mkdirSync(checkoutBin, { recursive: true });
 
-      writeFileSync(join(binDir, "bun"), "#!/bin/sh\nexit 0\n");
-      chmodSync(join(binDir, "bun"), 0o755);
-
-      writeFileSync(join(binDir, "git"), "#!/bin/sh\ncat >/dev/null\nexit 0\n");
-      chmodSync(join(binDir, "git"), 0o755);
-
-      writeFileSync(
-        join(binDir, "pnpm"),
-        [
-          "#!/bin/sh",
-          'if [ "$1" = "bin" ] && [ "$2" = "--global" ]; then',
-          `  printf '%s\\n' "${pnpmBinDir}"`,
-          "  exit 0",
-          "fi",
-          'if [ "$1" = "add" ]; then',
-          '  echo "[ERR_PNPM_FETCH_404] GET https://registry.npmjs.org/@canirun%2Frunai: Not Found - 404" >&2',
-          "  exit 1",
-          "fi",
-          "cat >/dev/null",
-          "exit 0",
-          "",
-        ].join("\n"),
-      );
-      chmodSync(join(binDir, "pnpm"), 0o755);
+      const sha = "a".repeat(40);
+      // Shell functions keep this offline. Commands that consume stdin exercise
+      // the same pipe boundary as the real installer.
+      const tools = `
+bun() { echo 1.4.5; }
+curl() { echo ${sha}; }
+git() {
+  case "$3" in
+    remote) echo https://github.com/midudev/canirun.ai.git ;;
+    rev-parse) echo ${sha} ;;
+    fetch|checkout) [[ "$*" == *"${sha}" ]] || exit 1; cat >/dev/null ;;
+  esac
+}
+pnpm() {
+  case "$1" in
+    --version) echo 12.29.0 ;;
+    bin) echo "${pnpmBinDir}" ;;
+    install) [[ "$2" == --frozen-lockfile ]] || exit 1; cat >/dev/null ;;
+    *) cat >/dev/null ;;
+  esac
+}
+`;
 
       // Simulate `runai doctor` attaching a reader to stdin when piped into bash.
       writeFileSync(
@@ -126,7 +140,7 @@ describe("install/install.sh", () => {
       chmodSync(join(checkoutBin, "runai"), 0o755);
 
       const result = spawnSync("bash", [], {
-        input: readFileSync(PACKAGE_INSTALL_SCRIPT, "utf8"),
+        input: tools + readFileSync(PACKAGE_INSTALL_SCRIPT, "utf8"),
         encoding: "utf8",
         env: {
           HOME: home,
@@ -137,7 +151,7 @@ describe("install/install.sh", () => {
       expect(result.status).toBe(0);
       expect(result.stderr).toBe("");
       expect(result.stdout).not.toContain("ERR_PNPM_FETCH_404");
-      expect(result.stdout).toContain("@canirun/runai is not on npm yet. Installing from GitHub instead...");
+      expect(result.stdout).toContain(`Installing runai from ${sha}`);
       expect(result.stdout).toContain("Doctor finished with warnings.");
       expect(result.stdout).toContain("Done.");
       expect(result.stdout).toContain("runai run qwen3.5-4b");

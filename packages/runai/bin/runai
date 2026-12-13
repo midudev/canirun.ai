@@ -2,6 +2,9 @@
 set -eu
 
 if ! command -v bun >/dev/null 2>&1; then
+  PATH="$HOME/.local/share/runai/tools:$PATH"
+fi
+if ! command -v bun >/dev/null 2>&1; then
   echo "runai requires Bun. Install it from https://bun.sh" >&2
   exit 127
 fi

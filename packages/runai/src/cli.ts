@@ -183,6 +183,10 @@ async function main(): Promise<void> {
   process.exit(1);
 }
 
+if (Bun.semver.order(Bun.version, "1.4.5") < 0) {
+  console.error("runai requires Bun 1.4.5 or newer.");
+  process.exit(1);
+}
 setupHardExitOnCtrlC();
 try {
   await main();
