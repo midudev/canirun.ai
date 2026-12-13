@@ -43,6 +43,12 @@ Browser APIs → Hardware Detection → Per-Use-Case Ranking → Best-Pick Recom
 | **Apple Silicon** M1–M4 (Pro, Max, Ultra) | WebGL + unified memory lookup |
 | **Mobile** (iOS / Android) | Screen resolution, benchmark, Adreno/Mali/Immortalis DB |
 
+### Two Macs and custom models
+
+On [Compare](https://canirun.ai/compare), choose two Apple Silicon Macs, set the RAM on each and enable **Combine two Macs**. The estimate assumes a runtime capable of splitting a model proportionally across the hosts and reserves 25% of each Mac’s memory. Check runtime support, communication overhead and context size before relying on the result.
+
+**Check a Hugging Face model** accepts a public repository ID or model URL. Your browser sends the ID to Hugging Face for metadata only. The tool estimates Q4 memory from the parameter count or uses the listed size of a complete GGUF file. It never imports external weights into the catalog.
+
 ### NVIDIA Jetson AGX Orin
 
 Select **SBC / Embedded** in the hardware selector and choose **NVIDIA Jetson

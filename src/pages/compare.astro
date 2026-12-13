@@ -2,6 +2,7 @@
 import Layout from "@/layouts/Layout.astro";
 import NavHeader from "@/components/NavHeader.astro";
 import Footer from "@/components/Footer.astro";
+import CompareMemory from "@/components/CompareMemory.astro";
 import CarbonAd from "@/components/CarbonAd.astro";
 import Breadcrumbs from "@/components/Breadcrumbs.astro";
 import { getActiveParamsBillions, models } from "@/data/models";
@@ -82,6 +83,7 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
       </div>
     </section>
 
+    <CompareMemory />
     <CarbonAd class="mb-10" />
 
     <!-- Empty state -->
@@ -109,6 +111,7 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
             <option value="vram-desc">Memory ↓</option>
           </select>
         </div>
+        <strong id="combined-count" hidden class="font-mono text-sm text-accent"></strong>
         <div id="compare-summary" class="flex items-center justify-center gap-6 font-mono text-sm">
         <span class="flex items-center gap-1.5">
           <span class="h-2.5 w-2.5 rounded-full" style="background: var(--color-can-run)"></span>
@@ -150,6 +153,8 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
               <span class="truncate font-pixel text-sm text-primary group-hover:text-accent transition-colors">{model.name}</span>
               <span class="ml-2 font-mono text-xs text-muted shrink-0">{model.params}</span>
             </div>
+            <div class="col-device font-mono text-xs text-secondary" data-required>{q4?.vramGB ?? 0} GB · {q4?.name}</div>
+            <div class="col-device font-mono text-xs" data-combined></div>
             <div class="col-device" data-side="a">
               <span data-grade class="font-mono text-xs font-medium uppercase tracking-wider text-muted">—</span>
               <span data-score-num class="font-mono text-[11px] text-muted/50" data-tooltip="Score = speed (55%) + memory headroom (35%) + model quality bonus" tabindex="0"></span>
@@ -184,6 +189,7 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
     getHardwareOverrides,
   } from "@/lib/hardware";
   import type { HardwareInfo, Grade, GradeInfo, ModelStatus } from "@/lib/hardware";
+  import { macBudget, modelEstimates, parseHubRepo, fitLabel } from "@/lib/compare-memory";
   import { appendDeviceOptgroups, formatChipName } from "@/lib/hardware-ui";
 
   const DEFAULT_DEVICE_B = "apple:m5 max";
@@ -266,6 +272,84 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
     if (colHeaderB) colHeaderB.textContent = bLabel;
   }
 
+  let hubRequest: AbortController | undefined;
+
+  function updateHubResult(hwA: HardwareInfo, hwB: HardwareInfo, budget: number | null) {
+    const format = $<HTMLSelectElement>("#hub-format")!;
+    const gb = Number(format.value);
+    if (!gb) return;
+    const fit = budget === null
+      ? `A · ${fitLabel(gb, hwA)} / B · ${fitLabel(gb, hwB)}`
+      : gb <= budget ? "Fits combined memory" : "Too large for combined memory";
+    $("#hub-result")!.textContent = `${format.dataset.repo} · ~${gb} GB · ${fit}`;
+  }
+
+  function setupMemoryTools() {
+    const input = $<HTMLInputElement>("#hub-id")!;
+    const format = $<HTMLSelectElement>("#hub-format")!;
+    const output = $("#hub-result")!;
+    const clear = () => {
+      hubRequest?.abort();
+      format.replaceChildren();
+      format.hidden = true;
+      output.textContent = "";
+    };
+    input.oninput = clear;
+    format.onchange = runComparison;
+    $("#hub-check")!.onsubmit = async event => {
+      event.preventDefault();
+      clear();
+      const request = new AbortController();
+      hubRequest = request;
+      const timeout = setTimeout(() => request.abort(), 12000);
+      try {
+        const repo = parseHubRepo(input.value);
+        output.textContent = "Reading public model metadata…";
+        const response = await fetch(`https://huggingface.co/api/models/${repo}?blobs=true`, {
+          signal: request.signal, credentials: "omit", referrerPolicy: "no-referrer", redirect: "error",
+        });
+        if (!response.ok) throw new Error("Could not read this repository. Check the ID and public access.");
+        const choices = modelEstimates(await response.json());
+        if (!choices.length) throw new Error("No parameter count or complete GGUF file size is available for this model.");
+        if (request.signal.aborted) return;
+        format.dataset.repo = repo;
+        format.replaceChildren(...choices.map(({ label, gb }) => new Option(label, String(gb))));
+        format.hidden = false;
+        runComparison();
+      } catch (error) {
+        if (!request.signal.aborted) output.textContent = error instanceof Error ? error.message : "Could not read metadata.";
+        else if (request === hubRequest && input.value && output.textContent) output.textContent = "Request timed out. Try again.";
+      } finally {
+        clearTimeout(timeout);
+      }
+    };
+    const combined = $<HTMLInputElement>("#combine-macs")!;
+    combined.onchange = onChange;
+    for (const id of ["#ram-a", "#ram-b"]) {
+      const field = $<HTMLInputElement>(id)!;
+      field.onchange = () => {
+        if (!field.checkValidity()) field.value = field.defaultValue;
+        onChange();
+      };
+    }
+  }
+
+  function macProfile(side: string, key: string, hw: HardwareInfo) {
+    const field = $<HTMLInputElement>("#ram-" + side)!;
+    if (field.dataset.key !== key) {
+      field.dataset.key = key;
+      field.defaultValue = String(hw.totalUsableRAM ?? "");
+      field.value = field.defaultValue;
+      const saved = new URLSearchParams(location.search);
+      if ((saved.get(side) ?? (side === "a" ? "auto" : DEFAULT_DEVICE_B)) === key && saved.has("ram" + side)) {
+        field.value = saved.get("ram" + side)!;
+        if (!field.checkValidity()) field.value = field.defaultValue;
+      }
+    }
+    const ramGB = field.checkValidity() ? field.valueAsNumber : Number(field.defaultValue);
+    return { ...hw, ramGB, totalUsableRAM: ramGB };
+  }
+
   function runComparison() {
     const selectA = $<HTMLSelectElement>("#device-a");
     const selectB = $<HTMLSelectElement>("#device-b");
@@ -274,18 +358,40 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
     const keyA = selectA.value;
     const keyB = selectB.value;
 
-    if ((!keyA && keyA !== "auto") || !keyB) {
+    if (!keyA || !keyB) {
+      $("#memory-tools")!.hidden = true;
       $("#empty-state")!.classList.remove("hidden");
       $("#compare-table")!.classList.add("hidden");
       $("#specs-bar")!.classList.add("hidden");
       return;
     }
 
-    const hwA = buildHardwareInfo(keyA);
-    const hwB = buildHardwareInfo(keyB);
+    let hwA = buildHardwareInfo(keyA);
+    let hwB = buildHardwareInfo(keyB);
     if (!hwA || !hwB) return;
 
+    $("#memory-tools")!.hidden = false;
+    const combined = $<HTMLInputElement>("#combine-macs")!;
+    const pair = macBudget(hwA, hwB) !== null;
+    combined.disabled = !pair;
+    if (!pair) combined.checked = false;
+    $("#mac-ram")!.hidden = !pair;
+    if (pair) {
+      hwA = macProfile("a", keyA, hwA);
+      hwB = macProfile("b", keyB, hwB);
+    }
+    const budget = combined.checked ? macBudget(hwA, hwB) : null;
+    $("#combine-hint")!.textContent = budget !== null ? `${budget} GB estimated usable`
+      : pair ? "Set each Mac’s unified memory." : "Select two Apple Silicon Macs to estimate shared capacity.";
+    $("#combine-note")!.hidden = budget === null;
+    $("#compare-table")!.classList.toggle("combined", budget !== null);
+    $("#combined-count")!.hidden = budget === null;
+    updateHubResult(hwA, hwB, budget);
     updateDynamicLabels();
+    if (budget !== null) {
+      $("#col-header-a")!.textContent = "Required";
+      $("#col-header-b")!.textContent = "Combined";
+    }
 
     const specsBar = $("#specs-bar")!;
     specsBar.classList.remove("hidden");
@@ -295,13 +401,23 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
     $("#empty-state")!.classList.add("hidden");
     $("#compare-table")!.classList.remove("hidden");
 
-    let winsA = 0, winsB = 0, ties = 0;
+    let winsA = 0, winsB = 0, ties = 0, fits = 0;
 
     const rows = document.querySelectorAll<HTMLElement>("[data-compare-id]");
-    rows.forEach(row => {
+    for (const row of rows) {
       const vramGB = parseFloat(row.dataset.sortVram || "0");
       const paramsBillions = parseFloat(row.dataset.sortParams || "0");
-      if (!vramGB) return;
+      if (!vramGB) continue;
+      if (budget !== null) {
+        const fitsMemory = vramGB <= budget;
+        if (fitsMemory) fits++;
+        const result = row.querySelector<HTMLElement>("[data-combined]")!;
+        result.textContent = fitsMemory ? "Fits" : "Too large";
+        result.style.color = fitsMemory ? "var(--color-can-run)" : "var(--color-cannot-run)";
+        row.classList.remove("winner-a", "winner-b", "winner-tie");
+        row.classList.toggle("both-cannot", !fitsMemory);
+        continue;
+      }
 
       const options = {
         activeParamsBillions: parseFloat(row.dataset.activeParams || "0") || paramsBillions,
@@ -337,8 +453,9 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
       else { row.classList.add("winner-tie"); ties++; }
 
       row.classList.toggle("both-cannot", evalA.grade === "F" && evalB.grade === "F");
-    });
+    }
 
+    $("#combined-count")!.textContent = `${fits} of ${rows.length} fit combined memory`;
     $("#wins-a")!.textContent = String(winsA);
     $("#wins-b")!.textContent = String(winsB);
     $("#wins-tie")!.textContent = String(ties);
@@ -387,6 +504,13 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
     const params = new URLSearchParams();
     if (a && a !== "auto") params.set("a", a);
     if (b && b !== DEFAULT_DEVICE_B) params.set("b", b);
+    if ($<HTMLInputElement>("#combine-macs")?.checked) params.set("combine", "1");
+    if (!$("#mac-ram")!.hidden) {
+      for (const side of ["a", "b"]) {
+        const field = $<HTMLInputElement>("#ram-" + side)!;
+        if (field.value !== field.defaultValue) params.set("ram" + side, field.value);
+      }
+    }
     const qs = params.toString();
     history.replaceState(history.state, "", qs ? `?${qs}` : location.pathname);
   }
@@ -467,6 +591,8 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
     resetAndPopulateSelect(selectB, { value: "", text: "Select a device..." });
 
     loadFromURL();
+    setupMemoryTools();
+    $<HTMLInputElement>("#combine-macs")!.checked = new URLSearchParams(location.search).get("combine") === "1";
 
     selectA.onchange = onChange;
     selectB.onchange = onChange;
@@ -483,10 +609,18 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
     }
   }
 
+  document.addEventListener("astro:before-swap", () => hubRequest?.abort());
   document.addEventListener("astro:page-load", setupComparePage);
 </script>
 
 <style>
+  #compare-table:not(.combined) [data-combined],
+  #compare-table:not(.combined) [data-required],
+  #compare-table.combined [data-side],
+  #compare-table.combined #compare-summary {
+    display: none;
+  }
+
   .compare-select {
     appearance: none;
     -webkit-appearance: none;

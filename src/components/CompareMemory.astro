@@ -1,0 +1,36 @@
+<section id="memory-tools" class="mb-8 rounded-lg border border-edge/60 bg-surface-card text-sm">
+  <div class="flex flex-wrap items-center justify-between gap-3 p-4">
+    <label class="inline-flex items-center gap-2 font-medium text-primary">
+      <input id="combine-macs" type="checkbox" class="size-4 accent-accent" disabled aria-describedby="combine-hint" />
+      Combine two Macs
+    </label>
+    <div id="mac-ram" hidden class="flex flex-wrap gap-4 font-mono text-xs text-secondary">
+      {["a", "b"].map(side => (
+        <label class="flex items-center gap-2">
+          {side.toUpperCase()}
+          <input type="number" min="1" max="4096" step="1" required id={`ram-${side}`}
+            aria-label={`Mac ${side.toUpperCase()} unified memory in GB`}
+            class="w-20 rounded border border-edge bg-surface-raised px-2 py-1.5 text-primary" />
+          GB
+        </label>
+      ))}
+    </div>
+    <p id="combine-hint" class="text-muted">Select two Apple Silicon Macs to estimate shared capacity.</p>
+    <p id="combine-note" class="w-full text-xs leading-relaxed text-secondary" hidden>
+      Estimate assumes a distributed runtime can split weights proportionally, reserving 25% of each Mac’s RAM.
+      Network speed, layer placement and context length can limit what runs.
+    </p>
+  </div>
+  <details class="border-t border-edge/60 p-4">
+    <summary class="cursor-pointer font-medium text-primary hover:text-accent">Check a Hugging Face model</summary>
+    <form id="hub-check" class="mt-3 flex flex-wrap gap-2">
+      <input id="hub-id" required maxlength="230" aria-label="Public Hugging Face model" autocomplete="off"
+        spellcheck="false" placeholder="Qwen/Qwen3-8B or model URL"
+        class="min-w-0 flex-1 basis-56 rounded border border-edge bg-surface-raised px-3 py-2 font-mono text-sm text-primary" />
+      <button class="cursor-pointer rounded border border-accent/60 px-4 py-2 text-accent hover:bg-accent/10">Check fit</button>
+    </form>
+    <p class="mt-2 text-xs text-muted">Sends the public model ID to Hugging Face. Only metadata is fetched. Estimates include 0.5 GB of runtime overhead.</p>
+    <select id="hub-format" hidden aria-label="Model format" class="mt-3 w-full rounded border border-edge bg-surface-raised p-2 text-primary"></select>
+    <p role="status" id="hub-result" class="mt-2 break-words font-mono text-sm text-primary"></p>
+  </details>
+</section>
