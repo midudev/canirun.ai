@@ -182,7 +182,7 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  cmake-js@8>tar: 8.1.7
+  cmake-js@8>tar: 8.1.8
   css-select@6>css-what: 8.1.0
   svgo@4>css-what: 8.1.0
 
@@ -2928,8 +2928,8 @@ packages:
     resolution: {integrity: sha512-PLvwBVHOkT+I3o03s88ZTNf9xid1+7kS5qGKxIXUsC8iEfpmvRYCzptLiajDcpbS8tVmMUlAFQk9NdgF1UUQWA==}
     engines: {node: '>=6'}
 
-  tar@8.1.7:
-    resolution: {integrity: sha512-3UV/00hTZUoslA2syKZQlFlQwxNwy40Qcy3YCKBV3dOCkhbseSsF3GtTRXoFAoJXFtfm7QrBM0nkfj0CQED+AQ==}
+  tar@8.1.8:
+    resolution: {integrity: sha512-VXHSeNtzzt82VTI7WeGKcCtH1KiYYYcGk6aghfJpVlIlqxzM6TV9oI7cgJede3gEOkUMDHXBQZ8vnvr7ztvSLw==}
     engines: {node: '>=22'}
 
   tiny-inflate@1.0.3:
@@ -4640,7 +4640,7 @@ snapshots:
       node-api-headers: 1.9.0
       rc: 1.2.8
       semver: 7.8.6
-      tar: 8.1.7
+      tar: 8.1.8
       url-join: 4.0.1
       which: 6.0.1
       yargs: 17.7.3
@@ -5666,7 +5666,7 @@ snapshots:
 
   tapable@2.3.6: {}
 
-  tar@8.1.7: {}
+  tar@8.1.8: {}
 
   tiny-inflate@1.0.3: {}
 
