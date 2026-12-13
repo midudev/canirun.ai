@@ -4,7 +4,7 @@ import type { CliHardwareInfo } from "./types";
 
 async function runAsync(command: string, args: string[]): Promise<string> {
   try {
-    const proc = Bun.spawn([command, ...args], { stdout: "pipe", stderr: "pipe" });
+    const proc = Bun.spawn([command, ...args], { stdout: "pipe", stderr: "ignore" });
     const output = await new Response(proc.stdout).text();
     const exitCode = await proc.exited;
     return exitCode === 0 ? output.trim() : "";
@@ -44,24 +44,24 @@ export function parseMacGpuProfile(systemProfile: string): {
   };
 }
 
-export async function detectMacHardware(): Promise<CliHardwareInfo> {
-  const [memBytes, cpuBrandRaw, cpuCoresRaw, gpuProfile, machineArch] = await Promise.all([
-    runAsync("sysctl", ["-n", "hw.memsize"]),
-    runAsync("sysctl", ["-n", "machdep.cpu.brand_string"]),
-    runAsync("sysctl", ["-n", "hw.logicalcpu"]),
-    runAsync("system_profiler", ["SPDisplaysDataType"]),
-    runAsync("uname", ["-m"]),
-  ]);
+export function parseAppleGpuRegistry(registry: string) {
+  const name = registry.match(/"model"\s*=\s*"(Apple [^"]+)"/)?.[1];
+  const cores = Number(registry.match(/"gpu-core-count"\s*=\s*(\d+)/)?.[1]);
+  return name && cores > 0 ? { name, cores, vendor: "Apple", vramGB: null } : null;
+}
 
-  const fallbackCpu = cpus()[0]?.model?.trim() || null;
-  const cpuBrand = cpuBrandRaw || fallbackCpu;
+export async function detectMacHardware(): Promise<CliHardwareInfo> {
+  const cpuList = cpus();
+  const cpuBrand = cpuList[0]?.model?.trim() || await runAsync("sysctl", ["-n", "machdep.cpu.brand_string"]) || null;
   const chip = parseAppleChip(cpuBrand ?? "");
-  const isAppleSilicon = machineArch === "arm64" || osArch() === "arm64" || chip !== null;
-  const gpu = parseMacGpuProfile(gpuProfile);
-  const totalRamGB = Math.round(
-    ((Number(memBytes) || totalmem()) / (1024 ** 3)) * 10,
-  ) / 10;
-  const cpuCores = Number.parseInt(cpuCoresRaw, 10) || cpus().length || null;
+  const isAppleSilicon = osArch() === "arm64" || chip !== null;
+  // IOKit exposes the actual GPU bin, which can differ between Macs with the same chip.
+  const registry = isAppleSilicon
+    ? parseAppleGpuRegistry(await runAsync("ioreg", ["-r", "-c", "AGXAccelerator", "-d", "1"]))
+    : null;
+  const gpu = registry ?? parseMacGpuProfile(await runAsync("system_profiler", ["SPDisplaysDataType"]));
+  const totalRamGB = Math.round(totalmem() / (1024 ** 3) * 10) / 10;
+  const cpuCores = cpuList.length || null;
 
   const appleDeviceName = chip ? `Apple ${chip.toUpperCase()}` : "Apple Silicon";
   const gpuName = gpu.name ?? (isAppleSilicon ? appleDeviceName : null);

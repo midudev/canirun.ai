@@ -26,7 +26,7 @@ import {
   type CompletionRequest,
   type EmbeddingRequest,
 } from "./openai";
-import { sendInferenceTelemetry } from "./telemetry";
+import { createOutputCounter, sendInferenceTelemetry } from "./telemetry";
 
 interface ServeOptions {
   model?: string;
@@ -77,9 +77,8 @@ async function resolveApiModel(requestedModel: string | undefined, fallbackPath:
 
   const normalized = token.toLowerCase();
   const installed = listInstalledModels();
-  const availableInstalled = installed.filter((item) => isModelFilePresent(item.path));
   if (normalized === "auto") {
-    const first = availableInstalled[0];
+    const first = installed.find(item => isModelFilePresent(item.path));
     if (first) {
       return { id: first.id, path: first.path };
     }
@@ -225,25 +224,25 @@ export function startServer(options: ServeOptions): void {
           const stream = new ReadableStream({
             start: async (controller) => {
               const startedAt = performance.now();
-              const chunks: string[] = [];
+              const output = createOutputCounter();
               const completionId = `chatcmpl_${crypto.randomUUID().replaceAll("-", "")}`;
               const created = Math.floor(Date.now() / 1000);
               try {
                 await withQueue(() => runLlamaChatStream(
                   { modelPath: activeModel.path, messages: body.messages, params },
                   (chunk) => {
-                    chunks.push(chunk);
+                    output.append(chunk);
                     const payload = createSSEChunk(activeModel.id, chunk, false, completionId, created);
                     controller.enqueue(sharedEncoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
                   },
+                  false, // SSE responses do not include token usage.
                 ));
-                const aggregated = chunks.join("");
                 sendInferenceTelemetry({
                   model: activeModel.id,
                   stream: true,
                   success: true,
                   latencyMs: performance.now() - startedAt,
-                  outputText: aggregated,
+                  outputTokensApprox: output.count,
                   temperature: params.temperature,
                   maxTokens: params.maxTokens,
                 });
@@ -260,7 +259,7 @@ export function startServer(options: ServeOptions): void {
                   stream: true,
                   success: false,
                   latencyMs: performance.now() - startedAt,
-                  outputText: chunks.join(""),
+                  outputTokensApprox: output.count,
                   temperature: params.temperature,
                   maxTokens: params.maxTokens,
                 });
@@ -358,7 +357,7 @@ export function startServer(options: ServeOptions): void {
           const stream = new ReadableStream({
             start: async (controller) => {
               const startedAt = performance.now();
-              const chunks: string[] = [];
+              const output = createOutputCounter();
               const completionId = `cmpl_${crypto.randomUUID().replaceAll("-", "")}`;
               const created = Math.floor(Date.now() / 1000);
               try {
@@ -377,7 +376,7 @@ export function startServer(options: ServeOptions): void {
                     presencePenalty: params.presencePenalty,
                   },
                   (chunk) => {
-                    chunks.push(chunk);
+                    output.append(chunk);
                     const payload = createCompletionSSEChunk(
                       activeModel.id,
                       chunk,
@@ -387,14 +386,14 @@ export function startServer(options: ServeOptions): void {
                     );
                     controller.enqueue(sharedEncoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
                   },
+                  false, // SSE responses do not include token usage.
                 ));
-                const aggregated = chunks.join("");
                 sendInferenceTelemetry({
                   model: activeModel.id,
                   stream: true,
                   success: true,
                   latencyMs: performance.now() - startedAt,
-                  outputText: aggregated,
+                  outputTokensApprox: output.count,
                   temperature: params.temperature,
                   maxTokens: params.maxTokens,
                 });
@@ -413,7 +412,7 @@ export function startServer(options: ServeOptions): void {
                   stream: true,
                   success: false,
                   latencyMs: performance.now() - startedAt,
-                  outputText: chunks.join(""),
+                  outputTokensApprox: output.count,
                   temperature: params.temperature,
                   maxTokens: params.maxTokens,
                 });

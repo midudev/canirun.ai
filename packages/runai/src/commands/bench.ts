@@ -1,6 +1,6 @@
 import * as p from "@clack/prompts";
 import { basename } from "node:path";
-import { runLlamaStream, countTokens, warmupModel, isModelLoaded } from "../llamacpp";
+import { runLlamaStream, warmupModel, isModelLoaded } from "../llamacpp";
 import { ANSI, paint } from "../terminal";
 import { hasFlag, stripGguf, resolveChatModel } from "../cli-utils";
 
@@ -59,18 +59,15 @@ export async function handleBench(args: string[]): Promise<void> {
 
     const startedAt = Date.now();
     let firstTokenAt: number | null = null;
-    let fullText = "";
 
-    await runLlamaStream(
+    const { completionTokens: tokenCount } = await runLlamaStream(
       { modelPath, prompt, temperature: 0.7, maxTokens: 256 },
-      (chunk) => {
+      () => {
         if (!firstTokenAt) firstTokenAt = Date.now();
-        fullText += chunk;
       },
     );
 
     const elapsed = Date.now() - startedAt;
-    const tokenCount = await countTokens(modelPath, fullText);
     const tps = tokenCount / (elapsed / 1000);
     const ttft = firstTokenAt ? firstTokenAt - startedAt : elapsed;
 

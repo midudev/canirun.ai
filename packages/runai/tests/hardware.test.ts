@@ -9,7 +9,7 @@ import {
   parseNvidiaSmi,
   selectVramForPci,
 } from "../src/hardware-linux";
-import { parseAppleChip, parseMacGpuProfile } from "../src/hardware-macos";
+import { parseAppleGpuRegistry, parseAppleChip, parseMacGpuProfile } from "../src/hardware-macos";
 
 describe("Linux and WSL hardware parsing", () => {
   test("detects WSL from kernel metadata or environment", () => {
@@ -161,4 +161,12 @@ describe("macOS hardware parsing", () => {
       vramGB: 8,
     });
   });
+});
+
+
+test("reads the actual Apple GPU core count and falls back on incomplete profiles", () => {
+  expect(parseAppleGpuRegistry('"model" = "Apple M4 Max"\n"gpu-core-count" = 32')).toMatchObject({
+    name: "Apple M4 Max", cores: 32, vendor: "Apple",
+  });
+  expect(parseAppleGpuRegistry('"model" = "Apple M4 Max"')).toBeNull();
 });

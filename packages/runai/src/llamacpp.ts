@@ -468,6 +468,7 @@ export async function runLlamaChatOnce(options: LlamaChatOptions): Promise<{ tex
 export async function runLlamaStream(
   options: LlamaRunOptions,
   onChunk: (chunk: string) => void,
+  countUsage = true,
 ): Promise<{ promptTokens: number; completionTokens: number }> {
   const { model, session } = await getInferenceRuntime(options.modelPath);
   try {
@@ -490,7 +491,7 @@ export async function runLlamaStream(
       ...promptOpts,
       onTextChunk: (chunk: string) => {
         hasChunks = true;
-        fullText += chunk;
+        if (countUsage) fullText += chunk;
         onChunk(chunk);
       },
     } as never);
@@ -500,6 +501,7 @@ export async function runLlamaStream(
       onChunk(text);
     }
 
+    if (!countUsage) return { promptTokens: 0, completionTokens: 0 };
     const promptTokens = model.tokenize(options.prompt).length;
     const completionTokens = model.tokenize(fullText || text).length;
     return { promptTokens, completionTokens };
@@ -512,6 +514,7 @@ export async function runLlamaStream(
 export async function runLlamaChatStream(
   options: LlamaChatOptions,
   onChunk: (chunk: string) => void,
+  countUsage = true,
 ): Promise<{ promptTokens: number; completionTokens: number }> {
   const { model, session } = await getInferenceRuntime(options.modelPath);
   try {
@@ -524,7 +527,7 @@ export async function runLlamaChatStream(
       ...promptOpts,
       onTextChunk: (chunk: string) => {
         hasChunks = true;
-        fullText += chunk;
+        if (countUsage) fullText += chunk;
         onChunk(chunk);
       },
     } as never);
@@ -534,6 +537,7 @@ export async function runLlamaChatStream(
       onChunk(text);
     }
 
+    if (!countUsage) return { promptTokens: 0, completionTokens: 0 };
     let promptTokenCount = 0;
     for (const msg of options.messages) {
       promptTokenCount += model.tokenize(msg.content).length;

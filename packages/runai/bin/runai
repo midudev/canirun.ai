@@ -9,15 +9,16 @@ fi
 # Follow symlinks by hand: the installer links this script into a global bin dir,
 # and `readlink -f`/`realpath` are not available on every macOS/Linux setup.
 SELF=$0
+case "${SELF}" in */*) ;; *) SELF=./${SELF} ;; esac
 while [ -L "${SELF}" ]; do
   LINK=$(readlink -- "${SELF}")
   case "${LINK}" in
     /*) SELF=${LINK} ;;
-    *) SELF=$(dirname -- "${SELF}")/${LINK} ;;
+    *) SELF=${SELF%/*}/${LINK} ;;
   esac
 done
 
-SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "${SELF}")" && pwd)
+SCRIPT_DIR=${SELF%/*}
 DIST_CLI="${SCRIPT_DIR}/../dist/cli.js"
 
 if [ ! -f "${DIST_CLI}" ]; then

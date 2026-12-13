@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { Database, type Statement } from "bun:sqlite";
 import { RUNAI_DB_PATH } from "./config";
@@ -47,9 +47,7 @@ let _stmtGetById: Statement | null = null;
 function getDb(): Database {
   if (dbInstance) return dbInstance;
   const dir = dirname(RUNAI_DB_PATH);
-  if (!existsSync(dir)) {
-    Bun.spawnSync(["mkdir", "-p", dir]);
-  }
+  mkdirSync(dir, { recursive: true });
   dbInstance = new Database(RUNAI_DB_PATH);
   dbInstance.exec("PRAGMA journal_mode = WAL;");
   if (!dbInitialized) {

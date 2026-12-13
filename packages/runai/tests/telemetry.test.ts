@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { CliHardwareInfo, RecommendedModel } from "../src/types";
 import {
+  createOutputCounter,
   createBrowseTelemetryPayload,
   createInferenceTelemetryPayload,
   createRecommendationTelemetryPayload,
@@ -73,4 +74,11 @@ describe("telemetry payloads", () => {
     expect(payload.outputTokensApprox).toBe(4);
     expect(payload.latencyMs).toBe(1251);
   });
+});
+
+
+test("stream telemetry counts split words without retaining the completion", () => {
+  const output = createOutputCounter();
+  for (const part of ["", "  hel", "lo", "\n", "wo", "", "rld\t 🌍 ", "   "]) output.append(part);
+  expect(output.count).toBe(3);
 });

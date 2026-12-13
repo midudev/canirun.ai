@@ -1,11 +1,11 @@
 import { readdirSync } from "node:fs";
 import {
   getActiveParamsBillions,
-  isCurrentInLineage,
+  getLineageCurrent,
   models,
   type AIModel,
 } from "@canirun/models";
-import { evaluateModelComplete } from "@canirun/compatibility";
+import { evaluateModel, evaluateModelComplete } from "@canirun/compatibility";
 import type { RecommendedModel, CliHardwareInfo } from "./types";
 import { RUNAI_MODEL_DIR } from "./config";
 
@@ -28,12 +28,6 @@ function getInstalledFileSet(): Set<string> {
   return _installedFileSet;
 }
 
-function isModelInstalled(modelId: string): boolean {
-  const set = getInstalledFileSet();
-  const fileName = modelId.endsWith(".gguf") ? modelId.toLowerCase() : `${modelId.toLowerCase()}.gguf`;
-  return set.has(fileName);
-}
-
 const catalogModels: AIModel[] = models.filter((model) => model.quants.length > 0);
 type CatalogModel = AIModel;
 
@@ -49,8 +43,7 @@ const releaseTimeline = catalogModels
 const minReleaseTs = releaseTimeline.length ? Math.min(...releaseTimeline) : 0;
 const maxReleaseTs = releaseTimeline.length ? Math.max(...releaseTimeline) : 1;
 
-function recencyScore(releaseDate: string | null): number {
-  const ts = parseReleaseDate(releaseDate);
+function recencyScore(ts: number | null): number {
   if (ts === null || maxReleaseTs <= minReleaseTs) return 0;
   const normalized = (ts - minReleaseTs) / (maxReleaseTs - minReleaseTs);
   return normalized * 20;
@@ -92,7 +85,7 @@ export function inferenceParamsBillions(model: CatalogModel): number {
 }
 
 function computeRankingScore(
-  model: CatalogModel,
+  entry: CatalogEntry,
   quantBits: number,
   evalScore: number,
   status: RecommendedModel["status"],
@@ -101,12 +94,12 @@ function computeRankingScore(
 ): number {
   const score =
     evalScore * 0.45
-    + paramsQualityScore(model.paramsBillions)
-    + Math.min(24, model.paramsBillions * 0.45)
-    + recencyScore(model.releaseDate)
+    + entry.quality
+    + entry.sizeBonus
+    + entry.recency
     + memorySweetSpotScore(memPct)
     + statusPreference(status)
-    + modelCapabilityBonus(model)
+    + entry.capability
     + (quantBits * 1.1)
     + speedPenalty(toksPerSec);
   return Math.round(score);
@@ -119,76 +112,37 @@ function compareRecommendations(a: RecommendedModel, b: RecommendedModel): numbe
   return a.name.localeCompare(b.name);
 }
 
-function toRecommended(
-  model: CatalogModel,
-  quant: CatalogModel["quants"][number],
-  hw: CliHardwareInfo,
-): RecommendedModel {
-  const activeParamsBillions = inferenceParamsBillions(model);
-  const evalResult = evaluateModelComplete(
-    quant.vramGB,
-    hw,
-    model.paramsBillions,
-    { activeParamsBillions, memoryProfile: model.memoryProfile ?? "autoregressive" },
-  );
-  return {
-    id: model.id,
-    name: model.name,
-    provider: model.provider,
-    ollamaId: model.ollamaId,
-    sourceUrl: model.url,
-    ggufRepo: model.ggufRepo,
-    quant: quant.name,
-    score: Math.round(computeRankingScore(
-      model,
-      quant.bits,
-      evalResult.score,
-      evalResult.status,
-      evalResult.toksPerSec,
-      evalResult.memPct,
-    )),
-    grade: evalResult.grade,
-    status: evalResult.status,
-    expectedTokensPerSec: evalResult.toksPerSec,
-    memoryNeededGB: quant.vramGB,
-    diskNeededGB: quant.diskGB,
-    paramsBillions: model.paramsBillions,
-    activeParamsBillions,
-    downloaded: isModelInstalled(model.id),
-  };
-}
-
 function pickBestQuant(
-  model: CatalogModel,
+  entry: CatalogEntry,
   hw: CliHardwareInfo,
-  options: { includeUnfit?: boolean } = {},
+  includeUnfit = false,
 ): RecommendedModel | null {
-  const byQuality = [...model.quants].sort((a, b) => b.bits - a.bits);
-  let best: RecommendedModel | null = null;
-  let fallback: RecommendedModel | null = null;
-
-  for (const quant of byQuality) {
-    const candidate = toRecommended(model, quant, hw);
-    const unfit = candidate.status === "cannot-run" || candidate.status === "unknown";
-    if (unfit) {
-      if (
-        options.includeUnfit
-        && (!fallback || candidate.memoryNeededGB < fallback.memoryNeededGB)
-      ) {
-        fallback = candidate;
-      }
+  const { model, quants, evaluation } = entry;
+  let best: { quant: typeof quants[number]; result: ReturnType<typeof evaluateModelComplete>; score: number } | undefined;
+  let fallback: typeof quants[number] | undefined;
+  for (const quant of quants) {
+    const status = evaluateModel(quant.vramGB, hw);
+    if (status === "cannot-run" || status === "unknown") {
+      if (includeUnfit && (!fallback || quant.vramGB < fallback.vramGB)) fallback = quant;
       continue;
     }
-    if (
-      !best
-      || candidate.score > best.score
-      || (candidate.score === best.score && candidate.paramsBillions > best.paramsBillions)
-    ) {
-      best = candidate;
-    }
+    const result = evaluateModelComplete(quant.vramGB, hw, model.paramsBillions, evaluation);
+    const score = computeRankingScore(entry, quant.bits, result.score, result.status, result.toksPerSec, result.memPct);
+    if (!best || score > best.score) best = { quant, result, score };
   }
-
-  return best ?? fallback ?? null;
+  const quant = best?.quant ?? fallback;
+  if (!quant) return null;
+  const result = best?.result ?? evaluateModelComplete(quant.vramGB, hw, model.paramsBillions, evaluation);
+  return {
+    id: model.id, name: model.name, provider: model.provider,
+    ollamaId: model.ollamaId, sourceUrl: model.url, ggufRepo: model.ggufRepo,
+    quant: quant.name,
+    score: best?.score ?? computeRankingScore(entry, quant.bits, result.score, result.status, result.toksPerSec, result.memPct),
+    grade: result.grade, status: result.status, expectedTokensPerSec: result.toksPerSec,
+    memoryNeededGB: quant.vramGB, diskNeededGB: quant.diskGB,
+    paramsBillions: model.paramsBillions, activeParamsBillions: evaluation.activeParamsBillions,
+    downloaded: getInstalledFileSet().has(entry.filename),
+  };
 }
 
 function isGenerationOnly(model: CatalogModel): boolean {
@@ -198,10 +152,8 @@ function isGenerationOnly(model: CatalogModel): boolean {
 
 export function recommendTopModels(hw: CliHardwareInfo, limit = 3): RecommendedModel[] {
   const candidates: RecommendedModel[] = [];
-  for (const model of catalogModels) {
-    if (!isCurrentInLineage(model, catalogModels)) continue;
-    if (isGenerationOnly(model)) continue;
-    const best = pickBestQuant(model, hw);
+  for (const entry of currentCatalog) {
+    const best = pickBestQuant(entry, hw);
     if (best) candidates.push(best);
   }
   return candidates.sort(compareRecommendations).slice(0, limit);
@@ -251,13 +203,9 @@ function normalizeQuery(name: string): {
   return { raw, withoutLatest, compact: compactToken(withoutLatest), repo };
 }
 
-function scoreModelQuery(model: CatalogModel, query: string): {
-  kind: CatalogMatchKind;
-  score: number;
-} | null {
-  const q = normalizeQuery(query);
-  if (!q.withoutLatest && !q.compact) return null;
-
+// The catalog is immutable for the lifetime of the CLI. Keep hardware and disk state dynamic.
+const lineages = getLineageCurrent(catalogModels);
+const searchIndex = catalogModels.filter(model => !isGenerationOnly(model)).map(model => {
   const id = model.id.toLowerCase();
   const name = model.name.toLowerCase();
   const ollama = model.ollamaId?.toLowerCase() ?? "";
@@ -268,6 +216,29 @@ function scoreModelQuery(model: CatalogModel, query: string): {
   const repo = repoFromUrl(model.url);
   const ggufRepo = model.ggufRepo?.toLowerCase() ?? "";
 
+  return {
+    model, id, name, ollama, ollamaFamily, compactId, compactOllama, compactName, repo, ggufRepo,
+    filename: id.endsWith(".gguf") ? id : `${id}.gguf`,
+    current: !model.lineage || lineages.get(model.lineage) === model,
+    quants: [...model.quants].sort((a, b) => b.bits - a.bits),
+    evaluation: { activeParamsBillions: inferenceParamsBillions(model), memoryProfile: model.memoryProfile },
+    quality: paramsQualityScore(model.paramsBillions),
+    sizeBonus: Math.min(24, model.paramsBillions * 0.45),
+    recency: recencyScore(parseReleaseDate(model.releaseDate)),
+    capability: modelCapabilityBonus(model),
+    url: model.url.toLowerCase().replace(/\/$/, ""),
+    terms: [model.family, model.provider, ...model.useCase].map(term => term.toLowerCase()),
+    haystack: [name, model.provider, model.family, id, ollama, ...model.useCase].join(" ").toLowerCase(),
+  };
+});
+type CatalogEntry = typeof searchIndex[number];
+const currentCatalog = searchIndex.filter(entry => entry.current);
+
+function scoreModelQuery(entry: CatalogEntry, q: ReturnType<typeof normalizeQuery>): {
+  kind: CatalogMatchKind;
+  score: number;
+} | null {
+  const { id, name, ollama, ollamaFamily, compactId, compactOllama, compactName, repo, ggufRepo } = entry;
   if (id === q.raw || id === q.withoutLatest || compactId === q.compact) {
     return { kind: "exact", score: 1000 };
   }
@@ -280,7 +251,7 @@ function scoreModelQuery(model: CatalogModel, query: string): {
   if (ggufRepo && (ggufRepo === q.withoutLatest || ggufRepo === q.repo)) {
     return { kind: "exact", score: 970 };
   }
-  if (model.url.toLowerCase().replace(/\/$/, "") === q.raw.replace(/\/$/, "")) {
+  if (entry.url === q.raw.replace(/\/$/, "")) {
     return { kind: "exact", score: 960 };
   }
   if (q.raw.endsWith(":latest") && ollamaFamily && ollamaFamily === q.withoutLatest) {
@@ -306,23 +277,8 @@ function scoreModelQuery(model: CatalogModel, query: string): {
     return { kind: "fuzzy", score: 400 };
   }
 
-  if (
-    model.family.toLowerCase() === q.withoutLatest
-    || model.provider.toLowerCase() === q.withoutLatest
-    || (model.useCase ?? []).some((use) => use.toLowerCase() === q.withoutLatest)
-  ) {
-    return { kind: "fuzzy", score: 220 };
-  }
-
-  const haystack = [
-    name,
-    model.provider,
-    model.family,
-    id,
-    ollama,
-    ...(model.useCase || []),
-  ].join(" ").toLowerCase();
-  if (haystack.includes(q.withoutLatest)) {
+  if (entry.terms.includes(q.withoutLatest)) return { kind: "fuzzy", score: 220 };
+  if (entry.haystack.includes(q.withoutLatest)) {
     return { kind: "fuzzy", score: 160 };
   }
 
@@ -335,18 +291,19 @@ export function findCatalogMatches(
   limit = 12,
 ): CatalogMatch[] {
   const scored: CatalogMatch[] = [];
-  for (const model of catalogModels) {
-    if (isGenerationOnly(model)) continue;
-    const match = scoreModelQuery(model, query);
+  const q = normalizeQuery(query);
+  if (!q.withoutLatest && !q.compact) return [];
+  for (const entry of searchIndex) {
+    const match = scoreModelQuery(entry, q);
     if (!match) continue;
     if (
       (match.kind === "prefix" || match.kind === "fuzzy")
-      && !isCurrentInLineage(model, catalogModels)
+      && !entry.current
     ) {
       continue;
     }
     const includeUnfit = match.kind === "exact" || match.kind === "alias";
-    const recommended = pickBestQuant(model, hw, { includeUnfit });
+    const recommended = pickBestQuant(entry, hw, includeUnfit);
     if (!recommended) continue;
     scored.push({ model: recommended, kind: match.kind, matchScore: match.score });
   }
@@ -359,16 +316,7 @@ export function findCatalogMatches(
 
 export function searchCatalog(query: string, hw: CliHardwareInfo, limit = 25): RecommendedModel[] {
   const q = query.toLowerCase().trim();
-  if (!q) {
-    const results: RecommendedModel[] = [];
-    for (const model of catalogModels) {
-      if (!isCurrentInLineage(model, catalogModels)) continue;
-      if (isGenerationOnly(model)) continue;
-      const best = pickBestQuant(model, hw);
-      if (best) results.push(best);
-    }
-    return results.sort(compareRecommendations).slice(0, limit);
-  }
+  if (!q) return recommendTopModels(hw, limit);
   return findCatalogMatches(query, hw, limit).map((item) => item.model);
 }
 

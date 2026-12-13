@@ -98,6 +98,7 @@ export function createRecommendationTelemetryPayload(hw: CliHardwareInfo, recomm
 }
 
 export function sendRecommendationTelemetry(hw: CliHardwareInfo, recommendations: RecommendedModel[]): void {
+  if (RUNAI_TELEMETRY_DISABLED) return;
   const payload = createRecommendationTelemetryPayload(hw, recommendations);
   void postTelemetry(payload);
 }
@@ -111,40 +112,51 @@ export function createBrowseTelemetryPayload(query: string, resultCount: number)
 }
 
 export function sendBrowseTelemetry(query: string, resultCount: number): void {
+  if (RUNAI_TELEMETRY_DISABLED) return;
   const payload = createBrowseTelemetryPayload(query, resultCount);
   void postTelemetry(payload);
 }
 
-export function createInferenceTelemetryPayload(input: {
+// Match trim().split(/\s+/) even when a word spans multiple SSE chunks.
+export function createOutputCounter() {
+  let inWord = false;
+  let count = 0;
+  return {
+    get count() { return count; },
+    append(text: string) {
+      for (let i = 0; i < text.length; i++) {
+        const word = !/\s/.test(text[i]!);
+        if (word && !inWord) count++;
+        inWord = word;
+      }
+    },
+  };
+}
+
+type InferenceInput = {
   model: string;
   stream: boolean;
   success: boolean;
   latencyMs: number;
-  outputText: string;
   temperature: number;
   maxTokens: number;
-}): InferenceEvent {
+} & ({ outputText: string } | { outputTokensApprox: number });
+
+export function createInferenceTelemetryPayload(input: InferenceInput): InferenceEvent {
   return {
     ...base("inference_completed"),
     model: input.model,
     stream: input.stream,
     success: input.success,
     latencyMs: Math.round(input.latencyMs),
-    outputTokensApprox: input.outputText.trim() ? input.outputText.trim().split(/\s+/).length : 0,
+    outputTokensApprox: "outputTokensApprox" in input
+      ? input.outputTokensApprox
+      : input.outputText.match(/\S+/g)?.length ?? 0,
     temperature: input.temperature,
     maxTokens: input.maxTokens,
   };
 }
 
-export function sendInferenceTelemetry(input: {
-  model: string;
-  stream: boolean;
-  success: boolean;
-  latencyMs: number;
-  outputText: string;
-  temperature: number;
-  maxTokens: number;
-}): void {
-  const payload = createInferenceTelemetryPayload(input);
-  void postTelemetry(payload);
+export function sendInferenceTelemetry(input: InferenceInput): void {
+  if (!RUNAI_TELEMETRY_DISABLED) void postTelemetry(createInferenceTelemetryPayload(input));
 }
