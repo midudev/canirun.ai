@@ -35,10 +35,10 @@ fi
 
 # 2. Remove the npm package, if runai was installed from npm.
 if command -v pnpm >/dev/null 2>&1 \
-  && pnpm list --global --depth 0 </dev/null 2>/dev/null | grep -q "@canirun/runai"; then
-  echo "Removing the @canirun/runai global package..."
-  pnpm remove --global @canirun/runai </dev/null >/dev/null 2>&1 \
-    || echo "Could not remove it. Run: pnpm remove --global @canirun/runai" >&2
+  && pnpm list --global --depth 0 </dev/null 2>/dev/null | grep -q "@midudev/runai"; then
+  echo "Removing the @midudev/runai global package..."
+  pnpm remove --global @midudev/runai </dev/null >/dev/null 2>&1 \
+    || echo "Could not remove it. Run: pnpm remove --global @midudev/runai" >&2
 fi
 
 # 3. Remove the command links that point to the GitHub checkout.

@@ -48,14 +48,17 @@ jobs:
       - run: pnpm packages:build
       - run: pnpm --filter @canirun/runai build
       - run: pnpm test
+      - name: Audit and smoke-test the standalone npm tarball
+        run: pnpm --filter @canirun/runai run verify:npm
       - name: Package source and native component inventory
         if: github.ref == 'refs/heads/main'
         run: |
           mkdir release
+          cp packages/runai/out/runai-npm.tgz release/
           node packages/runai/scripts/components.mjs > release/runai-components.json
           git archive --format=tar.gz --prefix=runai/ -o release/runai-source.tar.gz HEAD -- packages public/runai package.json pnpm-lock.yaml pnpm-workspace.yaml SECURITY.md
           cd release
-          sha256sum runai-source.tar.gz runai-components.json > SHA256SUMS
+          sha256sum runai-source.tar.gz runai-components.json runai-npm.tgz > SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.ref == 'refs/heads/main'
         with:

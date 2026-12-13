@@ -2,6 +2,20 @@
 
 Local AI runtime with hardware-aware model recommendations and an OpenAI-compatible API.
 
+## Install from the npm registry
+
+Install [Bun](https://bun.sh/) 1.4.5 or later, then run
+
+```bash
+pnpm add -g @midudev/runai
+run-ai doctor
+run-ai recommend
+```
+
+The package provides both `runai` and `run-ai`. An unrelated CLI also uses the name `runai`. If you already have that command, use a local install and `pnpm exec run-ai` to avoid a global name conflict.
+
+The npm distribution includes the model catalog, compatibility checks and the runtime JavaScript from [node-llama-cpp](https://github.com/withcatai/node-llama-cpp) under its MIT license. It uses official prebuilt native packages, so keep optional dependencies enabled. No native compiler or postinstall script is required. For systems without a matching binary, such as musl Linux, use the [source installer](https://canirun.ai/runai/install.sh).
+
 ## Features
 
 - GGUF model recommendations optimized for your machine.
@@ -150,6 +164,10 @@ New state directories are private. The CLI restricts permissions on its database
 - `RUNAI_MODEL`: default model for `serve/api`.
 - `RUNAI_TELEMETRY_DISABLED=1`: disables anonymous telemetry.
 - `RUNAI_TELEMETRY_ENDPOINT`: telemetry endpoint (optional).
+
+## Packaging
+
+The workspace package stays private under `@canirun/runai`. After a frozen workspace install and `pnpm packages:build`, run `pnpm --filter @canirun/runai run verify:npm` from the repository root. This builds `packages/runai/out/runai-npm.tgz`, installs it in a temporary project and checks its dependency audit, signatures, executables and native runtime. Publish only this checked tarball as `@midudev/runai`.
 
 ## Package Scripts
 
