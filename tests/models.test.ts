@@ -158,7 +158,26 @@ describe("new releases supersede their predecessors", () => {
 });
 
 describe("new licenses and companies", () => {
+  it("every license in the catalog has a license page", () => {
+    const missing = [...new Set(models.map((m) => m.license).filter(Boolean))]
+      .filter((license) => !getLicenseByName(license!));
+    expect(missing).toEqual([]);
+  });
+
   it.each([
+    ["minimax-h3", "MiniMax H3 Community"],
+    ["minimax-h3-image", "MiniMax-H3-Image Community"],
+  ])("%s ships under %s, restricted by territory", (id, license) => {
+    expect(byId(id).license).toBe(license);
+    expect(getLicenseByName(license)?.tier).toBe("restricted");
+    expect(getLicenseTier(license)).toBe("restricted");
+  });
+
+  it.each([
+    ["kimi-k2.7-code", "Modified MIT"],
+    ["kimi-k3.1-pro", "Kimi K3.1 Pro"],
+    ["minimax-m3", "MiniMax Community"],
+    ["minimax-m3.1-flash", "MiniMax Community"],
     ["qwen3.8-flash-next", "Qwen Community 1.0"],
     ["mistral-large-4", "Mistral Ecosystem"],
     ["muse-spark-open", "Muse"],
