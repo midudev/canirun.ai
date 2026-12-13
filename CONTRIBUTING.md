@@ -20,7 +20,7 @@ When adding or updating a model in `packages/models/src/index.ts`:
 
 ## Local Development
 
-**Prerequisites:** [Node.js](https://nodejs.org) 18+ and [pnpm](https://pnpm.io)
+**Prerequisites:** [Node.js](https://nodejs.org) 24.22+ (24.x) and [pnpm](https://pnpm.io) 12
 
 ```bash
 # Fork and clone the repository
