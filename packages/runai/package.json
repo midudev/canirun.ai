@@ -17,7 +17,7 @@
     "dev": "bun src/cli.ts",
     "build": "bun build ./src/cli.ts --target bun --packages external --outfile ./dist/cli.js",
     "prepack": "pnpm run build",
-    "test": "vitest run",
+    "test": "vitest run --pool=threads --maxWorkers=70%",
     "recommend": "bun src/cli.ts recommend",
     "browse": "bun src/cli.ts browse",
     "serve": "bun src/cli.ts serve",

@@ -20,7 +20,7 @@
     "fetch:readmes": "tsx scripts/fetch-ollama-readmes.ts",
     "packages:build": "pnpm --filter @canirun/compatibility --filter @canirun/models build",
     "packages:typecheck": "pnpm --filter @canirun/compatibility --filter @canirun/models typecheck",
-    "test": "vitest run"
+    "test": "vitest run --pool=threads --maxWorkers=70%"
   },
   "dependencies": {
     "@astrojs/cloudflare": "15.0.0",
