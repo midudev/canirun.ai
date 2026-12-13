@@ -105,10 +105,12 @@ describe("DeepSeek V4.1 Flash", () => {
     expect(model.contextLength).toBe(1048576);
   });
 
-  it("does not hide V4 Flash, which is far smaller", () => {
+  it("keeps the smaller V4 Flash accessible as a previous version", () => {
     const v4 = byId("deepseek-v4-flash");
     expect(v4.paramsBillions).toBe(284);
-    expect(isCurrentInLineage(v4, models)).toBe(true);
+    expect(isCurrentInLineage(v4, models)).toBe(false);
+    expect(getLineageSuccessor(v4, models)).toBe(model);
+    expect(isCurrentInLineage(model, models)).toBe(true);
   });
 });
 

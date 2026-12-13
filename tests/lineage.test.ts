@@ -87,12 +87,13 @@ describe("catalog lineages", () => {
     expect(older && getLineageSuccessor(older, models)?.id).toBe("qwen3.8-27b");
   });
 
-  it("hides Qwen 3 Coder 30B-A3B behind Qwen 3.8 27B", () => {
+  it("keeps Qwen 3 Coder in the mid-size MoE lineage, separate from dense Qwen", () => {
     const coder = models.find((m) => m.id === "qwen3-coder-30b");
     const qwen38 = models.find((m) => m.id === "qwen3.8-27b");
     expect(coder && isCurrentInLineage(coder, models)).toBe(false);
     expect(qwen38 && isCurrentInLineage(qwen38, models)).toBe(true);
-    expect(coder && getLineageSuccessor(coder, models)?.id).toBe("qwen3.8-27b");
+    expect(coder?.lineage).not.toBe(qwen38?.lineage);
+    expect(coder && getLineageSuccessor(coder, models)?.id).toBe("qwen3.6-35b-a3b");
   });
 
   it("does not exclude models without a lineage", () => {

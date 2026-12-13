@@ -1,7 +1,7 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test, vi } from "vitest";
+import { afterAll, describe, expect, test, vi } from "vitest";
 
 const llama = vi.hoisted(() => {
   const loaded: Array<{ disposed: boolean }> = [];
@@ -81,7 +81,9 @@ vi.mock("../src/config", async (importOriginal) => ({
 
 const { createPersistentChatSession, isModelLoaded, unloadModel } = await import("../src/llamacpp");
 
-const modelPath = join(mkdtempSync(join(tmpdir(), "runai-chat-")), "model.gguf");
+const dir = mkdtempSync(join(tmpdir(), "runai-chat-"));
+afterAll(() => rmSync(dir, { recursive: true }));
+const modelPath = join(dir, "model.gguf");
 writeFileSync(modelPath, "");
 const params = { maxTokens: 32 } as never;
 
@@ -106,15 +108,22 @@ describe("persistent chat session", () => {
   });
 
   test("the keep-alive timer doesn't unload the model in the middle of a reply", async () => {
-    const chat = await createPersistentChatSession(modelPath);
+    vi.useFakeTimers();
     llama.replyDelay.ms = 150; // longer than the 50 ms keep-alive
     try {
-      expect((await chat.prompt("slow", params, () => {})).text).toBe("reply to slow");
+      const chat = await createPersistentChatSession(modelPath);
+      const reply = chat.prompt("slow", params, () => {});
+      await vi.advanceTimersByTimeAsync(100);
+      expect(isModelLoaded()).toBe(true);
+      await vi.advanceTimersByTimeAsync(50);
+      expect((await reply).text).toBe("reply to slow");
+      await vi.advanceTimersByTimeAsync(51);
+      expect(isModelLoaded()).toBe(false);
+      await chat.dispose();
     } finally {
       llama.replyDelay.ms = 0;
+      vi.useRealTimers();
+      await unloadModel();
     }
-
-    await chat.dispose();
-    await unloadModel();
   });
 });

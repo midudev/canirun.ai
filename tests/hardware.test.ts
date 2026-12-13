@@ -1210,7 +1210,8 @@ describe("Jetson AGX Orin browser detection", () => {
         getParameter: (parameter: number) => parameter === 1 ? renderer : "NVIDIA",
       }) }),
     });
-    const hw = await detectHardware();
+    const hw = await detectHardware({ cpuBenchmark: "auto" });
+    expect(hw.cpuBenchmark).toBeNull();
     expect(hw.platform).toBe("Linux");
     expect(hw.ramGB).toBe(ram);
     expect(hw.totalUsableRAM).toBe(ram);
@@ -1268,7 +1269,7 @@ describe("Sanitized GPU renderer (Firefox privacy masking)", () => {
       }) }),
     });
 
-    const hw = await detectHardware();
+    const hw = await detectHardware({ cpuBenchmark: "auto" });
 
     expect(hw.platform).toBe("Linux");
     expect(hw.gpuSanitized).toBe(true);
@@ -1299,7 +1300,7 @@ describe("Sanitized GPU renderer (Firefox privacy masking)", () => {
       }) }),
     });
 
-    const hw = await detectHardware();
+    const hw = await detectHardware({ cpuBenchmark: "auto" });
 
     expect(hw.gpuSanitized).toBe(true);
     expect(hw.gpuEstimated).toBe(true);
@@ -1323,7 +1324,7 @@ describe("Sanitized GPU renderer (Firefox privacy masking)", () => {
       }) }),
     });
 
-    const hw = await detectHardware();
+    const hw = await detectHardware({ cpuBenchmark: "auto" });
 
     expect(hw.gpuSanitized).toBe(true);
     expect(hw.gpuEstimated).toBe(false);
@@ -1346,7 +1347,7 @@ describe("Sanitized GPU renderer (Firefox privacy masking)", () => {
       }) }),
     });
 
-    const hw = await detectHardware();
+    const hw = await detectHardware({ cpuBenchmark: "auto" });
 
     expect(hw.gpuSanitized).toBe(true);
     expect(hw.gpuEstimated).toBe(false);
@@ -1379,7 +1380,7 @@ describe("Sanitized GPU renderer (Firefox privacy masking)", () => {
       }) }),
     });
 
-    const hw = await detectHardware();
+    const hw = await detectHardware({ cpuBenchmark: "auto" });
 
     expect(hw.gpuSanitized).toBe(false);
     expect(hw.gpuRenderer).toBe("AMD Radeon RX 7900 XTX");
@@ -1430,7 +1431,7 @@ describe("Sanitized GPU renderer (Firefox privacy masking)", () => {
       }) }),
     });
 
-    const hw = await detectHardware();
+    const hw = await detectHardware({ cpuBenchmark: "auto" });
 
     expect(hw.gpuEstimated).toBe(true);
     expect(hw.gpuCores).not.toBeNull();
@@ -1453,7 +1454,9 @@ describe("Sanitized GPU renderer (Firefox privacy masking)", () => {
       }) }),
     });
 
+    // Exercise the default CPU benchmark once, separately from GPU-specific cases.
     const detected = await detectHardware();
+    expect(detected.cpuBenchmark).toBeGreaterThan(0);
     expect(detected.gpuSanitized).toBe(true);
     expect(detected.gpuEstimated).toBe(true);
 
