@@ -1,0 +1,83 @@
+name: runai security
+
+on:
+  pull_request:
+    paths:
+      - packages/**
+      - public/runai/**
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - package.json
+      - .github/workflows/runai-security.yml
+  push:
+    branches: [main]
+    paths:
+      - packages/**
+      - public/runai/**
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - package.json
+      - .github/workflows/runai-security.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      RUNAI_TELEMETRY_DISABLED: "1"
+      RUNAI_UPDATE_CHECK: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm --filter @canirun/runai... audit --prod
+      - run: pnpm --filter @canirun/runai... audit signatures
+      - run: pnpm packages:build
+      - run: pnpm --filter @canirun/runai build
+      - run: pnpm test
+      - name: Package source and native component inventory
+        if: github.ref == 'refs/heads/main'
+        run: |
+          mkdir release
+          node packages/runai/scripts/components.mjs > release/runai-components.json
+          git archive --format=tar.gz --prefix=runai/ -o release/runai-source.tar.gz HEAD -- packages public/runai package.json pnpm-lock.yaml pnpm-workspace.yaml SECURITY.md
+          cd release
+          sha256sum runai-source.tar.gz runai-components.json > SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref == 'refs/heads/main'
+        with:
+          name: runai-release
+          path: release/
+          if-no-files-found: error
+
+  provenance:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: runai-release
+          path: release
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: release/*
+          create-storage-record: false
