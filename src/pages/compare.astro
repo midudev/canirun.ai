@@ -177,12 +177,13 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
     catalogHardware,
     getBrowserHardware,
     evaluateModelComplete,
+    memoryLevel,
     getDisplayName,
     getDeviceOverrides,
     applyOverrides,
     getHardwareOverrides,
   } from "@/lib/hardware";
-  import type { HardwareInfo, Grade, GradeInfo } from "@/lib/hardware";
+  import type { HardwareInfo, Grade, GradeInfo, ModelStatus } from "@/lib/hardware";
   import { appendDeviceOptgroups, formatChipName } from "@/lib/hardware-ui";
 
   const DEFAULT_DEVICE_B = "apple:m5 max";
@@ -343,7 +344,7 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
     $("#wins-tie")!.textContent = String(ties);
   }
 
-  function renderSide(el: HTMLElement, eval_: { grade: Grade; score: number; toksPerSec: number | null; memPct: number | null; status: string }) {
+  function renderSide(el: HTMLElement, eval_: { grade: Grade; score: number; toksPerSec: number | null; memPct: number | null; status: ModelStatus }) {
     const gradeInfo = GRADES[eval_.grade];
 
     const gradeEl = el.querySelector<HTMLElement>("[data-grade]")!;
@@ -370,8 +371,10 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
     const memEl = el.querySelector<HTMLElement>("[data-mem]")!;
     if (eval_.memPct !== null) {
       memEl.textContent = `${eval_.memPct}% mem`;
-      if (eval_.memPct > 100) memEl.style.color = "var(--color-cannot-run)";
-      else if (eval_.memPct > 75) memEl.style.color = "var(--color-maybe)";
+      const level = memoryLevel(eval_.status, eval_.memPct);
+      if (level === "over") memEl.style.color = "var(--color-cannot-run)";
+      else if (level === "offload") memEl.style.color = "var(--color-offload)";
+      else if (level === "tight") memEl.style.color = "var(--color-maybe)";
       else memEl.style.color = "var(--color-muted)";
     } else {
       memEl.textContent = "";

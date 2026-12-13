@@ -1528,6 +1528,20 @@ export function memoryPercentage(vramNeeded: number, hw: HardwareInfo): number |
   return Math.round((vramNeeded / vram) * 100);
 }
 
+export type MemoryLevel = "ok" | "tight" | "offload" | "over";
+
+/**
+ * Color level for a memory meter. memoryPercentage measures dedicated GPUs
+ * against VRAM and unified/mobile devices against all their memory, each with
+ * its own limits in evaluateModel, so the level follows the fit status.
+ */
+export function memoryLevel(status: ModelStatus, memPct: number): MemoryLevel {
+  if (status === "cannot-run") return "over";
+  if (status === "can-run-slow") return "offload";
+  if (status === "tight") return "tight";
+  return memPct > 100 ? "over" : memPct > 75 ? "tight" : "ok";
+}
+
 function lerp(x: number, x0: number, x1: number, y0: number, y1: number): number {
   return y0 + (y1 - y0) * ((x - x0) / (x1 - x0));
 }
