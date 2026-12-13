@@ -42,6 +42,7 @@ describe("node-llama-cpp contract", () => {
       topP: 0.9,
       topK: 20,
       seed: 42,
+      budgets: { thoughtTokens: 50 },
       customStopTriggers: ["END"],
       repeatPenalty: {
         penalty: 1.1,

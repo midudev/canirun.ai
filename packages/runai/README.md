@@ -75,7 +75,7 @@ pnpm run browse -- --json
 pnpm run dev -- pull "https://huggingface.co/<repo>/resolve/main/model.gguf?download=true" --name my-model.gguf
 ```
 
-Automatic installs use the source publisher's Hugging Face namespace, pin the model revision and verify the LFS SHA-256. Models without official GGUF weights may require a direct URL. Only use sources you trust. For a direct file without a Hugging Face LFS digest, supply the publisher's SHA-256 with `runai pull <url> --sha256 <digest>` or `runai run <url> --sha256 <digest>`. A matching digest confirms the file matches the supplied checksum, without establishing that its contents are safe.
+`runai browse` and `runai recommend` list models with a known download source. Automatic installs pin a revision and verify the publisher's Hugging Face LFS SHA-256, or use a GGUF model layer pinned by SHA-256 from the official Ollama library. For example, `runai run qwen3.6-35b-a3b` downloads Q4_K_M (20.2 GiB) without requiring Ollama. Models without a verified source may require a direct URL. Only use sources you trust. For a direct file without a Hugging Face LFS digest, supply the publisher's SHA-256 with `runai pull <url> --sha256 <digest>` or `runai run <url> --sha256 <digest>`. A matching digest confirms the file matches the supplied checksum, without establishing that its contents are safe.
 
 ### 4) Start local interactive chat
 
@@ -180,6 +180,14 @@ pnpm run browse
 pnpm run serve
 pnpm run api
 ```
+
+To check the advertised download sources before a release, run the following from `packages/runai`. It checks the file size and GGUF header over the network. The full digest is verified during installation.
+
+```bash
+bun scripts/check-sources.ts
+```
+
+For Ollama library models, record the single `application/vnd.ollama.image.model` layer's SHA-256 and byte size in `packages/models/src/runai-ollama.json` with the quantization from the manifest's GGUF config. Exclude projectors, adapters, cloud models and unsupported architectures. Review each new digest before updating the catalog.
 
 Smoke test:
 

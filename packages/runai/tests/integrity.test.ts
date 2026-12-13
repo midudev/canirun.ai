@@ -7,6 +7,7 @@ import { pullModel } from "../src/pull";
 
 let dir: string;
 vi.mock("../src/config", () => ({ get RUNAI_MODEL_DIR() { return dir; } }));
+vi.mock("@clack/prompts", () => ({ log: { info: vi.fn(), success: vi.fn() } }));
 const digest = createHash("sha256").update("abcdef").digest("hex");
 const url = "https://example.org/test.gguf";
 beforeEach(() => {
@@ -50,4 +51,16 @@ test("requires a trusted checksum for other hosts", async () => {
   const fetchMock = vi.spyOn(globalThis, "fetch");
   await expect(pullModel(url)).rejects.toThrow("--sha256");
   expect(fetchMock).not.toHaveBeenCalled();
+});
+
+test("catalog downloads verify the pinned Ollama digest before making a model available", async () => {
+  const { installCatalogModel } = await import("../src/install");
+  const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("GGUF-invalid"));
+  await expect(installCatalogModel({
+    id: "qwen3.6-35b-a3b", name: "Qwen 3.6 35B-A3B", sourceUrl: "https://huggingface.co/Qwen/Qwen3.6-35B-A3B",
+    ollamaId: "qwen3.6:35b-a3b", quant: "Q4_K_M",
+  })).rejects.toThrow("SHA-256 mismatch");
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(existsSync(join(dir, "qwen3.6-35b-a3b.gguf"))).toBe(false);
+  expect(existsSync(join(dir, "qwen3.6-35b-a3b.gguf.part"))).toBe(false);
 });

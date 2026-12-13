@@ -12,6 +12,7 @@ export async function handleRun(args: string[]): Promise<void> {
       : await installModelInteractively();
     if (!installed) {
       if (!modelName && !process.stdin.isTTY) {
+        process.exitCode = 1;
         p.log.error("Usage: runai run <model-name>\n  Example: runai run qwen3.5-4b");
       }
       return;
@@ -20,6 +21,6 @@ export async function handleRun(args: string[]): Promise<void> {
     await handleChat(["--model", installed.path]);
   } catch (error) {
     p.log.error(error instanceof Error ? error.message : String(error));
-    p.log.info("Try `runai browse`, or pass a direct GGUF URL.");
+    process.exitCode = 1;
   }
 }

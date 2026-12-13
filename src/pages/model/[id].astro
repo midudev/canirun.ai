@@ -2,7 +2,7 @@
 import Layout from "@/layouts/Layout.astro"
 import "@/styles/model-readme.css"
 import NavHeader from "@/components/NavHeader.astro"
-import { models, getActiveParamsBillions, isDiffusionModel, isCommercialLicense, getLicenseTier, getLineageSuccessor } from "@/data/models"
+import { models, getRunaiSource, getActiveParamsBillions, isDiffusionModel, isCommercialLicense, getLicenseTier, getLineageSuccessor } from "@/data/models"
 import { getLicenseSlug, LICENSE_BY_ID } from "@/data/licenses"
 import ollamaReadmes from "@/data/ollama-readmes.json"
 import Footer from "@/components/Footer.astro"
@@ -60,6 +60,7 @@ const readme = rawReadme
   : null
 const company = getCompanyByProvider(model.provider)
 const companyHref = getCompanyHref(model.provider)
+const runaiSource = getRunaiSource(model)
 const runaiCommand = `runai run ${model.id}`
 
 const licenseTier = getLicenseTier(model.license)
@@ -105,7 +106,7 @@ const pageTitle =
 const modelFaqs = [
   {
     question: `Can I run ${model.name} locally?`,
-    answer: `${model.name} needs about ${model.minRamGB} GB of memory at a minimum and ${model.recommendedRamGB} GB recommended. Open this page to grade it against your GPU or Mac, then run it with runai, Ollama or LM Studio.`,
+    answer: `${model.name} needs about ${model.minRamGB} GB of memory at a minimum and ${model.recommendedRamGB} GB recommended. Check the hardware grades and available runtimes on this page.`,
   },
   {
     question: `How much VRAM does ${model.name} need?`,
@@ -324,13 +325,15 @@ const modelFaqs = [
           </p>
           <!-- Links -->
           <div class="mt-4 flex flex-wrap items-center gap-3">
-            <a
-              href="/runai"
-              class="inline-flex items-center gap-2 rounded-full bg-accent/10 px-3.5 py-1.5 font-mono text-[13px] text-accent transition-colors hover:bg-accent/20"
-            >
-              <IconTerminal class="h-4 w-4" />
-              Run with runai
-            </a>
+            {runaiSource && (
+              <a
+                href="#runai-install"
+                class="inline-flex items-center gap-2 rounded-full bg-accent/10 px-3.5 py-1.5 font-mono text-[13px] text-accent transition-colors hover:bg-accent/20"
+              >
+                <IconTerminal class="h-4 w-4" />
+                Run with runai
+              </a>
+            )}
             <a
               href={model.url}
               target="_blank"
@@ -518,49 +521,52 @@ const modelFaqs = [
             <IconTerminal class="h-3.5 w-3.5" />
             Run this model
           </h2>
-          <div class="rounded-lg border border-accent/30 bg-accent/5 p-3">
-            <div class="mb-2 flex items-center justify-between gap-3">
-              <a
-                href="/runai"
-                class="font-pixel text-sm text-accent underline decoration-accent/30 underline-offset-4 hover:decoration-accent"
-              >
-                runai
-              </a>
-              <span class="rounded-full border border-accent/25 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-accent">
-                Recommended
-              </span>
+          {runaiSource && (
+            <div id="runai-install" class="scroll-mt-24 rounded-lg border border-accent/30 bg-accent/5 p-3">
+              <div class="mb-2 flex items-center justify-between gap-3">
+                <a
+                  href="/runai"
+                  class="font-pixel text-sm text-accent underline decoration-accent/30 underline-offset-4 hover:decoration-accent"
+                >
+                  runai
+                </a>
+                <span class="rounded-full border border-accent/25 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-accent">
+                  Recommended
+                </span>
+              </div>
+              <p class="mb-2 text-xs leading-relaxed text-secondary">
+                {runaiSource.kind === "ollama"
+                  ? `Downloads the ${runaiSource.quant} GGUF (${(runaiSource.bytes / 1024 ** 3).toFixed(1)} GiB) from the Ollama library and starts a local chat. No Ollama installation required.`
+                  : "Downloads a GGUF from the publisher on Hugging Face and starts a local chat."}
+              </p>
+              <div class="flex items-center gap-2 rounded-md border border-edge bg-surface px-3 py-1.5">
+                <code class="min-w-0 flex-1 truncate font-mono text-[13px] text-primary">
+                  {runaiCommand}
+                </code>
+                <button
+                  type="button"
+                  class="inline-flex size-11 shrink-0 items-center justify-center rounded text-muted transition-colors hover:bg-accent/10 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  data-copy-command={runaiCommand}
+                  data-copy-status-id="runai-copy-status"
+                  aria-label={`Copy runai command for ${model.name}`}
+                >
+                  <IconCopy class="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+              <p class="mt-3 font-mono text-xs">
+                <a class="text-accent underline decoration-accent/30 underline-offset-2 hover:decoration-accent" href="/runai">
+                  Get runai
+                </a>
+              </p>
+              <p id="runai-copy-status" class="sr-only" aria-live="polite"></p>
             </div>
-            <p class="mb-2 text-xs leading-relaxed text-secondary">
-              Downloads the best quantization for your hardware and starts a local chat.
-            </p>
-            <div class="flex items-center gap-2 rounded-md border border-edge bg-surface px-3 py-1.5">
-              <code class="min-w-0 flex-1 truncate font-mono text-[13px] text-primary">
-                {runaiCommand}
-              </code>
-              <button
-                type="button"
-                class="inline-flex size-11 shrink-0 items-center justify-center rounded text-muted transition-colors hover:bg-accent/10 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                data-copy-command={runaiCommand}
-                data-copy-status-id="runai-copy-status"
-                aria-label={`Copy runai command for ${model.name}`}
-              >
-                <IconCopy class="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-            <p class="mt-2 font-mono text-[11px] text-muted">
-              Recommended quant: <span id="runai-recommended-quant" class="text-primary">detecting…</span>
-            </p>
-            <p class="mt-3 font-mono text-xs">
-              <a class="text-accent underline decoration-accent/30 underline-offset-2 hover:decoration-accent" href="/runai">
-                Get runai
-              </a>
-            </p>
-            <p id="runai-copy-status" class="sr-only" aria-live="polite"></p>
-          </div>
+          )}
 
-          <p class="mb-2 mt-5 font-mono text-[11px] uppercase tracking-wider text-muted">
-            Other runtimes
-          </p>
+          {runaiSource && (
+            <p class="mb-2 mt-5 font-mono text-[11px] uppercase tracking-wider text-muted">
+              Other runtimes
+            </p>
+          )}
           {model.ollamaId && (
             <>
               <p class="mb-1 font-mono text-xs text-muted">Ollama</p>
@@ -605,7 +611,7 @@ const modelFaqs = [
             class="inline-flex items-center gap-1.5 font-mono text-[13px] text-yellow-400 underline decoration-yellow-400/30 underline-offset-2 hover:text-yellow-300"
           >
             <IconDownload class="h-3 w-3 shrink-0" />
-            Download GGUF from HuggingFace
+            Search for GGUF files on Hugging Face
           </a>
           {isDiffusion && (
             <p class="mt-2 font-mono text-[11px] leading-relaxed text-muted">
@@ -946,12 +952,6 @@ const modelFaqs = [
         return { ...quant, ...result }
       })
       const defaultQuant = evaluated.find((q) => q.name === "Q4_K_M") ?? evaluated[0]
-      evaluated.sort((a, b) => b.bits - a.bits)
-      const recommended = evaluated.find((q) => q.status === "can-run")
-        ?? evaluated.find((q) => q.status === "tight" || q.status === "can-run-slow")
-        ?? evaluated.at(-1)
-      const label = document.getElementById("runai-recommended-quant")
-      if (label) label.textContent = recommended?.name ?? "selected automatically"
       return defaultQuant
     }
 

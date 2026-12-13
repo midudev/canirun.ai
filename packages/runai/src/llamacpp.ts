@@ -327,7 +327,15 @@ async function getEmbeddingContext(modelPath: string): Promise<{
 export function buildPromptOptions(params: InferenceParams): Record<string, unknown> {
   const opts: Record<string, unknown> = {};
   if (params.temperature !== undefined) opts.temperature = params.temperature;
-  if (params.maxTokens !== undefined) opts.maxTokens = params.maxTokens;
+  if (params.maxTokens !== undefined) {
+    opts.maxTokens = params.maxTokens;
+    // The runtime's default thought budget is based on context size and can
+    // consume the entire reply. Reserve room for the visible answer.
+    const defaultBudget = Math.floor(RUNAI_CONTEXT_SIZE * (RUNAI_CONTEXT_SIZE < 8192 ? 0.5 : 0.75));
+    if (params.maxTokens > 0 && params.maxTokens <= defaultBudget) {
+      opts.budgets = { thoughtTokens: Math.floor(params.maxTokens / 2) };
+    }
+  }
   if (params.topP !== undefined) opts.topP = params.topP;
   if (params.topK !== undefined) opts.topK = params.topK;
   if (params.seed !== undefined) opts.seed = params.seed;

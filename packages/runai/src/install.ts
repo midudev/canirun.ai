@@ -1,4 +1,5 @@
 import { pullModel } from "./pull";
+import { getRunaiSource, models } from "@canirun/models";
 import { log } from "@clack/prompts";
 import type { RecommendedModel } from "./types";
 
@@ -112,12 +113,12 @@ async function fetchRepoMetadata(repo: string): Promise<HuggingFaceModelApi | nu
 
 function formatDownloadSize(bytes: number): string {
   const gb = bytes / (1024 ** 3);
-  return gb >= 1 ? `${gb.toFixed(1)} GB` : `${Math.ceil(bytes / (1024 ** 2))} MB`;
+  return gb >= 1 ? `${gb.toFixed(1)} GiB` : `${Math.ceil(bytes / (1024 ** 2))} MiB`;
 }
 
 type DownloadableModel = Pick<
   RecommendedModel,
-  "id" | "name" | "sourceUrl" | "ggufRepo" | "quant"
+  "id" | "name" | "sourceUrl" | "ggufRepo" | "ollamaId" | "quant"
 >;
 
 export async function resolveHfGGUFDownload(model: DownloadableModel): Promise<{
@@ -163,7 +164,22 @@ export async function resolveHfGGUFDownload(model: DownloadableModel): Promise<{
   for (const result of await Promise.all([...candidates].map(resolveRepo))) {
     if (result) return result;
   }
-  throw new Error(`No verifiable GGUF found for ${model.name} from ${owner}. Pass an explicit GGUF URL to runai pull.`);
+  throw new Error(`No verifiable GGUF found for ${model.name} from ${owner}. Try \`runai browse\` for installable models or provide a trusted GGUF URL with --sha256.`);
+}
+
+export async function resolveCatalogDownload(model: DownloadableModel) {
+  // Explicit Hub URLs never inherit a registry pin from a matching filename.
+  const entry = model.ollamaId && models.find(item => item.id === model.id
+    && item.ollamaId === model.ollamaId && item.url === model.sourceUrl);
+  const source = entry ? getRunaiSource(entry) : null;
+  if (source?.kind !== "ollama") return resolveHfGGUFDownload(model);
+  return {
+    url: source.url,
+    repo: `Ollama library/${source.tag}`,
+    file: `${model.id}-${source.quant}.gguf`,
+    sizeBytes: source.bytes,
+    sha256: source.sha256,
+  };
 }
 
 export async function installCatalogModel(model: DownloadableModel): Promise<{
@@ -172,7 +188,7 @@ export async function installCatalogModel(model: DownloadableModel): Promise<{
   sourceFile: string;
   sourceUrl: string;
 }> {
-  const resolved = await resolveHfGGUFDownload(model);
+  const resolved = await resolveCatalogDownload(model);
   log.info(`Source: ${resolved.repo}`);
   log.info(`File: ${resolved.file}`);
   if (resolved.sizeBytes) log.info(`Download: ${formatDownloadSize(resolved.sizeBytes)}`);

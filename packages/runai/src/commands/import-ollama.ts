@@ -6,7 +6,7 @@ import { OLLAMA_MODEL_DIR } from "../config";
 import { upsertInstalledModel } from "../db";
 import { detectHardware } from "../hardware";
 import { installCatalogModel } from "../install";
-import { findModelByName } from "../recommend";
+import { findCatalogMatches } from "../recommend";
 import { getPromptOutput, usePromptLegend } from "../prompt-footer";
 import { hasFlag, listInstalledModelOptions } from "../cli-utils";
 import type { RecommendedModel } from "../types";
@@ -53,7 +53,8 @@ export async function handleImport(args: string[]): Promise<void> {
           name: family.name,
           tag: tag.name,
           ollamaId,
-          equivalent: findModelByName(ollamaId, hardware),
+          equivalent: findCatalogMatches(ollamaId, hardware, 1)
+            .find(match => match.kind === "exact" || match.kind === "alias")?.model ?? null,
         });
       }
     }

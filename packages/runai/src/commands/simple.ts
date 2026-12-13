@@ -5,7 +5,7 @@ import { RUNAI_DEFAULT_PORT } from "../config";
 import { detectHardware } from "../hardware";
 import { installCatalogModel } from "../install";
 import { printBrowseResults } from "../output";
-import { installModelInteractively, installRequestedModel } from "../model-request";
+import { confirmUnfitInstall, installModelInteractively, installRequestedModel } from "../model-request";
 import { searchCatalog } from "../recommend";
 import { sendBrowseTelemetry } from "../telemetry";
 import { startServer } from "../serve";
@@ -139,6 +139,7 @@ export async function handleBrowse(args: string[]): Promise<void> {
     }
   }
 
+  if (!await confirmUnfitInstall(model)) return;
   p.log.step(`Installing ${model.name} [${model.quant}]...`);
   const installed = await installCatalogModel(model);
   upsertInstalledModel({

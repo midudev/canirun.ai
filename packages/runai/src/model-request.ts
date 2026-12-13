@@ -48,7 +48,7 @@ function catalogOptionLabel(item: RecommendedModel, index: number): string {
   ].join("\n");
 }
 
-async function confirmUnfitInstall(model: RecommendedModel): Promise<boolean> {
+export async function confirmUnfitInstall(model: RecommendedModel): Promise<boolean> {
   if (model.status !== "cannot-run") return true;
   if (!process.stdin.isTTY) {
     throw new Error(
@@ -57,7 +57,7 @@ async function confirmUnfitInstall(model: RecommendedModel): Promise<boolean> {
   }
   usePromptLegend("default");
   const ok = await p.confirm({
-    message: `${model.name} looks too large for this machine. Install the smallest available GGUF anyway?`,
+    message: `${model.name} looks too large for this machine. Install the ${model.quant} GGUF anyway?`,
     initialValue: false,
     output: getPromptOutput(),
   });

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { models } from "@canirun/models";
+import { getRunaiSource, models } from "@canirun/models";
+import { resolveCatalogDownload } from "../src/install";
 import {
   findCatalogMatches,
   findModelByName,
@@ -30,6 +31,44 @@ const hw: CliHardwareInfo = {
 };
 
 describe("recommendTopModels", () => {
+  test("resolves Qwen 3.6 by ID and Ollama alias to the pinned GGUF, even on high-memory hardware", async () => {
+    for (const name of ["qwen3.6-35b-a3b", "qwen3.6:35b-a3b"]) {
+      const match = findModelByName(name, { ...hw, ramGB: 128, totalUsableRAM: 128 });
+      expect(match).toMatchObject({ id: "qwen3.6-35b-a3b", quant: "Q4_K_M", diskNeededGB: 20.2 });
+      const digest = "d372de8e934898a59e6ccfabc3368474711384d8f1fd4d22d87a3f0a45400cdc";
+      expect(await resolveCatalogDownload(match!)).toMatchObject({
+        url: `https://registry.ollama.ai/v2/library/qwen3.6/blobs/sha256:${digest}`,
+        sizeBytes: 21718480960,
+        sha256: digest,
+      });
+    }
+  });
+
+  test("only advertises known chat downloads, even for named searches", () => {
+    const large = { ...hw, ramGB: 4096, totalUsableRAM: 4096 };
+    const available = new Set(models.filter(getRunaiSource).map(m => m.id));
+    for (const match of recommendTopModels(large, models.length)) {
+      expect(available.has(match.id), match.id).toBe(true);
+    }
+    expect(searchCatalog("qwen3.5-397b-a17b", large)).toEqual([]);
+    expect(searchCatalog("pplx-decider-flash-v1.2", large)).toEqual([]);
+    expect(searchCatalog("qwen3.6-35b-a3b", large)[0]?.id).toBe("qwen3.6-35b-a3b");
+    // Keep explicit lookup working for manually installed and newly published weights.
+    expect(findModelByName("qwen3.5-397b-a17b", large)?.id).toBe("qwen3.5-397b-a17b");
+  });
+
+  test("every advertised registry download is a pinned official model layer", () => {
+    for (const model of models) {
+      const source = getRunaiSource(model);
+      if (source?.kind !== "ollama") continue;
+      expect(source.tag).toBe(model.ollamaId);
+      expect(source.url).toMatch(/^https:\/\/registry\.ollama\.ai\/v2\/library\/[a-z\d.-]+\/blobs\/sha256:[a-f\d]{64}$/);
+      expect(source.bytes).toBeGreaterThan(0);
+    }
+    const example = models.find(m => m.id === "qwen3.5-4b")!;
+    expect(getRunaiSource({ ...example, ollamaId: "other/qwen3.5:4b", ggufRepo: "third-party/Model" })).toBeNull();
+  });
+
   test("returns top 3 viable models", () => {
     const list = recommendTopModels(hw, 3);
     expect(list.length).toBe(3);

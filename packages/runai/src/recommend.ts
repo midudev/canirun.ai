@@ -2,6 +2,7 @@ import { readdirSync } from "node:fs";
 import {
   getActiveParamsBillions,
   getLineageCurrent,
+  getRunaiSource,
   models,
   type AIModel,
 } from "@canirun/models";
@@ -135,7 +136,7 @@ function pickBestQuant(
   const result = best?.result ?? evaluateModelComplete(quant.vramGB, hw, model.paramsBillions, evaluation);
   return {
     id: model.id, name: model.name, provider: model.provider,
-    ollamaId: model.ollamaId, sourceUrl: model.url, ggufRepo: model.ggufRepo,
+    ollamaId: model.ollamaId, sourceUrl: model.url, ggufRepo: entry.source?.kind === "huggingface" ? entry.source.repo : undefined,
     quant: quant.name,
     score: best?.score ?? computeRankingScore(entry, quant.bits, result.score, result.status, result.toksPerSec, result.memPct),
     grade: result.grade, status: result.status, expectedTokensPerSec: result.toksPerSec,
@@ -215,12 +216,27 @@ const searchIndex = catalogModels.filter(model => !isGenerationOnly(model)).map(
   const compactName = compactToken(name);
   const repo = repoFromUrl(model.url);
   const ggufRepo = model.ggufRepo?.toLowerCase() ?? "";
+  const source = getRunaiSource(model);
+  let quants: AIModel["quants"];
+  if (source?.kind === "ollama") {
+    // The pinned layer is one specific file, even if the web calculator
+    // also estimates other precisions for this model.
+    const gib = source.bytes / 1024 ** 3;
+    const bits = source.quant === "Q8_0" ? 8 : 4;
+    quants = [{
+      name: source.quant, bits, quality: bits === 8 ? "excellent" : "good",
+      diskGB: Math.round(gib * 10) / 10,
+      vramGB: Math.ceil((gib * 1.1 + 0.5) * 10) / 10,
+    }];
+  } else {
+    quants = [...model.quants].sort((a, b) => b.bits - a.bits);
+  }
 
   return {
     model, id, name, ollama, ollamaFamily, compactId, compactOllama, compactName, repo, ggufRepo,
     filename: id.endsWith(".gguf") ? id : `${id}.gguf`,
     current: !model.lineage || lineages.get(model.lineage) === model,
-    quants: [...model.quants].sort((a, b) => b.bits - a.bits),
+    quants, source,
     evaluation: { activeParamsBillions: inferenceParamsBillions(model), memoryProfile: model.memoryProfile },
     quality: paramsQualityScore(model.paramsBillions),
     sizeBonus: Math.min(24, model.paramsBillions * 0.45),
@@ -232,7 +248,7 @@ const searchIndex = catalogModels.filter(model => !isGenerationOnly(model)).map(
   };
 });
 type CatalogEntry = typeof searchIndex[number];
-const currentCatalog = searchIndex.filter(entry => entry.current);
+const currentCatalog = searchIndex.filter(entry => entry.current && entry.source);
 
 function scoreModelQuery(entry: CatalogEntry, q: ReturnType<typeof normalizeQuery>): {
   kind: CatalogMatchKind;
@@ -289,6 +305,7 @@ export function findCatalogMatches(
   query: string,
   hw: CliHardwareInfo,
   limit = 12,
+  includeUnlistedExact = false,
 ): CatalogMatch[] {
   const scored: CatalogMatch[] = [];
   const q = normalizeQuery(query);
@@ -303,6 +320,7 @@ export function findCatalogMatches(
       continue;
     }
     const includeUnfit = match.kind === "exact" || match.kind === "alias";
+    if (!entry.source && !(includeUnlistedExact && includeUnfit)) continue;
     const recommended = pickBestQuant(entry, hw, includeUnfit);
     if (!recommended) continue;
     scored.push({ model: recommended, kind: match.kind, matchScore: match.score });
@@ -321,7 +339,8 @@ export function searchCatalog(query: string, hw: CliHardwareInfo, limit = 25): R
 }
 
 export function findModelByName(name: string, hw: CliHardwareInfo): RecommendedModel | null {
-  const matches = findCatalogMatches(name, hw, 40);
+  // An explicit ID may still resolve a newly published GGUF on the Hub.
+  const matches = findCatalogMatches(name, hw, 40, true);
   const exact = matches.filter((item) => item.kind === "exact" || item.kind === "alias");
   if (exact.length === 1) return exact[0]!.model;
   if (exact.length > 1) return exact[0]!.model;
