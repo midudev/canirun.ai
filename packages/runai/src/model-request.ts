@@ -163,11 +163,13 @@ async function persistCatalogInstall(model: RecommendedModel): Promise<Installed
   return record;
 }
 
+type ModelRequestResult = InstalledModelRecord & { alreadyInstalled?: boolean };
+
 export async function installRequestedModel(
   request: string,
   explicitName?: string,
   sha256?: string,
-): Promise<InstalledModelRecord> {
+): Promise<ModelRequestResult> {
   const value = request.trim();
   if (!value) throw new Error("A model name or GGUF URL is required.");
 
@@ -226,7 +228,7 @@ export async function installRequestedModel(
   if (sha256) throw new Error("--sha256 requires a direct file URL.");
   const normalized = normalizeModelId(value);
   const byId = getInstalledModelById(normalized);
-  if (byId && isModelFilePresent(byId.path)) return byId;
+  if (byId && isModelFilePresent(byId.path)) return { ...byId, alreadyInstalled: true };
 
   const installed = await listInstalledModelOptions();
   const existing = installed.find((item) =>
@@ -235,21 +237,21 @@ export async function installRequestedModel(
   );
   if (existing) {
     const record = getInstalledModelById(existing.id);
-    if (record) return record;
+    if (record) return { ...record, alreadyInstalled: true };
   }
 
   const hardware = await detectHardware();
   const model = await resolveCatalogModel(value, hardware);
   const already = getInstalledModelById(model.id);
-  if (already && isModelFilePresent(already.path)) return already;
+  if (already && isModelFilePresent(already.path)) return { ...already, alreadyInstalled: true };
   return persistCatalogInstall(model);
 }
 
-export async function installModelInteractively(): Promise<InstalledModelRecord | null> {
+export async function installModelInteractively(): Promise<ModelRequestResult | null> {
   const hardware = await detectHardware();
   const selected = await promptModelToInstall(hardware);
   if (!selected) return null;
   const already = getInstalledModelById(selected.id);
-  if (already && isModelFilePresent(already.path)) return already;
+  if (already && isModelFilePresent(already.path)) return { ...already, alreadyInstalled: true };
   return persistCatalogInstall(selected);
 }

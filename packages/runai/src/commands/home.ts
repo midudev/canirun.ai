@@ -1,7 +1,9 @@
 import * as p from "@clack/prompts";
 import { basename } from "node:path";
 import { RUNAI_DEFAULT_PORT, RUNAI_VERSION } from "../config";
-import { isApiServerActive, isPortInUse, stopApiServerOnPort } from "../process-manager";
+import { isApiServerActive, isPortInUse } from "../process-manager";
+import { autoStartApi } from "./daemon";
+import { apiActionLabel, showApi } from "./model-actions";
 import { isModelLoaded, getLoadedModelPath, unloadModel } from "../llamacpp";
 import { getPromptOutput, usePromptLegend } from "../prompt-footer";
 import { ANSI, paint, gradientBrand, pluralize } from "../terminal";
@@ -33,11 +35,14 @@ function updateBanner(update: UpdateCheck): string | null {
 
 export async function handleHome(): Promise<void> {
   const pendingUpdate = checkForCliUpdate();
+  let firstVisit = true;
   while (true) {
     const [installed, update] = await Promise.all([
       listInstalledModelOptions(),
       pendingUpdate,
     ]);
+    if (firstVisit && installed[0]) await autoStartApi(installed[0].path);
+    firstVisit = false;
     const apiActive = await isApiServerActive();
     const portInUse = apiActive ? false : await isPortInUse();
     if (installed.length === 0) {
@@ -61,6 +66,7 @@ export async function handleHome(): Promise<void> {
       message: "Choose an action:",
       output: getPromptOutput(),
       options: [
+        { value: "api", label: apiActionLabel(apiActive), hint: apiActive ? "View example" : "OpenAI-compatible" },
         ...(update.state === "outdated"
           ? [{
               value: "update",
@@ -76,12 +82,6 @@ export async function handleHome(): Promise<void> {
         },
         { value: "install", label: "⚙︎  Install more models" },
         { value: "delete", label: "♻  Delete models" },
-        {
-          value: "api",
-          label: apiActive
-            ? `◼  Stop local OpenAI-compatible API ${paint(`(port ${RUNAI_DEFAULT_PORT})`, ANSI.gray, true)}`
-            : `☁︎  Start local OpenAI-compatible API ${paint(`(port ${RUNAI_DEFAULT_PORT})`, ANSI.gray, true)}`,
-        },
       ],
     });
 
@@ -150,29 +150,18 @@ export async function handleHome(): Promise<void> {
       continue;
     }
     if (action === "api") {
-      if (apiActive) {
-        const confirmStop = await p.confirm({
-          message: `Stop local API on port ${RUNAI_DEFAULT_PORT}?`,
-          initialValue: true,
+      let path = loadedPath ?? installed[0]!.path;
+      if (installed.length > 1) {
+        const selected = await p.select({
+          message: "Choose a model for the API example",
+          initialValue: path,
           output: getPromptOutput(),
+          options: installed.map(item => ({ value: item.path, label: item.name })),
         });
-        if (p.isCancel(confirmStop) || !confirmStop) continue;
-        const stopped = await stopApiServerOnPort(RUNAI_DEFAULT_PORT);
-        if (stopped) {
-          p.log.success(`API stopped on port ${RUNAI_DEFAULT_PORT}`);
-        } else {
-          p.log.warn(`Could not stop process on port ${RUNAI_DEFAULT_PORT}`);
-        }
-        continue;
+        if (p.isCancel(selected)) continue;
+        path = selected;
       }
-      if (portInUse) {
-        p.log.warn(`Port ${RUNAI_DEFAULT_PORT} is already in use by another process.`);
-        p.log.info(`Use another port: runai api --port 11436`);
-        continue;
-      }
-      const { handleDaemon } = await import("./daemon");
-      await handleDaemon([]);
-      continue;
+      await showApi(path);
     }
   }
 }

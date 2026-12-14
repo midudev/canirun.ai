@@ -18,6 +18,11 @@ export async function handleRun(args: string[]): Promise<void> {
       return;
     }
     p.log.success(`Ready: ${installed.name}`);
+    if (!installed.alreadyInstalled) {
+      const { afterInstall } = await import("./model-actions");
+      await afterInstall(installed.path);
+      return;
+    }
     await handleChat(["--model", installed.path]);
   } catch (error) {
     p.log.error(error instanceof Error ? error.message : String(error));

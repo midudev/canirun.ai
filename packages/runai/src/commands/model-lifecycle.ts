@@ -7,8 +7,7 @@ import {
   getLoadedModelPath,
   getModelMemoryUsage,
 } from "../llamacpp";
-import { formatBar, renderTwoLineBlock, clearTwoLineBlock, setCursorVisible } from "../pull";
-import { getPromptOutput, usePromptLegend } from "../prompt-footer";
+import { ProgressBlock } from "../progress";
 import { ANSI, paint } from "../terminal";
 import { resolveChatModel, stripGguf } from "../cli-utils";
 
@@ -40,19 +39,18 @@ export async function loadModelWithProgress(modelPath: string): Promise<void> {
     return;
   }
 
-  setCursorVisible(false);
+  const progress = new ProgressBlock();
   let lastPct = 0;
-  let rendered = false;
   const spinnerFrames = ["◐", "◓", "◑", "◒"];
   let spinnerTick = 0;
 
   const redraw = (pct: number) => {
-    const bar = formatBar(pct);
-    const pctLabel = `${String(pct).padStart(3, " ")}%`;
     const frame = spinnerFrames[spinnerTick % spinnerFrames.length];
-    const line1 = `${frame} Loading ${modelName} [${bar}] ${pctLabel}`;
-    const line2 = `${paint("⛃", ANSI.cyan)} ${paint("Loading into memory...", ANSI.cyan)}`;
-    rendered = renderTwoLineBlock(line1, line2, rendered);
+    progress.update({
+      title: `${frame} Loading ${modelName}`,
+      percent: pct,
+      details: [paint("⛃ Loading into memory...", ANSI.cyan)],
+    });
   };
 
   const tick = setInterval(() => { spinnerTick++; redraw(lastPct); }, 80);
@@ -67,13 +65,11 @@ export async function loadModelWithProgress(modelPath: string): Promise<void> {
       }
     });
     clearInterval(tick);
-    clearTwoLineBlock(rendered);
-    setCursorVisible(true);
+    progress.clear();
     p.log.success(`${paint(modelName, ANSI.cyan)} loaded and ready.`);
   } catch (error) {
     clearInterval(tick);
-    clearTwoLineBlock(rendered);
-    setCursorVisible(true);
+    progress.clear();
     p.log.error(error instanceof Error ? error.message : "Model loading failed.");
     throw error;
   }
@@ -117,32 +113,6 @@ export async function handleUnload(): Promise<void> {
   spinner.start(`Unloading ${modelName}...`);
   await unloadModel();
   spinner.stop(`${paint(modelName, ANSI.cyan)} unloaded from memory.`);
-}
-
-export async function promptLoadAfterInstall(modelPath: string): Promise<boolean> {
-  if (!process.stdin.isTTY) return false;
-
-  const modelName = stripGguf(basename(modelPath));
-
-  p.log.info(
-    `${paint("Pre-loading keeps the model in RAM for instant responses.", ANSI.gray)}\n` +
-    `${paint("Without it, each session starts with a delay while the model loads from disk.", ANSI.gray)}`,
-  );
-
-  usePromptLegend("default");
-  const shouldLoad = await p.confirm({
-    message: `Load ${paint(modelName, ANSI.cyan)} into memory?`,
-    output: getPromptOutput(),
-  });
-
-  if (p.isCancel(shouldLoad) || !shouldLoad) return false;
-
-  try {
-    await loadModelWithProgress(modelPath);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 export async function handlePs(): Promise<void> {

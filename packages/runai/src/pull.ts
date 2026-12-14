@@ -5,45 +5,11 @@ import { lstat, rename, stat, statfs, unlink } from "node:fs/promises";
 import { dirname } from "node:path";
 import { once } from "node:events";
 import { ensureModelDir, modelPathFromUrl } from "./model-store";
+import { ANSI, paint, waveGradient } from "./terminal";
+import { formatEta, ProgressBlock } from "./progress";
 
-const ANSI = {
-  reset: "\u001b[0m",
-  cyan: "\u001b[36m",
-  yellow: "\u001b[33m",
-  hideCursor: "\u001b[?25l",
-  showCursor: "\u001b[?25h",
-};
-
-const BYTES_FIELD_WIDTH = 20;
-const SPEED_FIELD_WIDTH = 12;
 const DOWNLOAD_RETRIES = 3;
 const MIN_FREE_SPACE_BUFFER = 64 * 1024 * 1024;
-
-function paint(text: string, color: string): string {
-  if (!process.stdout.isTTY) return text;
-  return `${color}${text}${ANSI.reset}`;
-}
-
-function waveGradient(text: string, phase: number): string {
-  if (!process.stdout.isTTY) return text;
-  const chars = [...text];
-  return chars.map((ch, index) => {
-    // Animated yellow-orange wave. Keeps high contrast while moving over time.
-    const t = (index + phase) * 0.55;
-    const mix = (Math.sin(t) + 1) / 2; // 0..1
-    const r = Math.round(245 + (255 - 245) * mix);
-    const g = Math.round(165 + (235 - 165) * mix);
-    const b = Math.round(40 + (120 - 40) * mix);
-    return `\u001b[38;2;${r};${g};${b}m${ch}`;
-  }).join("") + ANSI.reset;
-}
-
-function clampPercent(value: number): number {
-  if (!Number.isFinite(value)) return 0;
-  if (value < 0) return 0;
-  if (value > 100) return 100;
-  return Math.round(value);
-}
 
 function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
@@ -60,34 +26,6 @@ function formatBytes(bytes: number): string {
 function formatSpeed(bytesPerSecond: number): string {
   if (!Number.isFinite(bytesPerSecond) || bytesPerSecond <= 0) return "0 B/s";
   return `${formatBytes(bytesPerSecond)}/s`;
-}
-
-export function formatBar(percent: number, width = 28): string {
-  const safe = clampPercent(percent);
-  const filled = Math.round((safe / 100) * width);
-  const empty = width - filled;
-  return `${"█".repeat(filled)}${"░".repeat(empty)}`;
-}
-
-export function renderTwoLineBlock(line1: string, line2: string, hasRendered: boolean): boolean {
-  if (!process.stdout.isTTY) return hasRendered;
-  if (!hasRendered) {
-    process.stdout.write(`${line1}\n${line2}`);
-    return true;
-  }
-  process.stdout.write("\r\u001b[2K\u001b[1A\r\u001b[2K");
-  process.stdout.write(`${line1}\n${line2}`);
-  return true;
-}
-
-export function clearTwoLineBlock(hasRendered: boolean): void {
-  if (!process.stdout.isTTY || !hasRendered) return;
-  process.stdout.write("\r\u001b[2K\u001b[1A\r\u001b[2K\r");
-}
-
-export function setCursorVisible(visible: boolean): void {
-  if (!process.stdout.isTTY) return;
-  process.stdout.write(visible ? ANSI.showCursor : ANSI.hideCursor);
 }
 
 export function parseContentRangeTotal(value: string | null): number | null {
@@ -203,17 +141,11 @@ export async function pullModel(url: string, explicitName?: string, label = "dow
   let lastSampleTime = Date.now();
   let lastSampleBytes = downloaded;
   let speedBps = 0;
-  let renderedTwoLineBlock = false;
+  const progress = new ProgressBlock();
   let gradientPhase = 0;
   const spinnerFrames = ["◐", "◓", "◑", "◒"];
-  let cursorHidden = false;
 
   try {
-    if (process.stdout.isTTY) {
-      setCursorVisible(false);
-      cursorHidden = true;
-    }
-
     let completed = false;
     for (let attempt = 0; attempt <= DOWNLOAD_RETRIES && !completed; attempt += 1) {
       const response = await fetchDownload(url, downloaded);
@@ -239,6 +171,9 @@ export async function pullModel(url: string, explicitName?: string, label = "dow
       }
       const contentLength = Number(response.headers.get("content-length") || "0");
       total = rangeTotal ?? (contentLength > 0 ? downloaded + contentLength : 0);
+      lastSampleTime = Date.now();
+      lastSampleBytes = downloaded;
+      speedBps = 0;
       await assertEnoughDiskSpace(targetPath, total > 0 ? total - downloaded : 0);
 
       const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_NOFOLLOW
@@ -270,38 +205,31 @@ export async function pullModel(url: string, explicitName?: string, label = "dow
             lastSampleTime = now;
             lastSampleBytes = downloaded;
           }
-          if (total > 0) {
-            const pct = clampPercent((downloaded / total) * 100);
-            if (pct !== lastPercentPrinted || process.stdout.isTTY) {
-              lastPercentPrinted = pct;
-              if (process.stdout.isTTY) {
-                const bar = formatBar(pct);
-                const pctLabel = `${String(pct).padStart(3, " ")}%`;
-                const bytesText = `${formatBytes(downloaded)}/${formatBytes(total)}`.padEnd(BYTES_FIELD_WIDTH, " ");
-                const speedText = formatSpeed(speedBps).padEnd(SPEED_FIELD_WIDTH, " ");
-                const line1 = `✓ Installing ${label} [${bar}] ${pctLabel}`;
-                const line2 = `${paint("⛁", ANSI.cyan)} ${paint(bytesText, ANSI.cyan)}  ${waveGradient(`⚡ ${speedText}`, gradientPhase)}`;
-                gradientPhase += 1;
-                renderedTwoLineBlock = renderTwoLineBlock(line1, line2, renderedTwoLineBlock);
-              } else if (pct % 10 === 0) {
-                console.log(
-                  `Installing ${label} (${pct}%) ${formatBytes(downloaded)}/${formatBytes(total)} ${formatSpeed(speedBps)}`,
-                );
-              }
+          const pct = total > 0 ? Math.min(100, Math.floor(downloaded / total * 100)) : undefined;
+          const size = formatBytes(downloaded) + (total ? `/${formatBytes(total)}` : "");
+          const speed = formatSpeed(speedBps);
+          const eta = formatEta(total - downloaded, speedBps);
+          if (process.stdout.isTTY) {
+            const icon = pct === undefined ? spinnerFrames[spinnerTick++ % spinnerFrames.length] : "✓";
+            const rate = waveGradient(`⚡ ${speed}`, gradientPhase++);
+            const time = eta ? `  ${paint(eta, ANSI.green)}` : "";
+            progress.update({
+              title: `${icon} Installing ${label}`,
+              percent: pct,
+              details: [
+                `${paint(`⛁ ${size}`, ANSI.cyan)}  ${rate}${time}`,
+                `${size}  ${speed}${time}`,
+                `${speed}${time}`,
+                eta || speed,
+              ],
+            });
+          } else if (pct !== undefined) {
+            if (pct !== lastPercentPrinted && pct % 10 === 0) {
+              console.log(`Installing ${label} (${pct}%) ${size} ${speed} ${eta}`.trimEnd());
             }
-          } else {
-            spinnerTick += 1;
-            const frame = spinnerFrames[spinnerTick % spinnerFrames.length];
-            if (process.stdout.isTTY) {
-              const bytesText = formatBytes(downloaded).padEnd(BYTES_FIELD_WIDTH, " ");
-              const speedText = formatSpeed(speedBps).padEnd(SPEED_FIELD_WIDTH, " ");
-              const line1 = `${frame} Installing ${label}`;
-              const line2 = `${paint("⛁", ANSI.cyan)} ${paint(bytesText, ANSI.cyan)}  ${waveGradient(`⚡ ${speedText}`, gradientPhase)}`;
-              gradientPhase += 1;
-              renderedTwoLineBlock = renderTwoLineBlock(line1, line2, renderedTwoLineBlock);
-            } else if (downloaded % (5 * 1024 * 1024) < value.length) {
-              console.log(`Installing ${label} ${formatBytes(downloaded)} ${formatSpeed(speedBps)}`);
-            }
+            lastPercentPrinted = pct;
+          } else if (downloaded % (5 * 1024 * 1024) < value.length) {
+            console.log(`Installing ${label} ${size} ${speed}`);
           }
         }
       } catch (error) {
@@ -327,20 +255,9 @@ export async function pullModel(url: string, explicitName?: string, label = "dow
       throw new Error("SHA-256 mismatch. Discarded the partial download.");
     }
     await rename(tempPath, targetPath);
-    const details = partial;
-    if (process.stdout.isTTY) {
-      const bar = formatBar(100);
-      const pctLabel = "100%";
-      const bytesText = `${formatBytes(details.size)}/${formatBytes(details.size)}`.padEnd(BYTES_FIELD_WIDTH, " ");
-      const speedText = formatSpeed(speedBps).padEnd(SPEED_FIELD_WIDTH, " ");
-      const line1 = `✓ Installing ${label} [${bar}] ${pctLabel}`;
-      const line2 = `${paint("⛁", ANSI.cyan)} ${paint(bytesText, ANSI.cyan)}  ${waveGradient(`⚡ ${speedText}`, gradientPhase)}`;
-      renderedTwoLineBlock = renderTwoLineBlock(line1, line2, renderedTwoLineBlock);
-    }
-    console.log(`Installed ${label} (${formatBytes(details.size)})`);
-    return targetPath;
   } finally {
-    clearTwoLineBlock(renderedTwoLineBlock);
-    if (cursorHidden) setCursorVisible(true);
+    progress.clear();
   }
+  console.log(`Installed ${label} (${formatBytes(downloaded)})`);
+  return targetPath;
 }

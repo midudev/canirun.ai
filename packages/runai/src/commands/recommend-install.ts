@@ -160,27 +160,9 @@ async function installRecommendations(
     lastInstalledPath = installed.path;
   }
 
-  if (lastInstalledPath && process.stdin.isTTY) {
-    if (options.onboarding) {
-      p.log.info("Model installed. Loading it and opening chat...");
-      const { handleChat } = await import("./chat");
-      const chatOutcome = await handleChat(["--model", lastInstalledPath], options);
-      if (chatOutcome === "exit") return "cancelled";
-    } else {
-      const { promptLoadAfterInstall } = await import("./model-lifecycle");
-      const loaded = await promptLoadAfterInstall(lastInstalledPath);
-      usePromptLegend("default");
-      const openChat = await p.confirm({
-        message: "Open chat now?",
-        output: getPromptOutput(),
-      });
-      if (p.isCancel(openChat)) return "cancelled";
-      if (openChat) {
-        const { handleChat } = await import("./chat");
-        const chatOutcome = await handleChat(loaded ? ["--model", lastInstalledPath] : [], options);
-        if (chatOutcome === "exit") return "cancelled";
-      }
-    }
+  if (lastInstalledPath) {
+    const { afterInstall } = await import("./model-actions");
+    if (await afterInstall(lastInstalledPath, options) === "exit") return "cancelled";
   }
   return "completed";
 }

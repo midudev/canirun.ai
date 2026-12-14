@@ -2,7 +2,7 @@
   "name": "@canirun/runai",
   "private": true,
   "npmName": "@midudev/runai",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Local AI runtime with hardware-aware recommendations and OpenAI-compatible API",
   "module": "dist/cli.js",
   "type": "module",

@@ -77,10 +77,11 @@ export function truncateAnsi(text: string, maxWidth: number): string {
       const end = text.indexOf("m", i);
       if (end !== -1) { i = end + 1; continue; }
     }
-    const charWidth = stringWidth(text[i]!);
+    const char = String.fromCodePoint(text.codePointAt(i)!);
+    const charWidth = stringWidth(char);
     if (width + charWidth > target) break;
     width += charWidth;
-    i++;
+    i += char.length;
   }
   return `${text.slice(0, i)}…${ANSI.reset}`;
 }

@@ -160,6 +160,10 @@ export async function handleChat(
     return "back";
   }
 
+  if (!options.allowBackOnCancel) {
+    const { autoStartApi } = await import("./daemon");
+    await autoStartApi(modelPath);
+  }
   if (!isModelLoaded()) {
     try {
       await loadModelWithProgress(modelPath);

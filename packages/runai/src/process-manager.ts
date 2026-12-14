@@ -4,30 +4,22 @@ import { RUNAI_DEFAULT_PORT } from "./config";
 
 export interface ApiServerIdentity {
   pid: number;
-}
-
-async function fetchWithTimeout(url: string): Promise<Response | null> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 400);
-  try {
-    return await fetch(url, { signal: controller.signal });
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timeout);
-  }
+  requiresKey: boolean;
 }
 
 export async function getApiServerIdentity(
   port = RUNAI_DEFAULT_PORT,
 ): Promise<ApiServerIdentity | null> {
-  const response = await fetchWithTimeout(`http://127.0.0.1:${port}/health`);
-  if (!response?.ok) return null;
   try {
+    const response = await fetch(`http://127.0.0.1:${port}/health`, {
+      signal: AbortSignal.timeout(400), redirect: "error",
+    });
+    if (!response.ok) return null;
     const payload = await response.json() as {
       ok?: boolean;
       service?: string;
       pid?: number;
+      model?: string;
     };
     if (
       payload.ok !== true
@@ -37,7 +29,8 @@ export async function getApiServerIdentity(
     ) {
       return null;
     }
-    return { pid: payload.pid! };
+    // Authenticated servers omit model and queue information from /health.
+    return { pid: payload.pid!, requiresKey: typeof payload.model !== "string" };
   } catch {
     return null;
   }

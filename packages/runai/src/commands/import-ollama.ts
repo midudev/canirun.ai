@@ -116,12 +116,13 @@ export async function handleImport(args: string[]): Promise<void> {
     return;
   }
 
+  let lastInstalledPath: string | undefined;
   for (const model of selected) {
     const spinner = p.spinner();
     spinner.start(`Resolving ${model.ollamaId}...`);
 
     try {
-      spinner.stop(`Downloading ${model.equivalent.name} from Hugging Face`);
+      spinner.stop(`Downloading ${model.equivalent.name}`);
       const installed = await installCatalogModel(model.equivalent);
       upsertInstalledModel({
         id: model.equivalent.id,
@@ -131,11 +132,16 @@ export async function handleImport(args: string[]): Promise<void> {
         sourceRepo: installed.sourceRepo,
         sourceFile: installed.sourceFile,
       });
+      lastInstalledPath = installed.path;
       p.log.success(`Installed ${model.equivalent.id}`);
     } catch (error) {
       spinner.stop(`Failed: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 
+  if (lastInstalledPath) {
+    const { afterInstall } = await import("./model-actions");
+    await afterInstall(lastInstalledPath);
+  }
   p.outro("Import complete.");
 }

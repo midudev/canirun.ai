@@ -130,6 +130,8 @@ function resetKeepAliveTimer(): void {
   keepAliveTimer = setTimeout(async () => {
     await unloadModel();
   }, RUNAI_KEEP_ALIVE_MS);
+  // Keep the model warm while the menu or API is active, but let the CLI exit.
+  keepAliveTimer.unref();
 }
 
 export async function unloadModel(): Promise<void> {

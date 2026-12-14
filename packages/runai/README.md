@@ -79,6 +79,8 @@ pnpm run dev -- pull "https://huggingface.co/<repo>/resolve/main/model.gguf?down
 
 ### 4) Start local interactive chat
 
+After an interactive download, runai offers the local API, chat, model details and a benchmark. The download shows an estimated time remaining when the size and transfer rate are known. Running `runai run <model>` again opens chat directly for an installed model.
+
 ```bash
 pnpm run dev -- chat
 ```
@@ -91,6 +93,10 @@ pnpm run dev -- chat --model qwen3-0.6b
 ```
 
 ### 5) Start the OpenAI-compatible API
+
+In an interactive terminal, opening `runai` with installed models, installing a model or starting chat starts or reuses the background API at `http://127.0.0.1:11435/v1`. The first menu option shows a curl example for your model. The API loads weights on demand and keeps running after you exit the CLI. Use `runai stop` or the API menu to stop it. No login service is installed.
+
+Set `RUNAI_API_KEY` before startup to require authentication. Restart the server after changing its environment. To control startup manually, set `RUNAI_AUTO_SERVE=0` and use `runai serve --detach` for background operation or the following command for foreground operation.
 
 ```bash
 pnpm run serve -- --model /path/to/model.gguf --port 11435
@@ -115,7 +121,7 @@ Endpoints:
 curl -s http://localhost:11435/v1/chat/completions \
   -H "content-type: application/json" \
   -d '{
-    "model":"local",
+    "model":"auto",
     "messages":[{"role":"user","content":"Give me a short sentence about local AI"}],
     "stream": false
   }'
@@ -127,7 +133,7 @@ Streaming example:
 curl -N http://localhost:11435/v1/chat/completions \
   -H "content-type: application/json" \
   -d '{
-    "model":"local",
+    "model":"auto",
     "messages":[{"role":"user","content":"Count to 5"}],
     "stream": true
   }'
@@ -161,6 +167,7 @@ New state directories are private. The CLI restricts permissions on its database
 - `RUNAI_MAX_TOKENS` caps output tokens per request (default 2048), bounded by `RUNAI_CONTEXT_SIZE` (default 4096).
 - `RUNAI_ALLOWED_ORIGINS` lists trusted HTTP(S) browser origins separated by commas, e.g. `http://localhost:5173`. By default only the local API's own origins and native clients without an Origin header are accepted. Keep the service on loopback.
 - `RUNAI_PORT`: default API port (default: `11435`).
+- `RUNAI_AUTO_SERVE` defaults to interactive sessions. Set it to `0` to disable automatic startup or `1` to enable it for non-interactive model use too.
 - `RUNAI_MODEL`: default model for `serve/api`.
 - `RUNAI_TELEMETRY_DISABLED=1`: disables anonymous telemetry.
 - `RUNAI_TELEMETRY_ENDPOINT`: telemetry endpoint (optional).

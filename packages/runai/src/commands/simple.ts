@@ -8,6 +8,7 @@ import { printBrowseResults } from "../output";
 import { confirmUnfitInstall, installModelInteractively, installRequestedModel } from "../model-request";
 import { searchCatalog } from "../recommend";
 import { sendBrowseTelemetry } from "../telemetry";
+import { afterInstall } from "./model-actions";
 import { startServer } from "../serve";
 import {
   getInstalledModelById,
@@ -152,18 +153,7 @@ export async function handleBrowse(args: string[]): Promise<void> {
   });
   p.log.success(`Installed ${model.id}`);
 
-  const { promptLoadAfterInstall } = await import("./model-lifecycle");
-  const loaded = await promptLoadAfterInstall(installed.path);
-
-  usePromptLegend("default");
-  const openChat = await p.confirm({
-    message: "Open chat?",
-    output: getPromptOutput(),
-  });
-  if (!p.isCancel(openChat) && openChat) {
-    const { handleChat } = await import("./chat");
-    await handleChat(loaded ? ["--model", installed.path] : []);
-  }
+  await afterInstall(installed.path);
   p.outro("Done.");
 }
 
@@ -181,8 +171,7 @@ export async function handlePull(args: string[]): Promise<void> {
   }
   p.log.success(`Ready: ${installed.name}`);
 
-  const { promptLoadAfterInstall } = await import("./model-lifecycle");
-  await promptLoadAfterInstall(installed.path);
+  await afterInstall(installed.path);
 }
 
 export async function handleServe(args: string[]): Promise<boolean> {

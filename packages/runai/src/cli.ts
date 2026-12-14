@@ -26,7 +26,7 @@ runai - local AI runtime (Bun + llama.cpp)
 
 Usage:
   runai                                  Interactive home menu
-  runai run [model-or-url]               Download if needed, then open chat
+  runai run [model-or-url]               Download and choose an action, or chat if installed
   runai pull [model-or-url]              Download the best compatible GGUF
   runai serve [--detach]                 Start the local OpenAI-compatible API
   runai list                             List installed models
@@ -60,6 +60,7 @@ API endpoints:
 Environment:
   RUNAI_MODEL_DIR         Model storage directory (~/.runai/models)
   RUNAI_PORT              API server port (11435)
+  RUNAI_AUTO_SERVE        Start the API on interactive model use (0 off, 1 also in scripts)
   RUNAI_MODEL             Default model for API
   RUNAI_API_KEY           Optional bearer key for /v1 (16–512 non-space ASCII characters)
   RUNAI_REQUEST_TIMEOUT   Request deadline in seconds (300)
