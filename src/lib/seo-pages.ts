@@ -1,3 +1,5 @@
+import { ALL_COMPANIES } from "../data/companies.ts"
+
 export interface SeoFaq {
   question: string
   answer: string
@@ -348,6 +350,46 @@ export const COMPANY_ALIASES: Record<string, string> = {
   nemotron: "/company/nvidia",
 }
 
+/**
+ * Models removed from the catalog whose pages are still indexed or linked.
+ * Each one goes to its renamed id, else to the closest-size model of the next
+ * generation in its family, else to the company page. Never to the home page:
+ * Google treats that as a soft 404.
+ *
+ * Retired without an equivalent, so they stay a real 404:
+ * - exaone-4-32b: the catalog has no other LG AI model and no company page.
+ *
+ * tests/redirects.test.ts fails when a target leaves the catalog.
+ */
+export const RETIRED_MODELS: Record<string, string> = {
+  // Renamed
+  "gemma4-26b-a4b": "/model/gemma4-26b-a4b-it",
+  "gemma4-e2b": "/model/gemma4-e2b-it",
+  "gemma4-e4b": "/model/gemma4-e4b-it",
+  "qwen3-coder-30b-a3b": "/model/qwen3-coder-30b",
+  // Superseded
+  "deepseek-v3.1": "/model/deepseek-v3.2",
+  "devstral-2-123b": "/model/mistral-small-4-119b",
+  "gemma2-2b": "/model/gemma4-e2b-it",
+  "gemma2-9b": "/model/gemma3-12b",
+  "gemma2-27b": "/model/gemma4-31b-it",
+  "gemma3-27b": "/model/gemma4-31b-it",
+  "kimi-k2": "/model/kimi-k2.6",
+  "llama3.1-405b": "/model/llama4-maverick-17b-128e",
+  "mistral-7b": "/model/ministral-8b",
+  "mixtral-8x22b": "/model/mistral-small-4-119b",
+  "phi-3.5-mini": "/model/phi-4-mini-reasoning",
+  "qwen2.5-7b": "/model/qwen3-8b",
+  "qwen2.5-14b": "/model/qwen3-14b",
+  "qwen2.5-32b": "/model/qwen3-32b",
+  "qwen2.5-72b": "/model/qwen3-next-80b-a3b",
+  "qwen2.5-coder-32b": "/model/qwen3-coder-30b",
+  "qwen3-4b": "/model/qwen3.5-4b",
+  "tinyllama-1.1b": "/model/llama3.2-1b",
+  // No Llama with vision near 11B is left
+  "llama3.2-11b-vision": "/company/meta",
+}
+
 export const VRAM_ALIASES: Record<string, string> = {
   "8gb-vram": "/vram/8gb",
   "12gb-vram": "/vram/12gb",
@@ -391,6 +433,26 @@ export function astroRedirects(): Record<string, string> {
         target,
       ]),
     ),
+    // This site never had /localai, but Google reports links to it. Listed one by
+    // one, aliases included, so each is a single hop and unknown slugs stay a 404.
+    ...Object.fromEntries(
+      ALL_COMPANIES.map(({ slug }) => [
+        `/localai/company/${slug}`,
+        `/company/${slug}`,
+      ]),
+    ),
+    ...Object.fromEntries(
+      Object.entries(COMPANY_ALIASES).map(([alias, target]) => [
+        `/localai/company/${alias}`,
+        target,
+      ]),
+    ),
+    ...Object.fromEntries(
+      Object.entries(RETIRED_MODELS).map(([id, target]) => [
+        `/model/${id}`,
+        target,
+      ]),
+    ),
     ...Object.fromEntries(
       Object.entries(VRAM_ALIASES).map(([alias, target]) => [
         `/${alias}`,
@@ -398,4 +460,19 @@ export function astroRedirects(): Record<string, string> {
       ]),
     ),
   }
+}
+
+/**
+ * Moves the rules with a `:placeholder` or `*` to the end of a `_redirects` file.
+ * Cloudflare counts every rule after the first of those as dynamic and silently
+ * drops all of them past 100, while up to 2,000 static rules are allowed.
+ */
+export function staticRulesFirst(file: string): string {
+  const rules = file.split("\n").filter((line) => line.trim())
+  const isDynamic = (rule: string) => /[:*]/.test(rule.trim().split(/\s+/)[0])
+  return [
+    ...rules.filter((rule) => !isDynamic(rule)),
+    ...rules.filter(isDynamic),
+    "",
+  ].join("\n")
 }

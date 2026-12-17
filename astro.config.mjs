@@ -1,9 +1,10 @@
 // @ts-check
+import { readFile, writeFile } from 'node:fs/promises';
 import { defineConfig, fontProviders } from 'astro/config';
 import tailwindcss from '@tailwindcss/vite';
 import sitemap from '@astrojs/sitemap';
 import cloudflare from '@astrojs/cloudflare';
-import { astroRedirects } from './src/lib/seo-pages.ts';
+import { astroRedirects, staticRulesFirst } from './src/lib/seo-pages.ts';
 
 /** Google Fonts latin — enough for the English UI without latin-ext/CJK. */
 const LATIN_UNICODE_RANGE = [
@@ -89,6 +90,16 @@ export default defineConfig({
     },
   ],
   integrations: [
+    {
+      // Runs after the adapter, which appends `redirects` below public/_redirects.
+      name: 'static-redirects-first',
+      hooks: {
+        'astro:build:done': async ({ dir }) => {
+          const file = new URL('_redirects', dir);
+          await writeFile(file, staticRulesFirst(await readFile(file, 'utf8')));
+        },
+      },
+    },
     sitemap({
       filter: (page) =>
         !page.includes('/api/') &&
