@@ -1,7 +1,9 @@
 ---
 import Logo from "@/icons/logo.svg";
 import Github from "@/icons/github.svg";
-const currentPath = Astro.url.pathname;
+const rawPath = Astro.url.pathname;
+const currentPath =
+  rawPath.length > 1 && rawPath.endsWith("/") ? rawPath.slice(0, -1) : rawPath;
 const buildDate = new Date();
 const githubUrl = "https://github.com/midudev/canirun.ai";
 
