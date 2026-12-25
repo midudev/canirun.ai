@@ -25,6 +25,7 @@ export type UpdateCheck =
   | { state: "unknown"; current: string };
 
 export interface FetchLatestOptions {
+  signal?: AbortSignal;
   fetchImpl?: typeof fetch;
   npmUrl?: string;
   githubUrl?: string;
@@ -124,7 +125,9 @@ async function writeCache(latestVersion: string, path = RUNAI_UPDATE_CACHE_PATH)
 async function fetchJson(
   url: string,
   fetchImpl: typeof fetch,
+  signal?: AbortSignal,
 ): Promise<unknown | null> {
+  if (signal?.aborted) return null;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
@@ -134,7 +137,7 @@ async function fetchJson(
         "user-agent": `runai/${RUNAI_VERSION}`,
       },
       redirect: "error",
-      signal: controller.signal,
+      signal: signal ? AbortSignal.any([signal, controller.signal]) : controller.signal,
     });
     if (!response.ok) return null;
     return await response.json();
@@ -149,21 +152,22 @@ export async function fetchLatestVersion(options: FetchLatestOptions = {}): Prom
   const fetchImpl = options.fetchImpl ?? fetch;
   const githubUrl = options.githubUrl ?? RUNAI_GITHUB_RELEASES_URL;
   if (options.sourceCheckout) {
-    const version = parseGitHubLatest(await fetchJson(githubUrl, fetchImpl));
+    const version = parseGitHubLatest(await fetchJson(githubUrl, fetchImpl, options.signal));
     if (version) return version;
     // The branch manifest is informational only. Installation still requires an official release tag.
     const manifest = await fetchJson(
-      "https://raw.githubusercontent.com/midudev/canirun.ai/main/packages/runai/package.json", fetchImpl,
+      "https://raw.githubusercontent.com/midudev/canirun.ai/main/packages/runai/package.json", fetchImpl, options.signal,
     );
     return (manifest as { name?: unknown } | null)?.name === "@canirun/runai" ? parseNpmLatest(manifest) : null;
   }
-  const npmVersion = parseNpmLatest(await fetchJson(options.npmUrl ?? RUNAI_NPM_LATEST_URL, fetchImpl));
-  return npmVersion ?? parseGitHubLatest(await fetchJson(githubUrl, fetchImpl));
+  const npmVersion = parseNpmLatest(await fetchJson(options.npmUrl ?? RUNAI_NPM_LATEST_URL, fetchImpl, options.signal));
+  return npmVersion ?? parseGitHubLatest(await fetchJson(githubUrl, fetchImpl, options.signal));
 }
 
 export async function checkForCliUpdate(options: {
   force?: boolean;
   fetchImpl?: typeof fetch;
+  signal?: AbortSignal;
 } = {}): Promise<UpdateCheck> {
   const current = RUNAI_VERSION;
   if (!options.force && RUNAI_UPDATE_CHECK_DISABLED) {
@@ -175,7 +179,7 @@ export async function checkForCliUpdate(options: {
     return toUpdateCheck(cache.latestVersion, current);
   }
 
-  const latest = await fetchLatestVersion({ fetchImpl: options.fetchImpl, sourceCheckout: isSourceCheckout() });
+  const latest = await fetchLatestVersion({ fetchImpl: options.fetchImpl, sourceCheckout: isSourceCheckout(), signal: options.signal });
   if (latest) {
     try {
       await writeCache(latest);
