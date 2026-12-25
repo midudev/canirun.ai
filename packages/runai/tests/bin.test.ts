@@ -169,7 +169,7 @@ pnpm() {
       expect(result.stdout).toContain(`Installing runai from ${sha}`);
       expect(result.stdout).toContain("Doctor finished with warnings.");
       expect(result.stdout).toContain("Done.");
-      expect(result.stdout).toContain("runai run qwen3.5-4b");
+      expect(result.stdout).toContain("Type runai to find models for your hardware.");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

@@ -221,7 +221,7 @@ export async function handleDoctor(args: string[]): Promise<void> {
       name: "installed-models",
       status: installed.length > 0 ? "ok" : "warn",
       detail: `${installed.length} model(s) found${installed.length ? ` (${formatGB(totalBytes)} total)` : ""}`,
-      fix: installed.length > 0 ? undefined : "Install a model with `runai run qwen3.5-4b` or search one with `runai run`.",
+      fix: installed.length > 0 ? undefined : "Open `runai` to compare models for this device or install one with `runai pull <id>`.",
     });
   } catch (error) {
     checks.push({

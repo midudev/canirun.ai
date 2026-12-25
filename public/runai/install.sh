@@ -122,4 +122,4 @@ git -C "$src" checkout --quiet --detach "$revision" </dev/null
 ln -sfn "$src/packages/runai/bin/runai" "$bin_dir/runai"
 "$bin_dir/runai" doctor </dev/null || echo "Run 'runai doctor' to review the installation."
 case ":$PATH:" in *":$bin_dir:"*) ;; *) echo "Add $bin_dir to your PATH." ;; esac
-echo "Done. Try runai browse or runai run qwen3.5-4b"
+echo "Done. Type runai to find models for your hardware. Press ? for shortcuts."
