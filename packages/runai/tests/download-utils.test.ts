@@ -39,6 +39,13 @@ describe("GGUF source resolution", () => {
     ).toBe("model-Q4_K_M.gguf");
   });
 
+  test("ignores the shorter DFlash draft model in Meta's GGUF repository", () => {
+    const main = "Muse-Glimmer-30B-KQuant-17GB-Q4_K_M.gguf";
+    const draft = "dflash-Muse-Glimmer-30B-Q4_K_M.gguf";
+    expect(pickBestGGUFFile([draft, main], "Q4_K_M")).toBe(main);
+    expect(pickBestGGUFFile([draft], "Q4_K_M")).toBeUndefined();
+  });
+
   test("never installs a projector or an individual shard as the model", () => {
     const partials = ["mmproj-f16.gguf", "model-Q4_K_M-00001-of-00002.gguf"];
     expect(pickBestGGUFFile(partials, "Q4_K_M")).toBeUndefined();

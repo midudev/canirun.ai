@@ -64,6 +64,28 @@ function byId(id: string) {
   return model;
 }
 
+describe("Muse Glimmer 1.5 30B", () => {
+  it("uses Meta's full context window and official weights", () => {
+    const model = byId("muse-glimmer-1.5-30b");
+    expect(model).toMatchObject({
+      provider: "Meta",
+      family: "Muse",
+      architecture: "dense",
+      paramsBillions: 29.6,
+      contextLength: 1048576,
+      license: "Apache 2.0",
+      url: "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B",
+      ggufRepo: "meta-models/Muse-Glimmer-1.5-30B-GGUF",
+      ollamaId: "muse-glimmer-1.5:30b",
+      tools: true,
+      thinking: true,
+    });
+    expect(model.useCase).toContain("vision");
+    expect(getLineageSuccessor(byId("muse-glimmer-30b"), models)).toBe(model);
+    expect(isCurrentInLineage(byId("muse-spark-open"), models)).toBe(true);
+  });
+});
+
 describe("Qwen4 35B-A3B", () => {
   const model = byId("qwen4-35b-a3b");
 
@@ -93,10 +115,10 @@ describe("Qwen4 35B-A3B", () => {
 });
 
 describe("DeepSeek V4.1 Flash", () => {
-  const model = byId("deepseek-v4.1-flash");
+  const model = byId("deepseek-v4.1-flash-1214");
 
   // 552B backbone + 196B Engram memory, 763.2B in the checkpoint.
-  // https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
+  // https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
   it("is a 763B multimodal MoE with 16B active on decode", () => {
     expect(model.architecture).toBe("moe");
     expect(model.paramsBillions).toBe(763);
@@ -106,11 +128,39 @@ describe("DeepSeek V4.1 Flash", () => {
   });
 
   it("keeps the smaller V4 Flash accessible as a previous version", () => {
+    const october = byId("deepseek-v4.1-flash");
+    expect(october.url).toMatch(/-1017$/);
+    expect(model.url).toMatch(/-1214$/);
+    expect(getLineageSuccessor(october, models)).toBe(model);
     const v4 = byId("deepseek-v4-flash");
     expect(v4.paramsBillions).toBe(284);
     expect(isCurrentInLineage(v4, models)).toBe(false);
     expect(getLineageSuccessor(v4, models)).toBe(model);
     expect(isCurrentInLineage(model, models)).toBe(true);
+  });
+});
+
+describe("December 2026 releases", () => {
+  it.each([
+    ["mistral-5-nano-preview", 95.2, 6.7],
+    ["mistral-5-flash-preview", 422.1, 24.1],
+    ["glm-5.4", 754, 32],
+    ["hy4.1-flash", 220, 12],
+    ["nemotron-cascade-3-30b-a3b", 31.6, 3],
+  ] as const)("uses total and active parameters separately for %s", (id, total, active) => {
+    const model = byId(id);
+    expect(model.paramsBillions).toBe(total);
+    expect(getEvaluationOptions(model).activeParamsBillions).toBe(active);
+    expect(model.contextLength).toBe(1048576);
+    expect(model.releaseDate).toBe("2026-12");
+    expect(model.quants.find((q) => q.bits === 4)!.vramGB).toBeGreaterThan(total * 0.5);
+  });
+
+  it("keeps the text-only Dory 2.0 in the lightweight category", () => {
+    const dory = byId("nemotron-dory-2.0-4b");
+    expect(dory.contextLength).toBe(262144);
+    expect(dory.useCase).not.toContain("vision");
+    expect(matchesUseCategory(dory.useCase, dory.paramsBillions, "small")).toBe(true);
   });
 });
 
@@ -181,6 +231,10 @@ describe("new licenses and companies", () => {
     ["minimax-m3", "MiniMax Community"],
     ["minimax-m3.1-flash", "MiniMax Community"],
     ["qwen3.8-flash-next", "Qwen Community 1.0"],
+    ["mistral-5-nano-preview", "Mistral 5 Ecosystem"],
+    ["mistral-5-flash-preview", "Mistral 5 Ecosystem"],
+    ["glm-5.4", "GLM-5.4"],
+    ["hy4.1-flash", "Tencent Hy"],
     ["mistral-large-4", "Mistral Ecosystem"],
     ["muse-spark-open", "Muse"],
   ])("%s ships under %s, a commercial license with conditions", (id, license) => {
