@@ -66,17 +66,16 @@ describe("lineage helpers", () => {
 });
 
 describe("catalog lineages", () => {
-  it("keeps only GLM-5.3 current in glm-frontier", () => {
-    const glm5 = models.find((m) => m.id === "glm-5");
-    const glm51 = models.find((m) => m.id === "glm-5.1");
-    const glm52 = models.find((m) => m.id === "glm-5.2");
-    const glm53 = models.find((m) => m.id === "glm-5.3");
-    expect(glm5 && isCurrentInLineage(glm5, models)).toBe(false);
-    expect(glm51 && isCurrentInLineage(glm51, models)).toBe(false);
-    expect(glm52 && isCurrentInLineage(glm52, models)).toBe(false);
-    expect(glm53 && isCurrentInLineage(glm53, models)).toBe(true);
-    expect(glm5 && getLineageSuccessor(glm5, models)?.id).toBe("glm-5.3");
-    expect(glm52 && getLineageSuccessor(glm52, models)?.id).toBe("glm-5.3");
+  it("keeps only GLM-5.4 current in glm-frontier", () => {
+    const current = models.find((m) => m.id === "glm-5.4")!;
+    expect(current).toBeDefined();
+    expect(isCurrentInLineage(current, models)).toBe(true);
+    for (const id of ["glm-5", "glm-5.1", "glm-5.2", "glm-5.3"]) {
+      const previous = models.find((m) => m.id === id)!;
+      expect(isCurrentInLineage(previous, models)).toBe(false);
+      expect(getLineageSuccessor(previous, models)).toBe(current);
+    }
+    expect(isCurrentInLineage(models.find((m) => m.id === "glm-5.3-flash")!, models)).toBe(true);
   });
 
   it("supersedes Qwen 3.6 27B when Qwen 3.8 27B is in the catalog", () => {
