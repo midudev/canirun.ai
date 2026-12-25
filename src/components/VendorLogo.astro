@@ -14,7 +14,8 @@ interface Props {
   vendor: DeviceVendor
   class?: string
   decorative?: boolean
-  sprite?: boolean
+  /** Use true for symbols embedded in this page, or pass the shared SVG URL. */
+  sprite?: boolean | string
 }
 
 const {
@@ -37,6 +38,7 @@ const LOGOS: Record<DeviceVendor, typeof LogoApple> = {
 }
 
 const Logo = LOGOS[vendor]
+const spriteUrl = typeof sprite === "string" ? sprite : ""
 const { label, viewBox, monochrome, wide } = VENDOR_LOGO_META[vendor]
 ---
 
@@ -60,7 +62,7 @@ const { label, viewBox, monochrome, wide } = VENDOR_LOGO_META[vendor]
         ]}
         aria-hidden="true"
       >
-        <use href={`#vl-${vendor}`} />
+        <use href={`${spriteUrl}#vl-${vendor}`} />
       </svg>
     ) : (
       <Logo

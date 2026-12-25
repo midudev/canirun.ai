@@ -3,6 +3,7 @@ import CompanyLogo from "@/components/CompanyLogo.astro"
 import VendorLogo from "@/components/VendorLogo.astro"
 import { ALL_COMPANIES, getCompanyBySlug } from "@/data/companies"
 import { models } from "@/data/models"
+import { catalogAssets } from "@/lib/catalog-assets"
 import { formatMemory, getDeviceListings, type DeviceVendor } from "@/lib/devices"
 import { MODEL_CATEGORY_PAGES } from "@/lib/seo-pages"
 import IconLaptop from "@/icons/laptop.svg"
@@ -15,6 +16,7 @@ interface Props {
 }
 
 const { class: className = "mt-20" } = Astro.props
+const vendorSprite = catalogAssets.vendors.url
 
 const modelCount = models.length
 const deviceCount = getDeviceListings().length
@@ -311,7 +313,7 @@ const gradeScale = [
                 {index === 1 &&
                   exampleDevices.map((device) => (
                     <a href={device.href} class="step-chip step-chip-link">
-                      <VendorLogo sprite vendor={device.vendor} class="size-4 rounded-sm border-0 bg-transparent" />
+                      <VendorLogo sprite={vendorSprite} vendor={device.vendor} class="size-4 rounded-sm border-0 bg-transparent" />
                       {device.name}
                       {device.memory && <span class="text-muted">{device.memory}</span>}
                     </a>
@@ -394,7 +396,7 @@ const gradeScale = [
                     href={tier.example.href}
                     class="inline-flex items-center gap-2 font-mono text-[13px] text-primary transition-colors hover:text-accent"
                   >
-                    <VendorLogo sprite vendor={tier.example.vendor} class="size-5 rounded" />
+                    <VendorLogo sprite={vendorSprite} vendor={tier.example.vendor} class="size-5 rounded" />
                     <span class="underline decoration-edge underline-offset-2">
                       {tier.example.label}
                     </span>
@@ -429,7 +431,7 @@ const gradeScale = [
                 href={device.href}
                 class="group flex min-h-14 items-center gap-3 rounded-xl border border-edge/70 bg-surface-card px-3 py-3 transition-colors hover:border-accent/30 hover:bg-surface-hover"
               >
-                <VendorLogo sprite vendor={device.vendor} class="size-8 rounded-md" />
+                <VendorLogo sprite={vendorSprite} vendor={device.vendor} class="size-8 rounded-md" />
                 <span class="min-w-0">
                   <span class="block truncate text-sm font-medium text-primary transition-colors group-hover:text-accent">
                     {device.name}
