@@ -44,6 +44,15 @@ describe("recommendTopModels", () => {
     }
   });
 
+  test("scores Meta's downloadable Glimmer weights independently of estimated web quants", () => {
+    expect(findModelByName("muse-glimmer-1.5:30b", hw)).toMatchObject({
+      id: "muse-glimmer-1.5-30b", quant: "Q4_K", diskNeededGB: 14.6,
+    });
+    expect(findModelByName("muse-glimmer-30b", hw)).toMatchObject({
+      quant: "Q4_K_M", diskNeededGB: 15.6,
+    });
+  });
+
   test("only advertises known chat downloads, even for named searches", () => {
     const large = { ...hw, ramGB: 4096, totalUsableRAM: 4096 };
     const available = new Set(models.filter(getRunaiSource).map(m => m.id));

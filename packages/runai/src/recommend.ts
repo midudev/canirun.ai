@@ -218,13 +218,13 @@ const searchIndex = catalogModels.filter(model => !isGenerationOnly(model)).map(
   const ggufRepo = model.ggufRepo?.toLowerCase() ?? "";
   const source = getRunaiSource(model);
   let quants: AIModel["quants"];
-  if (source?.kind === "ollama") {
-    // The pinned layer is one specific file, even if the web calculator
-    // also estimates other precisions for this model.
-    const gib = source.bytes / 1024 ** 3;
-    const bits = source.quant === "Q8_0" ? 8 : 4;
+  const download = source?.kind === "ollama" ? source : source && model.ggufDownload;
+  if (download) {
+    // Score the actual download, even when the web calculator estimates other precisions.
+    const gib = download.bytes / 1024 ** 3;
+    const bits = download.quant === "Q8_0" ? 8 : 4;
     quants = [{
-      name: source.quant, bits, quality: bits === 8 ? "excellent" : "good",
+      name: download.quant, bits, quality: bits === 8 ? "excellent" : "good",
       diskGB: Math.round(gib * 10) / 10,
       vramGB: Math.ceil((gib * 1.1 + 0.5) * 10) / 10,
     }];

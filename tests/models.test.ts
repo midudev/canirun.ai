@@ -64,6 +64,28 @@ function byId(id: string) {
   return model;
 }
 
+describe("Muse Glimmer 1.5 30B", () => {
+  it("uses Meta's full context window and official weights", () => {
+    const model = byId("muse-glimmer-1.5-30b");
+    expect(model).toMatchObject({
+      provider: "Meta",
+      family: "Muse",
+      architecture: "dense",
+      paramsBillions: 29.6,
+      contextLength: 1048576,
+      license: "Apache 2.0",
+      url: "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B",
+      ggufRepo: "meta-models/Muse-Glimmer-1.5-30B-GGUF",
+      ollamaId: "muse-glimmer-1.5:30b",
+      tools: true,
+      thinking: true,
+    });
+    expect(model.useCase).toContain("vision");
+    expect(getLineageSuccessor(byId("muse-glimmer-30b"), models)).toBe(model);
+    expect(isCurrentInLineage(byId("muse-spark-open"), models)).toBe(true);
+  });
+});
+
 describe("Qwen4 35B-A3B", () => {
   const model = byId("qwen4-35b-a3b");
 

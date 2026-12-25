@@ -75,8 +75,8 @@ function isMainModelGGUF(fileName: string): boolean {
 }
 
 export function pickBestGGUFFile(files: string[], quantName: string): string | undefined {
-  // The installer saves one file. A single shard or projector cannot stand alone.
-  const complete = files.filter(filename => !/mmproj|projector|\d+-of-\d+\.gguf$/i.test(filename));
+  // The installer saves one file. Draft models, projectors and individual shards cannot stand alone.
+  const complete = files.filter(filename => !/mmproj|projector|(?:^|\/)dflash-|\d+-of-\d+\.gguf$/i.test(filename));
   const preferred = complete.filter(isMainModelGGUF);
   let best: string | undefined;
   let bestScore = -1;
