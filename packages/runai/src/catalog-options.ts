@@ -10,6 +10,7 @@ export function parseCatalogOptions(command: "recommend" | "browse", args: strin
     options: {
       task: { type: "string" },
       sort: { type: "string" },
+      quant: { type: "string" },
       "max-size": { type: "string" },
       fit: { type: "boolean" },
       json: { type: "boolean" },
@@ -31,7 +32,7 @@ export function parseCatalogOptions(command: "recommend" | "browse", args: strin
     throw new Error("--max-size must be a positive number of GiB.");
   }
 
-  const filters: CatalogFilters = { task, sort, maxSize, fit: values.fit };
+  const filters: CatalogFilters = { task, sort, maxSize, fit: values.fit, quant: values.quant?.toUpperCase() };
   const limit = browse ? positiveInteger(values.limit, "limit", 25) : positiveInteger(values.top, "top", 3);
   const dryRun = Boolean(values["dry-run"]);
   if (values.install !== undefined && !values.install.trim()) throw new Error("--install needs a selection.");

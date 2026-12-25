@@ -1,8 +1,9 @@
 import * as p from "@clack/prompts";
 import { unlink } from "node:fs/promises";
 import { basename } from "node:path";
-import { RUNAI_DEFAULT_PORT } from "../config";
-import { detectHardware } from "../hardware";
+import { parseArgs } from "node:util";
+import { portNumber } from "../args";
+import { rankingHardware } from "../hardware";
 import { installCatalogModel } from "../install";
 import { catalogOptionLabel, printRecommendations } from "../output";
 import { parseCatalogOptions } from "../catalog-options";
@@ -20,14 +21,13 @@ import {
 import { getPromptOutput, usePromptLegend } from "../prompt-footer";
 import { ANSI, paint } from "../terminal";
 import {
-  getArgValue, positionalArgs,
   listInstalledModelOptions, resolveServeModel,
   type PromptNavigationOptions,
 } from "../cli-utils";
 
 export async function handleBrowse(args: string[]): Promise<void> {
   const { query, limit, filters, json } = parseCatalogOptions("browse", args);
-  const hw = await detectHardware();
+  const hw = await rankingHardware();
   const matches = searchCatalog(query, hw, limit, filters);
   sendBrowseTelemetry(query, matches.length);
 
@@ -125,10 +125,15 @@ export async function handleBrowse(args: string[]): Promise<void> {
 }
 
 export async function handlePull(args: string[]): Promise<void> {
-  const request = positionalArgs(args, ["--name", "--sha256"]).join(" ");
-  const name = getArgValue(args, "--name");
+  const { values, positionals } = parseArgs({
+    args, allowPositionals: true, options: {
+      name: { type: "string" }, sha256: { type: "string" }, quant: { type: "string" },
+    },
+  });
+  const request = positionals.join(" ");
+  if (!request && (values.name || values.quant || values.sha256)) throw new Error("Specify a model ID or URL.");
   const installed = request
-    ? await installRequestedModel(request, name, getArgValue(args, "--sha256"))
+    ? await installRequestedModel(request, values.name, values.sha256, values.quant)
     : await installModelInteractively();
   if (!installed) {
     if (!request && !process.stdin.isTTY) {
@@ -136,18 +141,19 @@ export async function handlePull(args: string[]): Promise<void> {
     }
     return;
   }
-  p.log.success(`Ready: ${installed.name}`);
+  p.log.success(`${installed.alreadyInstalled ? "Already installed" : "Ready"}: ${installed.name}`);
 
   await afterInstall(installed.path);
 }
 
 export async function handleServe(args: string[]): Promise<boolean> {
-  const model = await resolveServeModel(args);
+  const { values } = parseArgs({ args, options: { port: { type: "string" }, model: { type: "string", short: "m" } } });
+  const port = portNumber(values.port);
+  const model = await resolveServeModel(values.model ? ["--model", values.model] : []);
   if (!model) {
     p.log.error("No model selected. Install one with `runai recommend` or pass `--model`.");
     return false;
   }
-  const port = Number(getArgValue(args, "--port") || `${RUNAI_DEFAULT_PORT}`) || RUNAI_DEFAULT_PORT;
   try {
     startServer({ model, port });
     return true;
@@ -163,7 +169,7 @@ export async function handleServe(args: string[]): Promise<boolean> {
 }
 
 export async function handleDeleteModels(
-  options: PromptNavigationOptions = {},
+  _options: PromptNavigationOptions = {},
 ): Promise<"completed" | "cancelled"> {
   const installed = await listInstalledModelOptions();
   if (installed.length === 0) {

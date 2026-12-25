@@ -9,12 +9,25 @@ import {
 import { evaluateModel, evaluateModelComplete } from "@canirun/compatibility";
 import type { RecommendedModel, CliHardwareInfo } from "./types";
 import { RUNAI_MODEL_DIR } from "./config";
+import { publishedFiles } from "./published-gguf";
+import type { InstalledModelOption } from "./cli-utils";
 
 export interface CatalogFilters {
   task?: string;
   sort?: "best" | "speed" | "size";
   maxSize?: number;
   fit?: boolean;
+  quant?: string;
+}
+
+function measuredQuant(name: string, bytes: number) {
+  const gib = bytes / 1024 ** 3;
+  const bits = Number(name.match(/\d+/)?.[0] ?? 4);
+  return {
+    name, bits, quality: bits >= 8 ? "excellent" : "good", bytes,
+    diskGB: Math.round(gib * 10) / 10,
+    vramGB: Math.ceil((gib * 1.1 + 0.5) * 10) / 10,
+  };
 }
 
 function getInstalledFileSet(): Set<string> {
@@ -108,6 +121,8 @@ function compareRecommendations(a: RecommendedModel, b: RecommendedModel, sort?:
   if (sort === "speed" && a.expectedTokensPerSec !== b.expectedTokensPerSec) {
     return (b.expectedTokensPerSec ?? -1) - (a.expectedTokensPerSec ?? -1);
   }
+  const fit = Number(b.status === "can-run") - Number(a.status === "can-run");
+  if (fit) return fit;
   if (b.score !== a.score) return b.score - a.score;
   if (b.paramsBillions !== a.paramsBillions) return b.paramsBillions - a.paramsBillions;
   if (a.memoryNeededGB !== b.memoryNeededGB) return b.memoryNeededGB - a.memoryNeededGB;
@@ -126,7 +141,8 @@ function pickBestQuant(
   let best: { quant: typeof quants[number]; result: ReturnType<typeof evaluateModelComplete>; score: number } | undefined;
   let fallback: typeof quants[number] | undefined;
   for (const quant of quants) {
-    if (filters.maxSize !== undefined && (entry.downloadGiB ?? quant.diskGB) > filters.maxSize) continue;
+    if (filters.quant && filters.quant !== quant.name) continue;
+    if (filters.maxSize !== undefined && (quant.bytes ?? quant.diskGB * 1024 ** 3) > filters.maxSize * 1024 ** 3) continue;
     const status = evaluateModel(quant.vramGB, hw);
     if (filters.fit && status !== "can-run") continue;
     if (status === "cannot-run" || status === "unknown") {
@@ -224,17 +240,10 @@ const searchIndex = catalogModels.filter(model => !isGenerationOnly(model)).map(
   const repo = repoFromUrl(model.url);
   const ggufRepo = model.ggufRepo?.toLowerCase() ?? "";
   const source = getRunaiSource(model);
-  let quants: AIModel["quants"];
-  const download = source?.kind === "ollama" ? source : source && model.ggufDownload;
-  if (download) {
-    // Score the actual download, even when the web calculator estimates other precisions.
-    const gib = download.bytes / 1024 ** 3;
-    const bits = download.quant === "Q8_0" ? 8 : 4;
-    quants = [{
-      name: download.quant, bits, quality: bits === 8 ? "excellent" : "good",
-      diskGB: Math.round(gib * 10) / 10,
-      vramGB: Math.ceil((gib * 1.1 + 0.5) * 10) / 10,
-    }];
+  let quants: Array<AIModel["quants"][number] & { bytes?: number }>;
+  const files = publishedFiles(model, source);
+  if (files.length) {
+    quants = files.map(file => measuredQuant(file.quant, file.bytes)).sort((a, b) => b.bits - a.bits);
   } else {
     quants = [...model.quants].sort((a, b) => b.bits - a.bits);
   }
@@ -243,7 +252,7 @@ const searchIndex = catalogModels.filter(model => !isGenerationOnly(model)).map(
     model, id, name, ollama, ollamaFamily, compactId, compactOllama, compactName, repo, ggufRepo,
     filename: id.endsWith(".gguf") ? id : `${id}.gguf`,
     current: !model.lineage || lineages.get(model.lineage) === model,
-    quants, source, downloadGiB: download ? download.bytes / 1024 ** 3 : undefined,
+    quants, source,
     evaluation: { activeParamsBillions: inferenceParamsBillions(model), memoryProfile: model.memoryProfile },
     quality: paramsQualityScore(model.paramsBillions),
     sizeBonus: Math.min(24, model.paramsBillions * 0.45),
@@ -257,6 +266,33 @@ const searchIndex = catalogModels.filter(model => !isGenerationOnly(model)).map(
 type CatalogEntry = typeof searchIndex[number];
 const currentCatalog = searchIndex.filter(entry => entry.current && entry.source);
 export const catalogTasks = [...new Set(searchIndex.filter(entry => entry.source).flatMap(entry => entry.model.useCase))].sort();
+
+// Evaluate each downloadable model once. Searching, sorting and scrolling stay
+// entirely in memory. An installed file takes precedence over catalog estimates.
+export function explorerCatalog(hw: CliHardwareInfo, installed: InstalledModelOption[]) {
+  const files = new Map(installed.map(file => [file.id, file]));
+  const names = new Set(installed.map(file => `${file.id}.gguf`));
+  const rows = [];
+  for (const entry of searchIndex) {
+    const file = files.get(entry.id);
+    if (!entry.source && !file) continue;
+    let candidate = entry;
+    if (file) {
+      const quant = (file.sourceFile ?? file.path).match(/(?:^|[-_.])(I?Q\d[\w_]*|B?F(?:16|32)|MXFP4)(?=[.-]|$)/i)?.[1];
+      candidate = { ...entry, quants: [measuredQuant(quant?.toUpperCase() ?? "GGUF", file.sizeBytes)] };
+    }
+    const match = pickBestQuant(candidate, hw, names, {}, true);
+    if (match) rows.push({ match, model: entry.model, current: entry.current, file });
+  }
+  return rows.sort((a, b) => compareRecommendations(a.match, b.match));
+}
+
+export function quantChoices(id: string, hw: CliHardwareInfo): RecommendedModel[] {
+  const entry = searchIndex.find(item => item.id === id);
+  if (!entry?.source) return [];
+  const installed = new Set<string>();
+  return entry.quants.flatMap(quant => pickBestQuant(entry, hw, installed, { quant: quant.name }, true) ?? []);
+}
 
 function scoreModelQuery(entry: CatalogEntry, q: ReturnType<typeof normalizeQuery>): {
   kind: CatalogMatchKind;

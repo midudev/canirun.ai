@@ -1,15 +1,22 @@
 // Network smoke test for maintainers. Only read the GGUF header, never the weights.
 import { getRunaiSource, models } from "@canirun/models";
 import { resolveCatalogDownload } from "../src/install";
+import { publishedFiles } from "../src/published-gguf";
 
 const queue = models.filter(getRunaiSource);
 const count = queue.length;
 let failures = 0;
 
 async function checkNext() {
-  for (let model; (model = queue.shift());) {
+  while (true) {
+    const model = queue.shift();
+    if (!model) return;
     try {
-      const file = await resolveCatalogDownload({ ...model, sourceUrl: model.url, quant: "Q4_K_M" });
+      const options = publishedFiles(model);
+      if (!options.length) throw new Error("Missing file metadata");
+      const [file] = await Promise.all(options.map(({ quant }) =>
+        resolveCatalogDownload({ ...model, sourceUrl: model.url, quant })));
+      if (!file) throw new Error("No matching GGUF");
       const response = await fetch(file.url, {
         headers: { Range: "bytes=0-7" },
         signal: AbortSignal.timeout(15000),

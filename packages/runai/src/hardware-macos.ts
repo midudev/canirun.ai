@@ -4,7 +4,7 @@ import type { CliHardwareInfo } from "./types";
 
 async function runAsync(command: string, args: string[]): Promise<string> {
   try {
-    const proc = Bun.spawn([command, ...args], { stdout: "pipe", stderr: "ignore" });
+    const proc = Bun.spawn([command, ...args], { stdout: "pipe", stderr: "ignore", timeout: 3000 });
     const output = await new Response(proc.stdout).text();
     const exitCode = await proc.exited;
     return exitCode === 0 ? output.trim() : "";
@@ -50,15 +50,18 @@ export function parseAppleGpuRegistry(registry: string) {
   return name && cores > 0 ? { name, cores, vendor: "Apple", vramGB: null } : null;
 }
 
-export async function detectMacHardware(): Promise<CliHardwareInfo> {
+export async function detectMacHardware(options: { rankingOnly?: boolean } = {}): Promise<CliHardwareInfo> {
   const cpuList = cpus();
   const cpuBrand = cpuList[0]?.model?.trim() || await runAsync("sysctl", ["-n", "machdep.cpu.brand_string"]) || null;
   const chip = parseAppleChip(cpuBrand ?? "");
   const isAppleSilicon = osArch() === "arm64" || chip !== null;
-  // IOKit exposes the actual GPU bin, which can differ between Macs with the same chip.
-  const registry = isAppleSilicon
+  // Ranking on Apple silicon needs the chip's bandwidth and unified memory.
+  // Only detailed diagnostics need IOKit's per-device GPU core count.
+  const integrated = options.rankingOnly && chip && cpuBrand
+    ? { name: cpuBrand, vendor: "Apple", cores: null, vramGB: null } : null;
+  const registry = integrated ?? (isAppleSilicon
     ? parseAppleGpuRegistry(await runAsync("ioreg", ["-r", "-c", "AGXAccelerator", "-d", "1"]))
-    : null;
+    : null);
   const gpu = registry ?? parseMacGpuProfile(await runAsync("system_profiler", ["SPDisplaysDataType"]));
   const totalRamGB = Math.round(totalmem() / (1024 ** 3) * 10) / 10;
   const cpuCores = cpuList.length || null;

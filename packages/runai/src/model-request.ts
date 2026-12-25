@@ -6,6 +6,7 @@ import { pullModel } from "./pull";
 import {
   findCatalogMatches,
   findModelByName,
+  quantChoices,
   recommendTopModels,
   searchCatalog,
 } from "./recommend";
@@ -143,18 +144,17 @@ export async function installRequestedModel(
   request: string,
   explicitName?: string,
   sha256?: string,
+  quant?: string,
 ): Promise<ModelRequestResult> {
   const value = request.trim();
   if (!value) throw new Error("A model name or GGUF URL is required.");
 
   if (isHttpUrl(value)) {
+    if (quant) throw new Error("--quant requires a catalog model ID.");
     const url = new URL(value);
     const isDirectGguf = url.pathname.toLowerCase().endsWith(".gguf")
       || url.pathname.includes("/resolve/");
     if (sha256 && !isDirectGguf && url.hostname === "huggingface.co") throw new Error("--sha256 requires a direct file URL.");
-    let path: string;
-    let sourceRepo: string | null = null;
-    let sourceFile: string | null = null;
 
     if (url.hostname === "huggingface.co" && !isDirectGguf) {
       const hardware = await detectHardware();
@@ -183,16 +183,15 @@ export async function installRequestedModel(
       return installed;
     }
 
-    path = await pullModel(value, explicitName, "download", sha256);
-    sourceFile = basename(path);
+    const path = await pullModel(value, explicitName, "download", sha256);
 
     const record: InstalledModelRecord = {
       id: normalizeModelId(explicitName || path),
       name: stripGguf(explicitName || basename(path)),
       path,
       sourceUrl: value,
-      sourceRepo,
-      sourceFile,
+      sourceRepo: null,
+      sourceFile: basename(path),
       installedAt: new Date().toISOString(),
     };
     upsertInstalledModel(record);
@@ -200,9 +199,20 @@ export async function installRequestedModel(
   }
 
   if (sha256) throw new Error("--sha256 requires a direct file URL.");
+  async function reuse(record: InstalledModelRecord): Promise<ModelRequestResult> {
+    if (quant) {
+      const { getModelInfo } = await import("./llamacpp");
+      const { quantization } = await getModelInfo(record.path);
+      if (quantization?.toUpperCase() !== quant.toUpperCase()) {
+        const current = quantization ?? "unknown quantization";
+        throw new Error(`${record.id} is already installed (${current}). Cannot use it as ${quant}. Remove it first to change files.`);
+      }
+    }
+    return { ...record, alreadyInstalled: true };
+  }
   const normalized = normalizeModelId(value);
   const byId = getInstalledModelById(normalized);
-  if (byId && isModelFilePresent(byId.path)) return { ...byId, alreadyInstalled: true };
+  if (byId && isModelFilePresent(byId.path)) return reuse(byId);
 
   const installed = await listInstalledModelOptions();
   const existing = installed.find((item) =>
@@ -211,13 +221,22 @@ export async function installRequestedModel(
   );
   if (existing) {
     const record = getInstalledModelById(existing.id);
-    if (record) return { ...record, alreadyInstalled: true };
+    if (record) return reuse(record);
   }
 
   const hardware = await detectHardware();
   const model = await resolveCatalogModel(value, hardware);
   const already = getInstalledModelById(model.id);
-  if (already && isModelFilePresent(already.path)) return { ...already, alreadyInstalled: true };
+  if (already && isModelFilePresent(already.path)) return reuse(already);
+  if (quant) {
+    const choices = quantChoices(model.id, hardware);
+    const selected = choices.find(item => item.quant.toUpperCase() === quant.toUpperCase());
+    if (!selected) {
+      const available = choices.map(item => item.quant).join(", ") || "none";
+      throw new Error(`Unknown quantization for ${model.id}. Available: ${available}.`);
+    }
+    return persistCatalogInstall(selected);
+  }
   return persistCatalogInstall(model);
 }
 

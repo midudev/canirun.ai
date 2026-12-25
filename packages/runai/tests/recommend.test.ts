@@ -5,6 +5,7 @@ import {
   findCatalogMatches,
   findModelByName,
   inferenceParamsBillions,
+  quantChoices,
   recommendTopModels,
   searchCatalog,
 } from "../src/recommend";
@@ -85,6 +86,13 @@ describe("recommendTopModels", () => {
     expect(list[0]?.memoryNeededGB).toBeGreaterThan(0);
   });
 
+  test("ranks comfortable fits ahead of tight ones by default", () => {
+    const list = recommendTopModels({ ...hw, totalUsableRAM: 36, ramGB: 36 }, Infinity);
+    const tight = list.findIndex(m => m.status === "tight");
+    expect(tight).toBeGreaterThan(0);
+    expect(list.slice(tight).some(m => m.status === "can-run")).toBe(false);
+  });
+
   test("resolves canonical and Ollama-style model names", () => {
     expect(findModelByName("qwen3-8b", hw)?.id).toBe("qwen3-8b");
     expect(findModelByName("qwen3:8b", hw)?.id).toBe("qwen3-8b");
@@ -99,10 +107,23 @@ describe("recommendTopModels", () => {
     expect(moeWithoutStructuredMetadata && inferenceParamsBillions(moeWithoutStructuredMetadata)).toBe(3);
     expect(dense && inferenceParamsBillions(dense)).toBe(8);
 
-    const recommendation = findModelByName("qwen3-30b-a3b", hw);
+    // The publisher's smallest complete file needs 19.6 GB. A 24 GB
+    // unified-memory machine reserves 6 GB for the OS.
+    expect(findModelByName("qwen3-30b-a3b", hw)).toMatchObject({
+      quant: "Q4_K_M", status: "cannot-run", expectedTokensPerSec: null,
+    });
+    const recommendation = findModelByName("qwen3-30b-a3b", { ...hw, totalUsableRAM: 36, ramGB: 36 });
     expect(recommendation?.activeParamsBillions).toBe(3.3);
     expect(recommendation?.memoryNeededGB).toBeGreaterThan(10);
     expect(recommendation?.expectedTokensPerSec).toBeGreaterThan(50);
+  });
+
+  test("ranks only publisher GGUFs, including explicit small quantizations", () => {
+    expect(quantChoices("qwen3-8b", hw).map(m => m.quant)).toEqual(["Q8_0", "Q6_K", "Q5_K_M", "Q4_K_M"]);
+    expect(quantChoices("qwen3-0.6b", hw)).toMatchObject([{ quant: "Q8_0", diskNeededGB: 0.6 }]);
+    expect(searchCatalog("qwen3-8b", hw, 1, { quant: "F16" })).toEqual([]);
+    expect(searchCatalog("qwen3-8b", hw, 1, { maxSize: 5 })).toMatchObject([{ quant: "Q4_K_M", diskNeededGB: 4.7 }]);
+    expect(quantChoices("nemotron-3.5-bolt-74b-a9b", hw)).toMatchObject([{ quant: "IQ2_XXS" }]);
   });
 
   test("skips superseded lineage members in recommendations", () => {

@@ -4,7 +4,7 @@ import { constants, createReadStream, createWriteStream, existsSync } from "node
 import { lstat, rename, stat, statfs, unlink } from "node:fs/promises";
 import { dirname } from "node:path";
 import { once } from "node:events";
-import { ensureModelDir, modelPathFromUrl } from "./model-store";
+import { ensureModelDir, modelPathFromId, modelPathFromUrl } from "./model-store";
 import { ANSI, paint, waveGradient } from "./terminal";
 import { formatEta, ProgressBlock } from "./progress";
 
@@ -64,6 +64,14 @@ async function assertEnoughDiskSpace(targetPath: string, remainingBytes: number)
     if (error instanceof Error && error.message.startsWith("Not enough disk space")) throw error;
     // Some filesystems/runtimes do not expose statfs. Downloading can still proceed.
   }
+}
+
+export async function reviewDiskSpace(id: string, total: number) {
+  const target = modelPathFromId(id);
+  const partial = await lstat(target + ".part").catch(() => undefined);
+  const saved = partial?.isFile() && partial.size <= total ? partial.size : 0;
+  await assertEnoughDiskSpace(target, total - saved);
+  return saved ? `${formatBytes(saved)} already on disk · ${formatBytes(total - saved)} remaining` : null;
 }
 
 async function sleep(ms: number): Promise<void> {
@@ -138,9 +146,6 @@ export async function pullModel(url: string, explicitName?: string, label = "dow
   let lastUpdate = 0;
   let lastPercentPrinted = -1;
   let spinnerTick = 0;
-  let lastSampleTime = Date.now();
-  let lastSampleBytes = downloaded;
-  let speedBps = 0;
   const progress = new ProgressBlock();
   let gradientPhase = 0;
   const spinnerFrames = ["◐", "◓", "◑", "◒"];
@@ -171,9 +176,9 @@ export async function pullModel(url: string, explicitName?: string, label = "dow
       }
       const contentLength = Number(response.headers.get("content-length") || "0");
       total = rangeTotal ?? (contentLength > 0 ? downloaded + contentLength : 0);
-      lastSampleTime = Date.now();
-      lastSampleBytes = downloaded;
-      speedBps = 0;
+      let lastSampleTime = Date.now();
+      let lastSampleBytes = downloaded;
+      let speedBps = 0;
       await assertEnoughDiskSpace(targetPath, total > 0 ? total - downloaded : 0);
 
       const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_NOFOLLOW

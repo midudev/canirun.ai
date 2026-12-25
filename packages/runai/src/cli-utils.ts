@@ -10,6 +10,7 @@ export interface InstalledModelOption {
   name: string;
   path: string;
   sizeBytes: number;
+  sourceFile?: string;
 }
 
 export interface PromptNavigationOptions {
@@ -98,7 +99,7 @@ export async function listInstalledModelOptions(): Promise<InstalledModelOption[
     }
     paths.add(resolve(record.path));
     ids.add(record.id);
-    options.push({ id: record.id, name: record.name, path: record.path, sizeBytes: stat.size });
+    options.push({ id: record.id, name: record.name, path: record.path, sizeBytes: stat.size, sourceFile: record.sourceFile ?? undefined });
   }
 
   // Also discover files copied into a directory that already has registered models.

@@ -49,6 +49,15 @@ async function detectHardwareFresh(): Promise<CliHardwareInfo> {
   };
 }
 
+// Never cache a partial Mac probe as the full diagnostics result.
+export async function rankingHardware(): Promise<CliHardwareInfo> {
+  if (platform() === "darwin" && process.arch === "arm64") {
+    const { detectMacHardware } = await import("./hardware-macos");
+    return detectMacHardware({ rankingOnly: true });
+  }
+  return detectHardware();
+}
+
 export async function detectHardware(
   options: { force?: boolean } = {},
 ): Promise<CliHardwareInfo> {

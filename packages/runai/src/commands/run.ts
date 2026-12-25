@@ -1,14 +1,20 @@
 import * as p from "@clack/prompts";
-import { getArgValue, positionalArgs } from "../cli-utils";
+import { parseArgs } from "node:util";
 import { installModelInteractively, installRequestedModel } from "../model-request";
 import { handleChat } from "./chat";
 
 export async function handleRun(args: string[]): Promise<void> {
-  const modelName = positionalArgs(args, ["--model", "--sha256"]).join(" ") || getArgValue(args, "--model");
+  const { values, positionals } = parseArgs({
+    args, allowPositionals: true, options: {
+      model: { type: "string", short: "m" }, sha256: { type: "string" }, quant: { type: "string" },
+    },
+  });
+  const modelName = positionals.join(" ") || values.model;
+  if (!modelName && (values.quant || values.sha256)) throw new Error("Specify a model ID or URL.");
 
   try {
     const installed = modelName
-      ? await installRequestedModel(modelName, undefined, getArgValue(args, "--sha256"))
+      ? await installRequestedModel(modelName, undefined, values.sha256, values.quant)
       : await installModelInteractively();
     if (!installed) {
       if (!modelName && !process.stdin.isTTY) {
@@ -17,13 +23,13 @@ export async function handleRun(args: string[]): Promise<void> {
       }
       return;
     }
-    p.log.success(`Ready: ${installed.name}`);
+    p.log.success(`${installed.alreadyInstalled ? "Already installed" : "Ready"}: ${installed.name}`);
     if (!installed.alreadyInstalled) {
       const { afterInstall } = await import("./model-actions");
       await afterInstall(installed.path);
       return;
     }
-    await handleChat(["--model", installed.path]);
+    if (process.stdin.isTTY && process.stdout.isTTY) await handleChat(["--model", installed.path]);
   } catch (error) {
     p.log.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;

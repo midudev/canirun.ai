@@ -1,6 +1,7 @@
 import { pullModel } from "./pull";
 import { getRunaiSource, models } from "@canirun/models";
 import { log } from "@clack/prompts";
+import { publishedFiles } from "./published-gguf";
 import type { RecommendedModel } from "./types";
 
 interface HuggingFaceModelApi {
@@ -76,7 +77,7 @@ function isMainModelGGUF(fileName: string): boolean {
 
 export function pickBestGGUFFile(files: string[], quantName: string): string | undefined {
   // The installer saves one file. Draft models, projectors and individual shards cannot stand alone.
-  const complete = files.filter(filename => !/mmproj|projector|(?:^|\/)dflash-|\d+-of-\d+\.gguf$/i.test(filename));
+  const complete = files.filter(filename => !/mmproj|projector|(?:^|[/-])(?:dflash|mtp|dspark)[/-]|\d+-of-\d+\.gguf$/i.test(filename));
   const preferred = complete.filter(isMainModelGGUF);
   let best: string | undefined;
   let bestScore = -1;
@@ -146,6 +147,7 @@ export async function resolveHfGGUFDownload(model: DownloadableModel): Promise<{
     if (metadata?.id?.toLowerCase() !== repo.toLowerCase() || !metadata?.sha?.match(/^[a-f0-9]{40}$/i)) return null;
     const files = (metadata.siblings ?? []).filter(f => /\.gguf$/i.test(f.rfilename)
       && /^[a-f0-9]{64}$/i.test(f.lfs?.sha256 ?? "")
+      && !/\p{Cc}/u.test(f.rfilename)
       && !f.rfilename.split("/").some(part => !part || part === "." || part === ".."));
     const file = pickBestGGUFFile(files.map(f => f.rfilename), model.quant);
     const info = files.find(f => f.rfilename === file);
@@ -169,10 +171,24 @@ export async function resolveHfGGUFDownload(model: DownloadableModel): Promise<{
 
 export async function resolveCatalogDownload(model: DownloadableModel) {
   // Explicit Hub URLs never inherit a registry pin from a matching filename.
-  const entry = model.ollamaId && models.find(item => item.id === model.id
+  const entry = models.find(item => item.id === model.id
     && item.ollamaId === model.ollamaId && item.url === model.sourceUrl);
   const source = entry ? getRunaiSource(entry) : null;
-  if (source?.kind !== "ollama") return resolveHfGGUFDownload(model);
+  if (!source || !entry) return resolveHfGGUFDownload(model);
+  const files = publishedFiles(entry, source);
+  const expected = files.find(file => file.quant === model.quant);
+  if (!expected) throw new Error(`No verified ${model.quant} download for ${model.id}.`);
+  if (source.kind === "huggingface") {
+    const resolved = await resolveHfGGUFDownload(model);
+    // Generic Hub searches can fall back to another quant. A catalog
+    // selection must never silently change precision or download size.
+    const labeled = resolved.file.toUpperCase().endsWith(`-${model.quant}.GGUF`);
+    const single = files.length === 1 && resolved.file === source.repo.split("/")[1]!.replace(/-GGUF$/, ".gguf");
+    if (resolved.repo !== source.repo || resolved.sizeBytes !== expected.bytes || (!labeled && !single)) {
+      throw new Error(`${model.id} ${model.quant} changed on the publisher's repository. Update runai or choose another file.`);
+    }
+    return resolved;
+  }
   return {
     url: source.url,
     repo: `Ollama library/${source.tag}`,
@@ -182,13 +198,17 @@ export async function resolveCatalogDownload(model: DownloadableModel) {
   };
 }
 
-export async function installCatalogModel(model: DownloadableModel, maxSizeGiB?: number): Promise<{
+export async function installCatalogModel(
+  model: DownloadableModel,
+  maxSizeGiB?: number,
+  download?: Awaited<ReturnType<typeof resolveCatalogDownload>>,
+): Promise<{
   path: string;
   sourceRepo: string;
   sourceFile: string;
   sourceUrl: string;
 }> {
-  const resolved = await resolveCatalogDownload(model);
+  const resolved = download ?? await resolveCatalogDownload(model);
   if (maxSizeGiB !== undefined && (!resolved.sizeBytes || resolved.sizeBytes > maxSizeGiB * 1024 ** 3)) {
     const size = resolved.sizeBytes ? formatDownloadSize(resolved.sizeBytes) : "unknown size";
     throw new Error(`Skipping ${model.id} (${size}). Cannot guarantee --max-size ${maxSizeGiB} GiB.`);

@@ -14,7 +14,8 @@ export interface LinuxGpuInfo {
 
 function run(command: string, args: string[]): string {
   try {
-    const result = Bun.spawnSync([command, ...args], { stdout: "pipe", stderr: "pipe" });
+    // A stalled GPU driver should not block the explorer indefinitely.
+    const result = Bun.spawnSync([command, ...args], { stdout: "pipe", stderr: "ignore", timeout: 2000 });
     if (result.exitCode !== 0) return "";
     return new TextDecoder().decode(result.stdout).trim();
   } catch {

@@ -1,4 +1,5 @@
 import type { CliHardwareInfo, RecommendedModel } from "./types";
+import { nativeMemoryBudgetGB } from "@canirun/compatibility";
 import { ANSI, paint, truncateAnsi } from "./terminal";
 
 function statusLabel(item: RecommendedModel): string {
@@ -34,10 +35,11 @@ export function catalogSearchOption(item: RecommendedModel) {
 }
 
 export function printHardware(hw: CliHardwareInfo): void {
+  const budget = nativeMemoryBudgetGB(hw);
   const summary = [
     paint(hw.deviceName || hw.cpuName || "Unknown device", ANSI.cyan),
     hw.computeBackend?.toUpperCase(),
-    hw.totalUsableRAM && `${hw.totalUsableRAM} GB usable`,
+    budget && `${Number(budget.toFixed(1))} GB model budget`,
     hw.memoryBandwidth && `${hw.memoryBandwidth} GB/s`,
   ].filter(Boolean);
   console.log(summary.join(" · "));
@@ -50,5 +52,8 @@ export function printRecommendations(list: RecommendedModel[]): void {
   }
   console.log(list.map(catalogOptionLabel).join("\n\n"));
   const first = list.find(m => m.status === "can-run") ?? list[0]!;
-  if (first.status !== "cannot-run") console.log(`\nTry: runai ${first.downloaded ? "chat" : "run"} ${first.id}`);
+  if (first.status !== "cannot-run") {
+    const action = first.downloaded ? `chat ${first.id}` : `run ${first.id} --quant ${first.quant}`;
+    console.log(`\nTry: runai ${action}`);
+  }
 }

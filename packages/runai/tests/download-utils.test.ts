@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, test, vi } from "bun:test";
+import { models } from "@canirun/models";
 import {
   clearHfResolutionCaches,
   getRepoFromModelUrl,
   pickBestGGUFFile,
+  resolveCatalogDownload,
   resolveHfGGUFDownload,
 } from "../src/install";
 import { parseContentRangeTotal } from "../src/pull";
@@ -47,7 +49,10 @@ describe("GGUF source resolution", () => {
   });
 
   test("never installs a projector or an individual shard as the model", () => {
-    const partials = ["mmproj-f16.gguf", "model-Q4_K_M-00001-of-00002.gguf"];
+    const partials = [
+      "mmproj-f16.gguf", "model-Q4_K_M-00001-of-00002.gguf", "mtp-Mellum-BF16.gguf",
+      "mtp/Mellum-MTP-Q4_K_M.gguf", "Bonsai-27B-dspark-Q4_1.gguf",
+    ];
     expect(pickBestGGUFFile(partials, "Q4_K_M")).toBeUndefined();
     expect(pickBestGGUFFile([...partials, "full-Q5.gguf"], "Q4_K_M")).toBe("full-Q5.gguf");
   });
@@ -89,6 +94,24 @@ describe("GGUF source resolution", () => {
     expect(first.url).toContain(`/resolve/${"a".repeat(40)}/`);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "HEAD")).toHaveLength(0);
+  });
+
+  test("never substitutes a different file for a selected catalog quantization", async () => {
+    const model = models.find(m => m.id === "qwen3-8b")!;
+    const request = { ...model, sourceUrl: model.url, quant: "Q4_K_M" };
+    const size = 5027783488;
+    for (const [file, bytes] of [["Q8_0", size], ["Q4_K_M", size * 2], ["Q4_K_M", size]] as const) {
+      clearHfResolutionCaches();
+      vi.stubGlobal("fetch", async () => Response.json({
+        id: model.ggufRepo, sha: "a".repeat(40),
+        siblings: [{ rfilename: `qwen3-8b-${file}.gguf`, size: bytes, lfs: { sha256: "b".repeat(64) } }],
+      }));
+      if (file === request.quant && bytes === size) {
+        expect((await resolveCatalogDownload(request)).sizeBytes).toBe(size);
+      } else {
+        await expect(resolveCatalogDownload(request)).rejects.toThrow("changed");
+      }
+    }
   });
 
   test("automatic installs only consider the original publisher and require a hash", async () => {

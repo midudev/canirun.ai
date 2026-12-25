@@ -1,6 +1,6 @@
 import * as p from "@clack/prompts";
 import { parseCatalogOptions } from "../catalog-options";
-import { detectHardware } from "../hardware";
+import { detectHardware, rankingHardware } from "../hardware";
 import { installCatalogModel } from "../install";
 import { upsertInstalledModel } from "../db";
 import { catalogOptionLabel, catalogSearchOption, printHardware, printRecommendations } from "../output";
@@ -70,14 +70,14 @@ async function promptInstallSelection(catalog: RecommendedModel[], limit: number
 
 export async function handleRecommend(
   args: string[],
-  options: PromptNavigationOptions = {},
+  options: PromptNavigationOptions & { summary?: boolean } = {},
 ): Promise<"completed" | "cancelled"> {
   const { filters, limit, dryRun, json, install } = parseCatalogOptions("recommend", args);
-  const hw = await detectHardware();
+  const hw = await (json ? detectHardware() : rankingHardware());
   const catalog = recommendTopModels(hw, Infinity, filters);
   const recommendations = catalog.slice(0, limit);
-  sendRecommendationTelemetry(hw, recommendations);
-  const interactive = process.stdin.isTTY && process.stdout.isTTY && !dryRun && !install && !json;
+  if (!options.summary) sendRecommendationTelemetry(hw, recommendations);
+  const interactive = !options.summary && process.stdin.isTTY && process.stdout.isTTY && !dryRun && !install && !json;
   if (!json) {
     if (interactive) p.intro("runai recommend");
     printHardware(hw);
