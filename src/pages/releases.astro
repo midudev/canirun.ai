@@ -1,0 +1,113 @@
+---
+import Layout from "@/layouts/Layout.astro"
+import NavHeader from "@/components/NavHeader.astro"
+import Footer from "@/components/Footer.astro"
+import Breadcrumbs from "@/components/Breadcrumbs.astro"
+import CompanyLogo from "@/components/CompanyLogo.astro"
+import CompanyLogoSprite from "@/components/CompanyLogoSprite.astro"
+import { getCompanyByProvider } from "@/data/companies"
+import { models } from "@/data/models"
+import { defaultQuantIndex } from "@/data/recommendations"
+
+const releases = models
+  .filter(model => model.releaseDate)
+  .sort((a, b) => b.releaseDate!.localeCompare(a.releaseDate!) || a.name.localeCompare(b.name))
+const byMonth = Map.groupBy(releases, model => model.releaseDate!)
+const months = [...byMonth.keys()]
+const years = [...new Set(months.map(month => month.slice(0, 4)))]
+const formatter = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" })
+const monthLabel = (month: string) => formatter.format(new Date(month + "-01"))
+const pageUrl = "https://canirun.ai/releases"
+const title = "Latest open AI model releases by month | CanIRun.ai"
+const description = "Explore open AI model releases by month. Compare memory estimates for local LLMs, coding, image and video models, then check what runs on your hardware."
+---
+
+<Layout title={title} description={description}>
+  <Fragment slot="head">
+    <script type="application/ld+json" set:html={JSON.stringify({
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Home", item: "https://canirun.ai" },
+            { "@type": "ListItem", position: 2, name: "Models", item: "https://canirun.ai/models" },
+            { "@type": "ListItem", position: 3, name: "Model releases", item: pageUrl },
+          ],
+        },
+        {
+          "@type": "CollectionPage", name: title, description, url: pageUrl,
+          mainEntity: {
+            "@type": "ItemList",
+            numberOfItems: releases.length,
+            itemListElement: releases.map((model, index) => ({
+              "@type": "ListItem", position: index + 1, name: model.name,
+              url: `https://canirun.ai/model/${model.id}`,
+            })),
+          },
+        },
+      ],
+    }).replaceAll("<", "\\u003c")} />
+  </Fragment>
+  <NavHeader />
+  <main class="mx-auto max-w-5xl px-4 pb-20 pt-10 sm:px-6">
+    <CompanyLogoSprite />
+    <header class="page-hero">
+      <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Models", href: "/models" }, { label: "Releases" }]} />
+      <p class="page-hero-kicker">{releases.length} releases through {monthLabel(months[0])}</p>
+      <h1 class="page-hero-title">Open AI model releases</h1>
+      <p class="page-hero-lede">Browse the catalog by release month. Memory estimates use each model’s default precision.</p>
+      <nav class="page-hero-links" aria-label="Jump to release year">
+        {years.map(year => <a class="nav-pill" href={`#${months.find(m => m.startsWith(year))}`}>{year}</a>)}
+      </nav>
+    </header>
+    {Array.from(byMonth, ([month, entries]) => (
+      <section id={month} class="mb-12 scroll-mt-6 sm:grid sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-6" aria-labelledby={`month-${month}`}>
+        <h2 id={`month-${month}`} class="mb-3 flex items-center justify-between gap-2 self-start font-pixel text-base text-primary sm:sticky sm:top-6 sm:mt-3 sm:flex-col sm:items-start">
+          <a href={`#${month}`} class="hover:text-accent"><time datetime={month}>{monthLabel(month)}</time></a>
+          <span class="font-mono text-xs text-muted">{entries.length} {entries.length === 1 ? "model" : "models"}</span>
+        </h2>
+        <ul class="divide-y divide-edge/50 rounded-xl border border-edge/70 bg-surface-card">
+          {entries.map(model => {
+            const company = getCompanyByProvider(model.provider)
+            const quant = model.quants[defaultQuantIndex(model)]
+            return (
+              <li>
+                <a href={`/model/${model.id}`} class="group flex items-center gap-3 px-3 py-3.5 hover:bg-surface-hover sm:px-5">
+                  {company && <CompanyLogo company={company} sprite class="size-8" />}
+                  <span class="min-w-0 flex-1">
+                    <span class="block wrap-anywhere text-sm font-medium text-primary group-hover:text-accent">{model.name}</span>
+                    <span class="mt-1 block text-xs text-muted">{model.provider} · {model.params} · {model.useCase.slice(0, 3).join(", ")}</span>
+                  </span>
+                  <span class="text-right font-mono text-xs text-secondary">
+                    {quant.vramGB.toFixed(1)} GB
+                    <span class="mt-1 block text-muted">{quant.name}</span>
+                  </span>
+                </a>
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+    ))}
+    <Footer />
+  </main>
+</Layout>
+
+<script>
+  document.addEventListener("astro:page-load", async () => {
+    if (location.pathname !== "/releases") return
+    const params = new URLSearchParams(location.search)
+    if (!params.has("device")) return
+    const main = document.querySelector("main")!
+    // Keep the static timeline independent of the hardware database unless
+    // the visitor arrived with an explicit hardware preview.
+    const { readHardwareParams, hardwareFromLink, hardwareParams, withQuery } = await import("@/lib/hardware-url")
+    const overrides = readHardwareParams(params)
+    if (!overrides || !main.isConnected) return
+    const profile = hardwareParams(hardwareFromLink(overrides, params), overrides.device)
+    for (const link of main.querySelectorAll<HTMLAnchorElement>('a[href^="/model/"], a[href="/models"]')) {
+      link.href = withQuery(link.pathname, profile)
+    }
+  })
+</script>

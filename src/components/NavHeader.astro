@@ -20,7 +20,8 @@ function isActive(href: string) {
   if (href === "/devices" && currentPath.startsWith("/device/")) return true
   if (
     href === "/models" &&
-    (currentPath.startsWith("/model/") ||
+    (currentPath === "/releases" ||
+      currentPath.startsWith("/model/") ||
       currentPath.startsWith("/models") ||
       currentPath.startsWith("/vram/"))
   )

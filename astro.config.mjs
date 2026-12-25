@@ -117,6 +117,7 @@ export default defineConfig({
         }
         if (
           normalizedUrl === 'https://canirun.ai/models' ||
+          normalizedUrl === 'https://canirun.ai/releases' ||
           normalizedUrl.includes('/models/') ||
           normalizedUrl.includes('/vram/')
         ) {
