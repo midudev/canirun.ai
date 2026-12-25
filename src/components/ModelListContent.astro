@@ -2,7 +2,6 @@
 import Footer from "@/components/Footer.astro"
 import {
   models,
-  getActiveParamsBillions,
   LICENSE_LIST,
   isCurrentInLineage,
 } from "@/data/models"
@@ -36,18 +35,17 @@ import { MODEL_CATEGORY_PAGES } from "@/lib/seo-pages"
 import CompanyLogoSprite from "@/components/CompanyLogoSprite.astro"
 import CarbonAd from "@/components/CarbonAd.astro"
 import VendorLogo from "@/components/VendorLogo.astro"
-import VendorLogoSprite from "@/components/VendorLogoSprite.astro"
 import {
   getCompanyByProvider,
   type CompanyLogoKey,
 } from "@/data/companies"
-import {
-  formatBenchmarkScore,
-  getAaBenchmark,
-} from "@/data/aa-benchmarks"
+import { companyCounts, defaultQuantIndex } from "@/data/recommendations"
+import { catalogAssets } from "@/lib/catalog-assets"
+import { recommendationCards } from "@/lib/recommendation-card"
+import type { DevicePreview } from "@/lib/device-preview"
+import type { RecCat } from "@/lib/recommendations"
+import { usesUnifiedMemory } from "@/lib/hardware"
 import { USE_CATEGORIES, matchesUseCategory } from "@/lib/use-categories"
-import { deviceKeyToSlug } from "@/lib/device-slugs"
-import { getDeviceListing } from "@/lib/devices"
 
 // Recommendation categories — the page recommends the best models per use case
 // for the detected device instead of dumping the whole catalog.
@@ -55,22 +53,22 @@ const REC_CATEGORIES = [
   { key: "text", title: "Can I run coding models?", subtitle: "Chat, code and reasoning", Icon: IconChat },
   { key: "image", title: "Can I run image models?", subtitle: "Generate images locally", Icon: IconVision },
   { key: "video", title: "Can I run video models?", subtitle: "Generate video locally", Icon: IconVideo },
-  { key: "small", title: "Can I run tiny models?", subtitle: "On-device, 4B and under", Icon: IconEdgeDevice },
-]
+  { key: "small", title: "Can I run tiny models?", subtitle: "On-device, 5B and under", Icon: IconEdgeDevice },
+] satisfies { key: RecCat; title: string; subtitle: string; Icon: typeof IconChat }[]
 const REC_SKELETON_ROWS = [0, 1, 2]
 
 interface Props {
-  deviceKey?: string
+  preview?: DevicePreview
   mode?: "recs" | "browse"
   useFilter?: string
 }
 
-const { deviceKey, mode = "recs", useFilter = "all" } = Astro.props
-const recsHref = deviceKey ? `/device/${deviceKeyToSlug(deviceKey)}` : "/"
-const lockedDevice = deviceKey
-  ? getDeviceListing(deviceKey)
-  : undefined
+const { preview, mode = "recs", useFilter = "all" } = Astro.props
+const lockedDevice = preview?.device
 const lockedDeviceName = lockedDevice?.name
+const initialHW = preview?.hardware
+const unified = initialHW && usesUnifiedMemory(initialHW)
+const recsHref = lockedDevice ? `/device/${lockedDevice.slug}` : "/"
 
 const hfStatsTyped = hfStats as Record<
   string,
@@ -94,47 +92,6 @@ const otherModels =
   mode === "browse"
     ? browseModels.filter((m) => !(m.featured && isCurrentInLineage(m, models)))
     : []
-
-// Cards open on Q4_K_M, wherever it sits: models with real GGUF sizes list
-// fewer quants, so it is not always the third one.
-const defaultQuantIndex = (model: (typeof models)[number]) =>
-  Math.max(0, model.quants.findIndex((q) => q.name === "Q4_K_M"))
-
-// Compact payload for recs mode (/ and /device/[id]) so we never ship 1.6 MB of hidden cards.
-const recPayload =
-  mode === "recs"
-    ? (() => {
-        const companyCounts: Record<string, number> = {}
-        for (const m of models) {
-          const slug = getCompanyByProvider(m.provider)?.slug
-          if (slug) companyCounts[slug] = (companyCounts[slug] || 0) + 1
-        }
-        const recModels = sortedModels
-          .filter((m) => isCurrentInLineage(m, models))
-          .map((m) => {
-            const q = m.quants[defaultQuantIndex(m)] || m.quants[0]
-            return {
-              id: m.id,
-              name: m.name,
-              uses: m.useCase,
-              params: m.paramsBillions,
-              activeParams: getActiveParamsBillions(m),
-              memoryProfile:
-                m.memoryProfile === "diffusion" ? "diffusion" : "autoregressive",
-              provider: m.provider,
-              release: m.releaseDate || "",
-              downloads: hfStatsTyped[m.id]?.downloads || 0,
-              featured: Boolean(m.featured),
-              vramGB: q.vramGB,
-              aaLabel: (() => {
-                const b = getAaBenchmark(m.id)
-                return b ? `${formatBenchmarkScore(b)} ${b.badge}` : ""
-              })(),
-            }
-          })
-        return { models: recModels, companyCounts }
-      })()
-    : null
 
 const browseCompanyLogos: CompanyLogoKey[] =
   mode === "browse"
@@ -170,22 +127,26 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
 <main
   id="results"
   class="page-shell mx-auto max-w-6xl px-4 pb-20 pt-10 sm:px-6"
-  data-device-key={deviceKey}
+  data-device-key={lockedDevice?.key}
+  data-preview-ram={preview?.example ? initialHW?.ramGB : undefined}
+  data-vendor-sprite={!lockedDevice ? catalogAssets.vendors.url : undefined}
+  data-company-sprite={mode === "recs" ? catalogAssets.companies.url : undefined}
   data-mode={mode}
   data-category-paths={JSON.stringify(Object.fromEntries(
     MODEL_CATEGORY_PAGES.map(({ filter, slug }) => [filter, `/models/${slug}`]),
   ))}
   data-use-filter={useFilter}
 >
-  {/* Locked pages include only their own and related devices’ logos. */}
-  {!lockedDevice && <VendorLogoSprite />}
   <!-- Page-specific header -->
   <slot name="header" />
 
   <!-- Hardware Panel — fixed slots so detection cannot grow/shrink the row -->
-  <section id="hw-panel" class="hw-card mb-8" aria-label="Detected hardware" aria-busy="true">
+  <section id="hw-panel" class="hw-card mb-8" aria-label={preview ? "Device specs" : "Detected hardware"} aria-busy={preview ? "false" : "true"}>
     <div class="hw-card-head">
       <span class="hw-card-title">{lockedDeviceName ? "Device specs" : "Your hardware"}</span>
+      {preview?.example && (
+        <span id="hw-example" class="font-mono text-xs text-muted">{preview.memory}</span>
+      )}
       {!lockedDeviceName && (
         <span id="hw-status" class="hw-card-status" data-state="detecting" aria-live="polite">
           <span id="hw-status-text">Detecting…</span>
@@ -235,7 +196,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
           }
         </span>
       </span>
-      <span id="hw-count" class="hw-spec text-muted hidden">
+      <span id="hw-count" class:list={["hw-spec text-muted", { hidden: !initialHW || unified }]}>
         <span
           data-tooltip="Identical GPUs. VRAM and the speed estimate scale with this count. Mixed cards are not combined."
           data-tooltip-pos="bottom"
@@ -249,7 +210,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
         <span class="hw-field">
           <span class="hw-value" data-hw-value="hw-count-select">×1</span>
           <svg class="hw-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-          <select id="hw-count-select" class="hw-editable-select hw-field-select" aria-label="GPU count">
+          <select id="hw-count-select" class="hw-editable-select hw-field-select" aria-label="GPU count" disabled>
             <option value="1">×1</option>
           </select>
         </span>
@@ -264,10 +225,10 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
           class="hw-spec-label"
         >
           <IconRam class="hw-spec-icon" />
-          <span id="hw-vram-label">VRAM</span>
+          <span id="hw-vram-label">{unified ? "Unified memory" : "VRAM"}</span>
         </span>
         <span class="hw-field">
-          <span class="hw-value" data-hw-value="hw-ram-select">—</span>
+          <span class="hw-value" data-hw-value="hw-ram-select">{initialHW?.ramGB ? <>{initialHW.ramGB}<span class="hw-unit">GB</span></> : "—"}</span>
           <svg class="hw-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
           <select id="hw-ram-select" class="hw-editable-select hw-field-select" aria-label="Memory" disabled>
             <option value="">—</option>
@@ -287,7 +248,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
           Bandwidth
         </span>
         <span class="hw-field">
-          <span class="hw-value" data-hw-value="hw-bw-select">—</span>
+          <span class="hw-value" data-hw-value="hw-bw-select">{initialHW?.memoryBandwidth ? <>~{initialHW.memoryBandwidth}<span class="hw-unit">GB/s</span></> : "—"}</span>
           <svg class="hw-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
           <select id="hw-bw-select" class="hw-editable-select hw-field-select" aria-label="Memory bandwidth" disabled>
             <option value="">—</option>
@@ -307,7 +268,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
           System RAM
         </span>
         <span class="hw-field">
-          <span class="hw-value" data-hw-value="hw-sysram-select">—</span>
+          <span class="hw-value" data-hw-value="hw-sysram-select">{!initialHW || initialHW.isMobile ? "—" : <>{unified ? initialHW.ramGB : "≥8"}<span class="hw-unit">GB</span></>}</span>
           <svg class="hw-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
           <select id="hw-sysram-select" class="hw-editable-select hw-field-select" aria-label="System RAM" disabled>
             <option value="">—</option>
@@ -326,7 +287,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
           <IconCpu class="hw-spec-icon" />
           GPU cores
         </span>
-        <span id="hw-gpu-cores-text" class="hw-spec-value">—</span>
+        <span id="hw-gpu-cores-text" class="hw-spec-value">{initialHW?.gpuCores ? initialHW.gpuCores.toLocaleString("en-US") : "—"}</span>
       </span>
     </div>
     <p
@@ -478,35 +439,46 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
     </nav>
   </div>
 
-  <!-- Recommendations — skeletons reserve the list height before detection -->
+  <!-- Device pages already know their picks. Only the home page needs detection. -->
   {mode === "recs" && (
   <>
-  <script type="application/json" id="rec-models-data" set:html={JSON.stringify(recPayload)} />
+  {!preview && (
+    <script type="application/json" id="rec-models-data" set:html={catalogAssets.recommendations.body.replaceAll("<", "\\u003c")} />
+  )}
   <section
     id="recommendations"
     class="mb-10"
-    aria-busy="true"
+    data-models-src={preview ? catalogAssets.recommendations.url : undefined}
+    data-company-counts={JSON.stringify(companyCounts)}
+    aria-busy={preview ? "false" : "true"}
   >
     <p class="rec-device-line mb-7 text-center text-sm text-secondary">
       Top open models for{" "}
-      <span id="rec-device-name" class="font-medium text-primary">your device</span>
+      <span id="rec-device-name" class="font-medium text-primary">{lockedDeviceName ?? "your device"}</span>
+      <span id="rec-example">{preview?.example ? ` (${preview.memory})` : ""}</span>
     </p>
-    <div class="grid gap-12">
+    <p id="rec-load-error" class="mb-4 hidden text-center text-sm text-maybe" role="status">
+      Could not refresh the estimates. The previous results are still shown.
+      <button type="button" class="underline">Retry</button>
+    </p>
+    <div class="grid min-w-0 grid-cols-1 gap-12">
       {
         REC_CATEGORIES.map((cat, index) => (
           <>
           <div class="rec-group" data-rec-group={cat.key}>
             <div class="rec-head">
-              <h3>
+              <h2>
                 <span class="rec-head-icon" aria-hidden="true">
                   <cat.Icon class="h-4 w-4" />
                 </span>
                 {cat.title}
-              </h3>
+              </h2>
               <p>{cat.subtitle}</p>
             </div>
             <div class="rec-list" data-rec-cards>
-              {REC_SKELETON_ROWS.map(() => (
+              {preview ? (
+                <Fragment set:html={recommendationCards(preview.picks[cat.key], catalogAssets.companies.url)} />
+              ) : REC_SKELETON_ROWS.map(() => (
                 <div class="rec-card rec-skel" aria-hidden="true">
                   <span class="rec-grade"><span class="rec-skel-bar rec-skel-grade" /></span>
                   <span class="rec-name"><span class="rec-skel-bar rec-skel-name" /></span>
@@ -719,9 +691,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
   import type {
     HardwareInfo,
     HardwareOverrides,
-    ModelStatus,
     Grade,
-    GradeInfo,
   } from "@/lib/hardware"
   import {
     fitSelectWidth,
@@ -733,7 +703,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
     CUSTOM_SELECT_VALUE,
   } from "@/lib/hardware-ui"
   import { gradeGroup, summarizeGrades } from "@/lib/model-grades"
-  import { enhanceDeviceSelect } from "@/lib/device-picker"
+  import { enhanceDeviceSelect, vendorMark } from "@/lib/device-picker"
   import { deviceKeyToSlug, slugToDeviceKey } from "@/lib/device-slugs"
   import { resolveHardwareVendor, VENDOR_LOGO_META } from "@/lib/devices"
   import {
@@ -741,88 +711,9 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
     matchesUseCategory,
     normalizeUseFilter,
   } from "@/lib/use-categories"
-  import {
-    getCompanyByProvider as resolveCompany,
-    getCompanyHref as resolveCompanyHref,
-  } from "@/data/companies"
-  import logoAi2 from "@/icons/companies/ai2.svg?url"
-  import logoDeepSeek from "@/icons/companies/deepseek.svg?url"
-  import logoGoogle from "@/icons/companies/google.svg?url"
-  import logoHuggingFace from "@/icons/companies/huggingface.svg?url"
-  import logoKimi from "@/icons/companies/kimi.svg?url"
-  import logoLiquid from "@/icons/companies/liquid.svg?url"
-  import logoLongCat from "@/icons/companies/longcat.svg?url"
-  import logoMeta from "@/icons/companies/meta.svg?url"
-  import logoBfl from "@/icons/companies/bfl.svg?url"
-  import logoLtx from "@/icons/companies/ltx.svg?url"
-  import logoMiniMax from "@/icons/companies/minimax.svg?url"
-  import logoMicrosoft from "@/icons/companies/microsoft.svg?url"
-  import logoMistral from "@/icons/companies/mistral.svg?url"
-  import logoNvidia from "@/icons/companies/nvidia.svg?url"
-  import logoOpenAI from "@/icons/companies/openai.svg?url"
-  import logoLiquidSvg from "@/icons/companies/liquid.svg?raw"
-  import logoOpenAISvg from "@/icons/companies/openai.svg?raw"
-  import logoZaiSvg from "@/icons/companies/zai.svg?raw"
-  import logoOrnith from "@/icons/companies/ornith.svg?url"
-  import logoQwen from "@/icons/companies/qwen.svg?url"
-  import logoTencent from "@/icons/companies/tencent.svg?url"
-  import logoZai from "@/icons/companies/zai.svg?url"
-  import logoInternScienceSvg from "@/icons/companies/internscience.svg?raw"
-
-  const GRADES: Record<Grade, GradeInfo> = {
-    S: { letter: "S", label: "Runs great", color: "var(--color-can-run)" },
-    A: { letter: "A", label: "Runs well", color: "var(--color-grade-a)" },
-    B: { letter: "B", label: "Decent", color: "var(--color-grade-b)" },
-    C: { letter: "C", label: "Tight fit", color: "var(--color-maybe)" },
-    D: { letter: "D", label: "Barely runs", color: "var(--color-grade-d)" },
-    F: { letter: "F", label: "Too heavy", color: "var(--color-cannot-run)" },
-    "?": { letter: "?", label: "Unknown", color: "var(--color-muted)" },
-  }
-
-  const COMPANY_LOGOS: Record<string, string> = {
-    ai2: logoAi2,
-    deepseek: logoDeepSeek,
-    google: logoGoogle,
-    huggingface: logoHuggingFace,
-    kimi: logoKimi,
-    liquid: logoLiquid,
-    longcat: logoLongCat,
-    meta: logoMeta,
-    bfl: logoBfl,
-    ltx: logoLtx,
-    minimax: logoMiniMax,
-    microsoft: logoMicrosoft,
-    mistral: logoMistral,
-    nvidia: logoNvidia,
-    openai: logoOpenAI,
-    ornith: logoOrnith,
-    qwen: logoQwen,
-    tencent: logoTencent,
-    zai: logoZai,
-  }
-
-  const COMPANY_LOGO_INLINE: Record<string, string> = {
-    liquid: logoLiquidSvg,
-    openai: logoOpenAISvg,
-    zai: logoZaiSvg,
-    internscience: logoInternScienceSvg,
-  }
-
-  function companyLogoMark(company: { logo?: string; name: string }): string {
-    const inline = company.logo ? COMPANY_LOGO_INLINE[company.logo] : ""
-    const url = company.logo ? COMPANY_LOGOS[company.logo] : ""
-    const initials =
-      company.name.match(/[A-Z]/g)?.slice(0, 2).join("") ||
-      company.name.slice(0, 2).toUpperCase()
-    if (inline) {
-      return inline.replace(
-        /<svg\b/,
-        '<svg aria-hidden="true" style="width:62%;height:62%"',
-      )
-    }
-    if (url) return `<img src="${url}" alt="" style="width:62%;height:62%" />`
-    return `<span class="font-pixel text-[8px] text-accent">${initials}</span>`
-  }
+  import { getCompanyByProvider as resolveCompany } from "@/data/companies"
+  import { GRADES, companyLogoMark, recommendationCards } from "@/lib/recommendation-card"
+  import { getRecommendations, REC_CAT_KEYS, type RecRawModel } from "@/lib/recommendations"
 
   const $ = <T extends Element = HTMLElement>(s: string) =>
     document.querySelector<T>(s)
@@ -1026,7 +917,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
     ]
       .filter(Boolean)
       .join(" ")
-    el.innerHTML = `<svg viewBox="${meta.viewBox}" class="${svgClass}" aria-hidden="true"><use href="#vl-${vendor}" /></svg>`
+    el.replaceChildren(vendorMark(vendor, svgClass, $("#results")?.dataset.vendorSprite ?? ""))
   }
 
   function updateHardwarePanel(hw: HardwareInfo) {
@@ -1313,6 +1204,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
 
     $("#hw-detect-hint-btn")?.addEventListener("click", openDevicePicker)
 
+    $("#rec-load-error button")?.addEventListener("click", buildRecommendations)
     // Recommendations are re-rendered with innerHTML, so delegate the CTA.
     $("#recommendations")?.addEventListener("click", (event) => {
       const trigger = (event.target as Element | null)?.closest("[data-pick-gpu]")
@@ -1328,6 +1220,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
     }
 
     function handleFieldChange() {
+      $("#hw-example")?.classList.add("hidden")
       const overrides = { ...activeOverrides() }
       const lockedKey = document.getElementById("results")?.dataset.deviceKey
       const memoryGB = readSelectNumber(ramSelect)
@@ -1612,7 +1505,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
 
   function updateAllCards(hw: HardwareInfo) {
     if (recMode === "recs") {
-      buildRecommendations()
+      void buildRecommendations()
       return
     }
     for (const { card } of catalog) {
@@ -1752,207 +1645,58 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
   }
 
   // ── Recommendations ────────────────────────────────────────
-  //
-  // Instead of listing every model, we surface the best picks per use case
-  // for the detected device. Ranking is quality-first (editorial pick order,
-  // model capability, recency, popularity) but gated by whether the model
-  // actually runs comfortably — so we never recommend something too heavy.
 
-  const REC_CAT_KEYS = ["text", "image", "video", "small"] as const
-  type RecCat = (typeof REC_CAT_KEYS)[number]
-
-  // Curated top-of-class open models per category (best first), refreshed from
-  // current mid-2026 recommendations. Only IDs present in the catalog are used.
-  const EDITORIAL: Record<RecCat, string[]> = {
-    text: [
-      "qwen3.6-35b-a3b", "qwen3.8-27b", "minimax-m3", "kimi-k3.1-pro", "kimi-k3", "agents-a1", "longcat-2.0",
-      "gemma4-26b-a4b-it", "gpt-oss-20b", "gemma4-31b-it", "mistral-small-4-119b", "hy3",
-      "glm-4.5-air", "qwen3-32b", "devstral-small-2-24b", "glm-5.4", "glm-5.3", "qwen3-coder-480b",
-      "deepseek-r1-14b", "phi-4-14b", "qwen3-14b", "qwen3-8b", "qwen3.5-9b",
-      "qwen2.5-coder-7b", "deepseek-r1-32b",
-    ],
-    image: [
-      "qwen-image-2.1", "flux2-dev", "minimax-h3-image", "krea-2-turbo", "ideogram-4", "qwen-image-2512",
-      "hunyuan-image-3-instruct", "z-image-turbo", "ernie-image-turbo", "flux2-klein-9b",
-      "glm-image", "longcat-image", "flux2-klein-4b", "hunyuan-image-3",
-    ],
-    video: [
-      "minimax-h3", "ltx-2.3", "wan2.2-t2v-a14b", "hunyuan-video-1.5",
-      "wan2.2-ti2v-5b", "wan2.1-t2v-1.3b",
-    ],
-    small: [
-      "gemma4-e2b-it", "ministral-3-3b", "qwen3.5-4b", "spark-x2.6-4b", "qwen3.5-2b", "smollm3-3b",
-      "phi-4-mini-reasoning", "lfm3-1.7b", "llama3.2-3b", "gemma3-1b",
-      "qwen3.5-0.8b", "llama3.2-1b",
-    ],
-  }
-
-  interface RecModel extends RecRawModel {
-    grade: Grade
-    status: ModelStatus
-    score: number
-    toks: number
-  }
-
-  interface RecRawModel {
-    id: string
-    name: string
-    uses: string[]
-    params: number
-    activeParams: number
-    memoryProfile: "autoregressive" | "diffusion"
-    provider: string
-    release: string
-    downloads: number
-    featured: boolean
-    vramGB: number
-    aaLabel: string
-  }
-
-  let recRawModels: RecRawModel[] = []
   let recCompanyCounts: Record<string, number> = {}
+  let recModels: RecRawModel[] | undefined
 
-  function loadRecData() {
-    const el = document.getElementById("rec-models-data")
-    if (!el?.textContent) {
-      recRawModels = []
-      recCompanyCounts = {}
-      return
-    }
-    try {
-      const parsed = JSON.parse(el.textContent)
-      recRawModels = parsed.models || []
-      recCompanyCounts = parsed.companyCounts || {}
-    } catch {
-      recRawModels = []
-      recCompanyCounts = {}
-    }
-  }
+  async function buildRecommendations() {
+    const section = $("#recommendations")
+    if (!currentHW || !section || section.dataset.loading) return
 
-  function collectRecModels(): RecModel[] {
-    return recRawModels.map((model) => {
-      const { status, toksPerSec, score, grade } = evaluateModelComplete(
-        model.vramGB,
-        currentHW,
-        model.params,
-        {
-          activeParamsBillions: model.activeParams,
-          memoryProfile: model.memoryProfile,
-        },
-      )
-      return { ...model, grade, status, score, toks: toksPerSec ?? 0 }
-    })
-  }
-
-  function monthsSince(release: string): number {
-    if (!release) return 48
-    const [y, m] = release.split("-").map(Number)
-    if (!y) return 48
-    const now = new Date()
-    return (now.getFullYear() - y) * 12 + (now.getMonth() + 1 - (m || 1))
-  }
-
-  function qualityScore(m: RecModel, cat: RecCat): number {
-    const idx = EDITORIAL[cat].indexOf(m.id)
-    const editorial = idx === -1 ? 0 : Math.max(6, 30 - idx * 3)
-    const params = Math.min(20, Math.log2(m.params + 1) * 3.2)
-    const recency = Math.max(0, 15 - monthsSince(m.release) * 0.4)
-    const pop = Math.max(0, Math.min(10, (Math.log10(m.downloads + 1) - 3) * 3))
-    const feat = m.featured ? 8 : 0
-    return editorial + params + recency + pop + feat
-  }
-
-  function recScore(
-    m: RecModel,
-    cat: RecCat,
-    usage: Record<string, number>,
-  ): number {
-    const fitFactor = m.status === "can-run" ? 1 : 0.6
-    const speedFactor =
-      m.toks >= 30 ? 1 : m.toks >= 15 ? 0.9 : m.toks >= 8 ? 0.78 : m.toks >= 4 ? 0.6 : 0.45
-    const reusePenalty = (usage[m.id] || 0) * 10
-    return qualityScore(m, cat) * fitFactor * speedFactor + m.score * 0.15 - reusePenalty
-  }
-
-  function tokClass(t: number): string {
-    if (t >= 60) return "text-can-run"
-    if (t >= 30) return "text-can-run/70"
-    if (t >= 15) return "text-maybe"
-    if (t >= 5) return "text-maybe/70"
-    return "text-cannot-run"
-  }
-
-  function recCardHTML(m: RecModel): string {
-    const gi = GRADES[m.grade] || GRADES["?"]
-    const toksLabel = m.toks > 0 ? `~${m.toks} tok/s` : "slow"
-    const company = resolveCompany(m.provider)
-    const companyHref = resolveCompanyHref(m.provider)
-    const companyLogoHTML =
-      company
-        ? `<span ${companyHref ? `data-company-link="${companyHref}"` : ""} data-company-preview="${m.provider}" class="rec-logo">${companyLogoMark(company)}</span>`
-        : ""
-    const vram = `${m.vramGB.toFixed(1)} GB`
-    const aa = m.aaLabel || ""
-    return `<a href="/model/${m.id}" class="rec-card">
-      <span class="rec-grade" style="color:${gi.color}">${gi.letter}</span>
-      <span class="rec-name">${companyLogoHTML}<span class="rec-name-text">${m.name}</span></span>
-      <span class="rec-provider"><span ${companyHref ? `data-company-link="${companyHref}"` : ""}>${m.provider}</span></span>
-      <span class="rec-params">${m.params}B</span>
-      <span class="rec-vram">${vram}</span>
-      <span class="rec-aa">${aa}</span>
-      <span
-        class="rec-speed ${tokClass(m.toks)}"
-        ${m.toks > 0 ? `data-tok-speed data-tok="${m.toks}" tabindex="0" aria-label="${toksLabel}. Hover or focus to preview the perceived generation speed"` : ""}
-      >${toksLabel}</span>
-    </a>`
-  }
-
-  function buildRecommendations() {
-    // Keep SSR skeletons in place until hardware is known — hiding groups
-    // here would collapse the page and cause a layout jump.
-    if (!currentHW) return
-
-    const cards = collectRecModels()
-    const usage: Record<string, number> = {}
-
-    for (const key of REC_CAT_KEYS) {
-      const pool = cards.filter((m) => {
-        if (m.status !== "can-run" && m.status !== "tight") return false
-        return matchesUseCategory(m.uses, m.params, key)
-      })
-      const picks = pool
-        .map((model) => ({ model, rank: recScore(model, key, usage) }))
-        .sort((a, b) => b.rank - a.rank)
-        .slice(0, 3)
-        .map(({ model }) => model)
-
-      const group = $(`[data-rec-group="${key}"]`)
-      const container = group?.querySelector<HTMLElement>("[data-rec-cards]")
-      if (!group || !container) continue
-
-      group.classList.remove("hidden")
-      if (picks.length === 0) {
-        const unknownGpu = detectedHW.gpuSanitized
-          && !isDevicePage()
-          && !activeOverrides().device
-        const estimated = unknownGpu && detectedHW.gpuEstimated
-        container.innerHTML = estimated
-          ? `<p class="rec-none">No models fit these estimated specs. <button type="button" data-pick-gpu class="text-accent underline decoration-edge underline-offset-2 hover:text-primary">Select your GPU</button> for exact results.</p>`
-          : unknownGpu
-            ? `<p class="rec-none">We couldn't identify your GPU. <button type="button" data-pick-gpu class="text-accent underline decoration-edge underline-offset-2 hover:text-primary">Select it above</button> to see what fits.</p>`
-            : `<p class="rec-none">No models fit this device</p>`
-        continue
+    // Device pages need the catalog only after an edit. Coalesce changes while
+    // it loads, score the latest hardware, and ignore an Astro navigation.
+    if (!recModels) {
+      section.dataset.loading = "true"
+      section.setAttribute("aria-busy", "true")
+      try {
+        const src = section.dataset.modelsSrc
+        if (!src) throw new Error("Missing recommendation catalog")
+        const response = await fetch(src)
+        if (!response.ok) throw new Error("Recommendation catalog unavailable")
+        const models = await response.json()
+        if (!section.isConnected) return
+        if (!Array.isArray(models) || !models.length) throw new Error("Invalid recommendation catalog")
+        recModels = models
+      } catch {
+        section.querySelector("#rec-load-error")?.classList.remove("hidden")
+        return
+      } finally {
+        delete section.dataset.loading
+        section.setAttribute("aria-busy", "false")
       }
-      container.innerHTML = picks.map(recCardHTML).join("")
-      picks.forEach((p) => {
-        usage[p.id] = (usage[p.id] || 0) + 1
-      })
     }
 
-    $("#recommendations")?.setAttribute("aria-busy", "false")
+    $("#rec-load-error")?.classList.add("hidden")
+    $("#rec-example")?.classList.add("hidden")
+    const groups = getRecommendations(recModels, currentHW)
+    const sprite = $("#results")?.dataset.companySprite ?? ""
+    const unknownGpu = detectedHW.gpuSanitized && !isDevicePage() && !activeOverrides().device
+    for (const key of REC_CAT_KEYS) {
+      const container = $(`[data-rec-group="${key}"] [data-rec-cards]`)
+      if (!container) continue
+      const picks = groups[key]
+      if (!picks.length && unknownGpu) {
+        container.innerHTML = detectedHW.gpuEstimated
+          ? `<p class="rec-none">No models fit these estimated specs. <button type="button" data-pick-gpu class="text-accent underline decoration-edge underline-offset-2 hover:text-primary">Select your GPU</button> for exact results.</p>`
+          : `<p class="rec-none">We couldn't identify your GPU. <button type="button" data-pick-gpu class="text-accent underline decoration-edge underline-offset-2 hover:text-primary">Select it above</button> to see what fits.</p>`
+      } else {
+        container.innerHTML = recommendationCards(picks, sprite)
+      }
+    }
+    section.setAttribute("aria-busy", "false")
 
     const nameEl = $("#rec-device-name")
-    if (nameEl && currentHW) {
+    if (nameEl && !isDevicePage()) {
       // Follow the device chosen in the hardware panel so the header matches
       // any manual override; fall back to the auto-detected name.
       const sel = $<HTMLSelectElement>("#hw-device-select")
@@ -2275,7 +2019,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
         countEl.textContent = `${count} ${count === 1 ? "model" : "models"}`
       if (description) description.textContent = company.description
       if (logo) {
-        logo.innerHTML = companyLogoMark(company)
+        logo.innerHTML = companyLogoMark(company, $("#results")?.dataset.companySprite ?? "")
       }
 
       popup.classList.add("visible")
@@ -2331,15 +2075,34 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
   async function init(main: HTMLElement) {
     if (!main.isConnected) return
     const key = main.dataset.deviceKey
-    pageOverrides = key ? previewOverrides(key) : null
-    // Mobile GPU entries can omit RAM and still need the browser's estimate.
-    const hardware = pageOverrides?.ramGB && !pageOverrides.isMobile
-      ? catalogHardware(pageOverrides)
-      : await getBrowserHardware()
+    const overrides = key ? previewOverrides(key) : null
+    // A mobile family may omit RAM. Keep the labeled example when the visitor
+    // is on a desktop or the browser cannot determine the phone's memory.
+    let hardware: HardwareInfo
+    let needsScoring = !overrides
+    if (!overrides) {
+      hardware = await getBrowserHardware()
+    } else if (overrides.isMobile && !overrides.ramGB) {
+      const phone = await getBrowserHardware().catch(() => null)
+      if (!main.isConnected) return
+      if (phone?.isMobile && phone.ramGB) {
+        overrides.ramGB = phone.ramGB
+        hardware = phone
+        needsScoring = true
+        $("#hw-example")?.classList.add("hidden")
+      } else {
+        overrides.ramGB = Number(main.dataset.previewRam)
+        hardware = catalogHardware(overrides)
+      }
+    } else {
+      hardware = catalogHardware(overrides)
+    }
     if (!main.isConnected) return
+    pageOverrides = overrides
     detectedHW = hardware
-    currentHW = applyOverrides(detectedHW, pageOverrides ?? undefined)
+    currentHW = applyOverrides(detectedHW, overrides ?? undefined)
     updateHardwarePanel(currentHW)
+    if (!needsScoring) return
     // Yield to the main thread so the hardware bar paints before card/rec scoring.
     await new Promise<void>((resolve) => setTimeout(resolve, 0))
     if (main.isConnected) updateAllCards(currentHW)
@@ -2896,11 +2659,10 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
       }
     }
 
-    if (recMode === "recs") {
-      loadRecData()
-    } else {
-      recRawModels = []
-      recCompanyCounts = {}
+    const inline = $("#rec-models-data")?.textContent
+    recModels = inline ? JSON.parse(inline) : undefined
+    recCompanyCounts = JSON.parse($("#recommendations")?.dataset.companyCounts || "{}")
+    if (recMode === "browse") {
       catalog = indexCards()
       readFiltersFromURL()
       if (pageUse && pageUse !== "all") {
@@ -3080,6 +2842,12 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
 
   #hw-gpu {
     grid-column: 1 / -1;
+  }
+
+  #hw-gpu-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.3;
   }
 
   .hw-spec {
@@ -3262,6 +3030,24 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
     padding-right: 6px;
   }
 
+  @container hw-card (width < 22rem) {
+    .hw-spec {
+      padding-inline: 0.75rem;
+    }
+
+    .hw-field {
+      gap: 0.15rem;
+    }
+
+    .hw-value {
+      font-size: 0.9375rem;
+    }
+
+    .hw-spec-label {
+      white-space: normal;
+    }
+  }
+
   /* Wide card: one row, hairline dividers between visible slots */
   @container hw-card (min-width: 46rem) {
     .hw-spec-panel {
@@ -3328,7 +3114,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
     border-bottom: 1px solid var(--color-edge);
   }
 
-  .rec-head h3 {
+  .rec-head h2 {
     display: flex;
     align-items: center;
     gap: 0.55rem;
@@ -3420,6 +3206,12 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
     font-family: var(--font-mono);
     font-size: 12px;
     color: var(--color-muted);
+  }
+
+  /* Only auto-detection needs to reserve three rows while it runs. */
+  [data-device-key] .rec-list,
+  [data-device-key] .rec-list :global(.rec-none) {
+    min-height: var(--rec-row);
   }
 
   .rec-list :global(.rec-card:last-child) {
@@ -3527,16 +3319,35 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
     .rec-list :global(.rec-aa) {
       display: none;
     }
+
+    .rec-list :global(.rec-name-text) {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
   }
 
   @media (max-width: 519px) {
     .rec-list :global(.rec-card) {
-      grid-template-columns: 1.5rem minmax(0, 1fr) auto;
-      column-gap: 0.75rem;
-      padding-block: 0.85rem;
+      grid-template-columns: 1rem minmax(0, 1fr) auto;
+      column-gap: 0.5rem;
+      padding-block: 0.6rem;
+    }
+
+    .rec-list :global(.rec-grade),
+    .rec-list :global(.rec-name) {
+      grid-row: span 2;
     }
 
     .rec-list :global(.rec-vram) {
+      justify-self: end;
+      color: var(--color-secondary);
+    }
+
+    .rec-list :global(.rec-card:not(:has([data-tok-speed])) .rec-vram) {
+      grid-row: span 2;
+    }
+
+    .rec-list :global(.rec-speed:not([data-tok-speed])) {
       display: none;
     }
   }

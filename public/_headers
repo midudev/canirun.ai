@@ -7,3 +7,7 @@
 
 /api/*
   X-Robots-Tag: noindex, nofollow
+
+/catalog/*
+  Cache-Control: public, max-age=31536000, immutable
+  X-Robots-Tag: noindex

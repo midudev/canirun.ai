@@ -111,23 +111,23 @@ export default defineConfig({
           item.url.length > 'https://canirun.ai/'.length && item.url.endsWith('/')
             ? item.url.slice(0, -1)
             : item.url;
-        const lastmod = new Date().toISOString();
+        // Omit lastmod until we have reliable per-page content timestamps.
         if (normalizedUrl === 'https://canirun.ai/') {
-          return { ...item, url: normalizedUrl, lastmod, priority: 1.0, changefreq: 'daily' };
+          return { ...item, url: normalizedUrl, priority: 1.0, changefreq: 'daily' };
         }
         if (
           normalizedUrl === 'https://canirun.ai/models' ||
           normalizedUrl.includes('/models/') ||
           normalizedUrl.includes('/vram/')
         ) {
-          return { ...item, url: normalizedUrl, lastmod, priority: 0.9, changefreq: 'weekly' };
+          return { ...item, url: normalizedUrl, priority: 0.9, changefreq: 'weekly' };
         }
         if (
           normalizedUrl === 'https://canirun.ai/devices' ||
           normalizedUrl.includes('/device/') ||
           normalizedUrl.includes('/company/')
         ) {
-          return { ...item, url: normalizedUrl, lastmod, priority: 0.8, changefreq: 'weekly' };
+          return { ...item, url: normalizedUrl, priority: 0.8, changefreq: 'weekly' };
         }
         if (
           normalizedUrl.includes('/model/') ||
@@ -136,16 +136,16 @@ export default defineConfig({
           normalizedUrl === 'https://canirun.ai/playground' ||
           normalizedUrl === 'https://canirun.ai/runai'
         ) {
-          return { ...item, url: normalizedUrl, lastmod, priority: 0.7, changefreq: 'weekly' };
+          return { ...item, url: normalizedUrl, priority: 0.7, changefreq: 'weekly' };
         }
         if (
           normalizedUrl === 'https://canirun.ai/docs' ||
           normalizedUrl === 'https://canirun.ai/why' ||
           normalizedUrl.includes('/license/')
         ) {
-          return { ...item, url: normalizedUrl, lastmod, priority: 0.6, changefreq: 'monthly' };
+          return { ...item, url: normalizedUrl, priority: 0.6, changefreq: 'monthly' };
         }
-        return { ...item, url: normalizedUrl, lastmod, priority: 0.3, changefreq: 'monthly' };
+        return { ...item, url: normalizedUrl, priority: 0.3, changefreq: 'monthly' };
       },
     }),
   ],

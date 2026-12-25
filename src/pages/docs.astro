@@ -4,6 +4,7 @@ import NavHeader from "@/components/NavHeader.astro";
 import Footer from "@/components/Footer.astro";
 import CarbonAd from "@/components/CarbonAd.astro";
 import Breadcrumbs from "@/components/Breadcrumbs.astro";
+import { ALL_LICENSES } from "@/data/licenses";
 
 const pageUrl = "https://canirun.ai/docs";
 const title = "Local AI docs: VRAM, quantization & GGUF | CanIRun.ai";
@@ -354,6 +355,22 @@ const description = "What VRAM, quantization, MoE and GGUF mean when you run ope
             <text x="95" y="152" fill="#56565f" font-family="var(--font-mono)" font-size="7">Higher bandwidth = faster tok/s at same model size</text>
           </svg>
         </div>
+      </section>
+      <section id="licenses">
+        <h2 class="mb-2 font-pixel text-base text-primary">Model licenses</h2>
+        <p class="text-base leading-relaxed text-secondary">
+          Check the license for a model before using it commercially, modifying it or sharing its weights.
+          Each summary links to the full terms.
+        </p>
+        <ul class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {ALL_LICENSES.map((license) => (
+            <li>
+              <a class="text-sm text-accent underline decoration-accent/30 underline-offset-2 hover:decoration-accent" href={`/license/${license.id}`}>
+                {license.name}
+              </a>
+            </li>
+          ))}
+        </ul>
       </section>
     </div>
 

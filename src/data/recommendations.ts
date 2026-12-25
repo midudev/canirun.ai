@@ -1,0 +1,42 @@
+import { getActiveParamsBillions, getLineageCurrent, models, type AIModel } from "./models"
+import { getCompanyByProvider } from "./companies"
+import { formatBenchmarkScore, getAaBenchmark } from "./aa-benchmarks"
+import hfStats from "./hf-stats.json"
+import type { RecRawModel } from "@/lib/recommendations"
+
+// Keep the full catalog, download counts and benchmark tables on the build side.
+const current = getLineageCurrent(models)
+const stats: Record<string, { downloads: number }> = hfStats
+
+export function defaultQuantIndex(model: AIModel) {
+  return Math.max(0, model.quants.findIndex((q) => q.name === "Q4_K_M"))
+}
+
+export const companyCounts: Record<string, number> = {}
+for (const model of models) {
+  const slug = getCompanyByProvider(model.provider)?.slug
+  if (slug) companyCounts[slug] = (companyCounts[slug] || 0) + 1
+}
+
+export const recommendationModels: RecRawModel[] = models
+  .filter((m) => !m.lineage || current.get(m.lineage)?.id === m.id)
+  .sort((a, b) => a.paramsBillions - b.paramsBillions)
+  .map((m) => {
+    const quant = m.quants[defaultQuantIndex(m)]
+    const benchmark = getAaBenchmark(m.id)
+    return {
+      id: m.id,
+      name: m.name,
+      uses: m.useCase,
+      params: m.paramsBillions,
+      activeParams: getActiveParamsBillions(m),
+      memoryProfile: m.memoryProfile ?? "autoregressive",
+      provider: m.provider,
+      release: m.releaseDate ?? "",
+      downloads: stats[m.id]?.downloads ?? 0,
+      featured: Boolean(m.featured),
+      vramGB: quant.vramGB,
+      quant: quant.name,
+      aaLabel: benchmark ? `${formatBenchmarkScore(benchmark)} ${benchmark.badge}` : "",
+    }
+  })

@@ -6,61 +6,53 @@ import VendorLogoSprite from "@/components/VendorLogoSprite.astro";
 import VendorLogo from "@/components/VendorLogo.astro";
 import Breadcrumbs from "@/components/Breadcrumbs.astro";
 import SeoFaq from "@/components/SeoFaq.astro";
-import { formatMemory, getDeviceListing, getDeviceListings } from "@/lib/devices";
-import { getAllDeviceSlugs } from "@/lib/device-slugs";
+import { formatMemory, getDeviceListings, type DeviceListing } from "@/lib/devices";
+import { getDeviceFaqs, getDevicePreview } from "@/lib/device-preview";
 import { VRAM_PAGES } from "@/lib/seo-pages";
 
 export function getStaticPaths() {
-  return getAllDeviceSlugs().map((d) => ({
-    params: { id: d.slug },
-    props: { deviceKey: d.key, deviceName: d.name },
+  const devices = getDeviceListings();
+  return devices.map((device) => ({
+    params: { id: device.slug },
+    props: { device, devices },
   }));
 }
 
-const { deviceKey, deviceName } = Astro.props;
-const device = getDeviceListing(deviceKey);
-const pageUrl = `https://canirun.ai/device/${Astro.params.id}`;
-const memoryLabel = device ? formatMemory(device) : null;
-const matchingVramPage = device?.memoryGB
-  ? VRAM_PAGES.reduce((closest, candidate) =>
-      Math.abs(candidate.gb - device.memoryGB!) < Math.abs(closest.gb - device.memoryGB!)
-        ? candidate
-        : closest,
-    )
+interface Props {
+  device: DeviceListing;
+  devices: DeviceListing[];
+}
+
+const { device, devices } = Astro.props;
+const deviceName = device.name;
+const preview = getDevicePreview(device);
+const pageUrl = `https://canirun.ai/device/${device.slug}`;
+const memoryLabel = preview.memory;
+const configuration = memoryLabel && !deviceName.includes(`${device.memoryGB} GB`)
+  ? `${deviceName} (${memoryLabel})`
+  : deviceName;
+const matchingVramPage = device.memoryKind === "vram"
+  ? VRAM_PAGES.find((page) => page.gb === device.memoryGB)
   : undefined;
-
-const relatedDevices = device
-  ? getDeviceListings()
-      .filter((item) => item.category === device.category && item.slug !== device.slug)
-      .slice(0, 6)
-  : [];
-
-const deviceFaqs = [
-  {
-    question: `Can ${deviceName} run local AI models?`,
-    answer: memoryLabel
-      ? `Yes. With ${memoryLabel}${device?.bandwidth ? ` and ${device.bandwidth} GB/s of memory bandwidth` : ""}, ${deviceName} can run open-weight LLMs and local AI models that fit within its memory budget. Models above are graded from S to F based on estimated speed and memory headroom.`
-      : `Yes. ${deviceName} can run open-weight AI models that fit within its available memory. Models on this page are graded from S to F based on estimated token speed and memory headroom.`,
-  },
-  {
-    question: `What size LLM fits on ${deviceName}?`,
-    answer:
-      device?.memoryGB && device.memoryGB >= 24
-        ? `With ${memoryLabel}, ${deviceName} comfortably handles 14B–30B+ dense models at Q4_K_M quantization, mid-size mixture-of-experts, and local image generation.`
-        : device?.memoryGB && device.memoryGB >= 12
-          ? `With ${memoryLabel}, ${deviceName} comfortably runs 7B–14B models at Q4_K_M and compact image models, leaving room for context.`
-          : `Smaller 1B–9B models at Q4_K_M quantization are the best fit for ${deviceName}, keeping inference responsive without spilling heavily into system RAM.`,
-  },
-  {
-    question: `How do I run a recommended model on ${deviceName}?`,
-    answer: `Open an S, A, or B graded model and check which runtimes are available. CanIRun.ai recommends a quantization that matches ${deviceName}'s memory.`,
-  },
-];
+const distance = (item: DeviceListing) => Math.abs((item.memoryGB ?? 0) - (device.memoryGB ?? 0));
+const relatedDevices = devices
+  .filter((item) => item.category === device.category && item.slug !== device.slug)
+  .sort((a, b) => distance(a) - distance(b)
+    || Math.abs(a.bandwidth - device.bandwidth) - Math.abs(b.bandwidth - device.bandwidth))
+  .slice(0, 6);
+const compareParams = new URLSearchParams({ a: device.key });
+const alternative = relatedDevices.find((item) => item.memoryGB);
+if (alternative) compareParams.set("b", alternative.key);
+const deviceFaqs = getDeviceFaqs(preview);
+const recommended = [...new Set(Object.values(preview.picks).flat())];
+const description = preview.picks.text.length
+  ? `Check ${preview.picks.text[0].name} and other local AI models on ${configuration}. Compare memory use, speed estimates and grades.`
+  : `Check local AI model requirements and memory limits for ${configuration}.`;
 ---
 
 <Layout
   title={`Best local AI models for ${deviceName} | CanIRun.ai`}
-  description={`Which open LLMs, coding, image and video models can ${deviceName}${memoryLabel ? ` (${memoryLabel})` : ""} run locally? VRAM, speed estimates and compatibility grades.`}
+  description={description}
 >
   <Fragment slot="head">
     <script type="application/ld+json" set:html={JSON.stringify({
@@ -79,7 +71,18 @@ const deviceFaqs = [
           "@id": `${pageUrl}#page`,
           name: `Local AI models for ${deviceName}`,
           url: pageUrl,
-          description: `Open LLMs, coding, image and video models graded for ${deviceName}.`,
+          description,
+          mainEntity: {
+            "@type": "ItemList",
+            name: `Local models for ${configuration}`,
+            numberOfItems: recommended.length,
+            itemListElement: recommended.map((model, index) => ({
+              "@type": "ListItem",
+              position: index + 1,
+              name: model.name,
+              url: `https://canirun.ai/model/${model.id}`,
+            })),
+          },
           isPartOf: { "@type": "WebSite", "@id": "https://canirun.ai/#website", name: "CanIRun.ai", url: "https://canirun.ai" },
         },
         {
@@ -94,11 +97,9 @@ const deviceFaqs = [
     })}></script>
   </Fragment>
   <NavHeader />
-  <ModelListContent deviceKey={deviceKey}>
+  <ModelListContent {preview}>
     <header slot="header" class="page-hero">
-      {device && (
-        <VendorLogoSprite vendors={[device.vendor, ...relatedDevices.map((item) => item.vendor)]} />
-      )}
+      <VendorLogoSprite vendors={[device.vendor, ...relatedDevices.map((item) => item.vendor)]} />
       <div class="mb-2 flex justify-center">
         <Breadcrumbs
           items={[
@@ -108,45 +109,43 @@ const deviceFaqs = [
           ]}
         />
       </div>
-      {
-        device && (
-          <div class="mb-5 flex justify-center">
-            <VendorLogo
-              vendor={device.vendor}
-              class="size-16 rounded-2xl"
-              sprite
-              decorative={false}
-            />
-          </div>
-        )
-      }
-      <h1 class="page-hero-title">
+      <div class="mb-5 flex justify-center">
+        <VendorLogo
+          vendor={device.vendor}
+          class="size-16 rounded-2xl"
+          sprite
+          decorative={false}
+        />
+      </div>
+      <h1 class="page-hero-title wrap-anywhere">
         Local AI models for {deviceName}
       </h1>
       <p class="page-hero-lede">
-        Open LLMs, coding, image and video models graded for {deviceName}{memoryLabel ? ` (${memoryLabel})` : ""}.
+        Open LLMs, coding, image and video models graded for {configuration}.
       </p>
-      {
-        matchingVramPage && (
-          <nav aria-label="Related guides" class="page-hero-links">
-            <a href={`/vram/${matchingVramPage.slug}`} class="nav-pill">
-              Best models for {matchingVramPage.gb} GB VRAM
-            </a>
-            <a href={`/compare`} class="nav-pill">
-              Compare {deviceName}
-            </a>
-          </nav>
-        )
-      }
+      <nav aria-label="Related guides" class="page-hero-links">
+        {matchingVramPage && (
+          <a href={`/vram/${matchingVramPage.slug}`} class="nav-pill">
+            Best models for {matchingVramPage.gb} GB VRAM
+          </a>
+        )}
+        {preview.example && preview.hardware.isMobile ? (
+          <a href="/models/lightweight" class="nav-pill">Browse lightweight models</a>
+        ) : (
+          <a href={`/compare?${compareParams}`} class="nav-pill">
+            Compare {deviceName}
+          </a>
+        )}
+      </nav>
     </header>
     <div slot="prefooter" class="mt-16">
       {
         relatedDevices.length > 0 && (
           <section aria-labelledby="related-devices-title" class="border-t border-edge/40 pt-12">
             <h2 id="related-devices-title" class="font-pixel text-lg text-primary">
-              More {device?.category} devices
+              More {device.category} devices
             </h2>
-            <ul class="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            <ul class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {relatedDevices.map((item) => (
                 <li>
                   <a
@@ -155,7 +154,7 @@ const deviceFaqs = [
                   >
                     <VendorLogo sprite vendor={item.vendor} class="size-8 rounded-md" />
                     <span class="min-w-0">
-                      <span class="block truncate text-sm font-medium text-primary transition-colors group-hover:text-accent">
+                      <span class="block wrap-anywhere text-sm font-medium text-primary transition-colors group-hover:text-accent">
                         {item.name}
                       </span>
                       {formatMemory(item) && (

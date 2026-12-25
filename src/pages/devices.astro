@@ -233,30 +233,30 @@ const faqs = [
                     {group.category}
                   </h3>
                 )}
-                <ul class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                <ul class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                   {group.devices.map((device) => {
                     const memory = formatMemory(device)
                     return (
                       <li
-                        class="device-card relative"
+                        class="device-card relative min-w-0"
                         data-key={device.key}
                         data-search={`${device.name} ${group.category} ${family.name}`.toLowerCase()}
                       >
                         <a
                           href={`/device/${device.slug}`}
-                          class="group flex min-h-16 items-center justify-between gap-3 rounded-lg border border-edge/70 bg-surface-card py-3 pr-12 pl-4 transition-colors hover:border-accent/30 hover:bg-surface-hover"
+                          class="group device-link rounded-lg border border-edge/70 bg-surface-card transition-colors hover:border-accent/30 hover:bg-surface-hover"
                         >
                           <VendorLogo vendor={device.vendor} class="size-8 rounded-md" sprite />
-                          <span class="min-w-0 flex-1">
-                            <span class="block truncate font-pixel text-sm text-primary transition-colors group-hover:text-accent">
+                          <span class="min-w-0">
+                            <span class="block wrap-anywhere font-pixel text-sm text-primary transition-colors group-hover:text-accent">
                               {device.name}
                             </span>
-                            <span class="mt-0.5 block font-mono text-[11px] text-muted">
+                            <span class="device-action mt-0.5 block font-mono text-[11px] text-muted">
                               Recommended models
                             </span>
                           </span>
                           {memory && (
-                            <span class="shrink-0 rounded border border-edge/60 bg-surface-raised px-2 py-1 font-mono text-[11px] text-secondary">
+                            <span class="device-memory font-mono text-[11px] text-secondary">
                               {memory}
                             </span>
                           )}
@@ -370,5 +370,47 @@ const faqs = [
   .device-family {
     content-visibility: auto;
     contain-intrinsic-size: auto 420px;
+  }
+
+  .device-card {
+    container-type: inline-size;
+  }
+
+  .device-link {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.125rem 0.75rem;
+    min-height: 4rem;
+    padding: 0.75rem 3rem 0.75rem 1rem;
+  }
+
+  .device-memory {
+    padding: 0.25rem 0.5rem;
+    border: 1px solid color-mix(in srgb, var(--color-edge) 60%, transparent);
+    border-radius: 0.25rem;
+    background: var(--color-surface-raised);
+  }
+
+  /* The same narrow card can appear in a phone or a multi-column grid. */
+  @container (width < 21rem) {
+    .device-link {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .device-link:has(.device-memory) > :first-child {
+      grid-row: span 2;
+    }
+
+    .device-link:has(.device-memory) .device-action {
+      display: none;
+    }
+
+    .device-memory {
+      grid-column: 2;
+      padding: 0;
+      border: 0;
+      background: none;
+    }
   }
 </style>

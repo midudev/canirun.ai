@@ -14,8 +14,8 @@ import IconThinking from "@/icons/thinking.svg"
 import IconVision from "@/icons/vision.svg"
 import IconVideo from "@/icons/video.svg"
 import IconStar from "@/icons/star.svg"
-import IconHuggingFace from "@/icons/logo-huggingface.svg"
-import IconOllama from "@/icons/logo-ollama.svg"
+import huggingFaceLogo from "@/icons/logo-huggingface.svg?url"
+import ollamaLogo from "@/icons/logo-ollama.svg?url"
 import IconDownload from "@/icons/download.svg"
 import IconCalendar from "@/icons/calendar.svg"
 import IconCpu from "@/icons/cpu.svg"
@@ -27,7 +27,9 @@ import IconBarChart from "@/icons/bar-chart.svg"
 import IconLmStudio from "@/icons/logo-lmstudio.svg"
 import IconLicense from "@/icons/license.svg"
 import CompanyLogo from "@/components/CompanyLogo.astro"
-import VendorLogoSprite from "@/components/VendorLogoSprite.astro"
+import { catalogAssets } from "@/lib/catalog-assets"
+import { getModelDevices } from "@/lib/device-preview"
+import { formatMemory } from "@/lib/devices"
 import { getCompanyByProvider, getCompanyHref } from "@/data/companies"
 import { getModelTitleTransitionName } from "@/lib/view-transitions"
 import Breadcrumbs from "@/components/Breadcrumbs.astro"
@@ -55,7 +57,11 @@ const aa = getAaBenchmark(model.id)
 const rawReadme = (ollamaReadmes as Record<string, string>)[model.id] || null
 const readme = rawReadme
   ? rawReadme
-      .replace(/<img\b/gi, '<img loading="lazy" decoding="async"')
+      // The leading brand images repeat the model heading. Preserve authored alt text.
+      .replace(/<img\b([^>]*)>/gi, (_, attrs: string) => {
+        const alt = /\salt\s*=/i.test(attrs) ? "" : ' alt=""'
+        return `<img loading="lazy" decoding="async"${alt}${attrs}>`
+      })
       .replace(/<(\/?)h1(\b[^>]*)>/gi, "<$1h3$2>")
   : null
 const company = getCompanyByProvider(model.provider)
@@ -76,12 +82,12 @@ const licenseHint = licenseTier === "open"
     : `${model.license} — Restrictive license`
 
 const q4 = model.quants.find((quant) => quant.name === "Q4_K_M")
-const q4VramGB = q4?.vramGB ?? model.minRamGB
+const defaultQuant = q4 ?? model.quants[0]
+const exampleDevices = getModelDevices(defaultQuant.vramGB)
 const licenseInfo = model.license
   ? LICENSE_BY_ID.get(getLicenseSlug(model.license))
   : undefined
-const matchingVramPage =
-  VRAM_PAGES.find((tier) => tier.gb >= q4VramGB) ?? VRAM_PAGES[VRAM_PAGES.length - 1]
+const matchingVramPage = VRAM_PAGES.find((tier) => tier.gb >= defaultQuant.vramGB)
 
 const relatedModels = models
   .filter((candidate) => candidate.id !== model.id)
@@ -168,7 +174,6 @@ const modelFaqs = [
   </Fragment>
   <NavHeader />
   <main class="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-    <VendorLogoSprite />
     <Breadcrumbs
       items={[
         { label: "Home", href: "/" },
@@ -201,106 +206,110 @@ const modelFaqs = [
       <div class="min-w-0 flex-1">
         <!-- Header -->
         <header class="mb-8">
-          <div class="flex items-center gap-3">
-            {
-              company && (
-                <a
-                  href={companyHref}
-                  aria-label={`View all ${company.name} models`}
-                  class="rounded-md transition-transform active:scale-[0.97]"
-                >
-                  <CompanyLogo company={company} class="size-10" />
-                </a>
-              )
-            }
-            <h1
-              class="font-pixel text-2xl tracking-tight text-primary sm:text-3xl"
-              style={`view-transition-name: ${getModelTitleTransitionName(model.id)};`}
-            >
-              {model.name}
-            </h1>
-            {
-              model.architecture === "moe" && (
-                <span
-                  class="rounded border border-info/20 bg-info/10 p-1 text-info h-7 w-7 inline-flex items-center justify-center"
-                  title="Mixture of Experts"
-                >
-                  <IconMoe class="h-3.5 w-3.5" />
-                </span>
-              )
-            }
-            {
-              model.tools && (
-                <span
-                  class="rounded border border-purple-400/30 bg-purple-400/10 p-1 text-purple-400 h-7 w-7 inline-flex items-center justify-center"
-                  title="Tool Use"
-                >
-                  <IconTool class="h-3.5 w-3.5" />
-                </span>
-              )
-            }
-            {
-              model.thinking && (
-                <span
-                  class="rounded border border-sky-400/30 bg-sky-400/10 p-1 text-sky-400 h-7 w-7 inline-flex items-center justify-center"
-                  title="Thinking / Reasoning"
-                >
-                  <IconThinking class="h-3.5 w-3.5" />
-                </span>
-              )
-            }
-            {
-              model.useCase.includes("vision") && (
-                <span
-                  class="rounded border border-rose-400/30 bg-rose-400/10 p-1 text-rose-400 h-7 w-7 inline-flex items-center justify-center"
-                  title="Vision"
-                >
-                  <IconVision class="h-3.5 w-3.5" />
-                </span>
-              )
-            }
-            {
-              model.useCase.includes("image") && (
-                <span
-                  class="rounded border border-rose-400/30 bg-rose-400/10 p-1 text-rose-400 h-7 w-7 inline-flex items-center justify-center"
-                  title="Image generation"
-                >
-                  <IconVision class="h-3.5 w-3.5" />
-                </span>
-              )
-            }
-            {
-              model.useCase.includes("video") && (
-                <span
-                  class="rounded border border-orange-400/30 bg-orange-400/10 p-1 text-orange-400 h-7 w-7 inline-flex items-center justify-center"
-                  title="Video generation"
-                >
-                  <IconVideo class="h-3.5 w-3.5" />
-                </span>
-              )
-            }
-            {
-              model.featured && !successor && (
-                <span
-                  class="rounded border border-yellow-400/30 bg-yellow-400/10 p-1 text-yellow-400 h-7 w-7 inline-flex items-center justify-center"
-                  title="Popular"
-                >
-                  <IconStar class="h-3.5 w-3.5" />
-                </span>
-              )
-            }
-            {
-              model.license && (
-                <a
-                  href={`/license/${getLicenseSlug(model.license)}`}
-                  class={`inline-flex h-7 items-center gap-1 rounded border px-2 font-mono text-xs transition-opacity hover:opacity-80 ${licenseColors}`}
-                  title={licenseHint}
-                >
-                  <IconLicense class="h-3 w-3" />
-                  {model.license}
-                </a>
-              )
-            }
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="flex min-w-0 items-center gap-3">
+              {
+                company && (
+                  <a
+                    href={companyHref}
+                    aria-label={`View all ${company.name} models`}
+                    class="shrink-0 rounded-md transition-transform active:scale-[0.97]"
+                  >
+                    <CompanyLogo company={company} class="size-10" />
+                  </a>
+                )
+              }
+              <h1
+                class="min-w-0 font-pixel text-2xl wrap-anywhere tracking-tight text-primary sm:text-3xl"
+                style={`view-transition-name: ${getModelTitleTransitionName(model.id)};`}
+              >
+                {model.name}
+              </h1>
+            </div>
+            <div class="flex min-w-0 flex-wrap items-center gap-2">
+              {
+                model.architecture === "moe" && (
+                  <span
+                    class="rounded border border-info/20 bg-info/10 p-1 text-info h-7 w-7 inline-flex items-center justify-center"
+                    title="Mixture of Experts"
+                  >
+                    <IconMoe class="h-3.5 w-3.5" />
+                  </span>
+                )
+              }
+              {
+                model.tools && (
+                  <span
+                    class="rounded border border-purple-400/30 bg-purple-400/10 p-1 text-purple-400 h-7 w-7 inline-flex items-center justify-center"
+                    title="Tool Use"
+                  >
+                    <IconTool class="h-3.5 w-3.5" />
+                  </span>
+                )
+              }
+              {
+                model.thinking && (
+                  <span
+                    class="rounded border border-sky-400/30 bg-sky-400/10 p-1 text-sky-400 h-7 w-7 inline-flex items-center justify-center"
+                    title="Thinking / Reasoning"
+                  >
+                    <IconThinking class="h-3.5 w-3.5" />
+                  </span>
+                )
+              }
+              {
+                model.useCase.includes("vision") && (
+                  <span
+                    class="rounded border border-rose-400/30 bg-rose-400/10 p-1 text-rose-400 h-7 w-7 inline-flex items-center justify-center"
+                    title="Vision"
+                  >
+                    <IconVision class="h-3.5 w-3.5" />
+                  </span>
+                )
+              }
+              {
+                model.useCase.includes("image") && (
+                  <span
+                    class="rounded border border-rose-400/30 bg-rose-400/10 p-1 text-rose-400 h-7 w-7 inline-flex items-center justify-center"
+                    title="Image generation"
+                  >
+                    <IconVision class="h-3.5 w-3.5" />
+                  </span>
+                )
+              }
+              {
+                model.useCase.includes("video") && (
+                  <span
+                    class="rounded border border-orange-400/30 bg-orange-400/10 p-1 text-orange-400 h-7 w-7 inline-flex items-center justify-center"
+                    title="Video generation"
+                  >
+                    <IconVideo class="h-3.5 w-3.5" />
+                  </span>
+                )
+              }
+              {
+                model.featured && !successor && (
+                  <span
+                    class="rounded border border-yellow-400/30 bg-yellow-400/10 p-1 text-yellow-400 h-7 w-7 inline-flex items-center justify-center"
+                    title="Popular"
+                  >
+                    <IconStar class="h-3.5 w-3.5" />
+                  </span>
+                )
+              }
+              {
+                model.license && (
+                  <a
+                    href={`/license/${getLicenseSlug(model.license)}`}
+                    class={`inline-flex h-7 items-center gap-1 rounded border px-2 font-mono text-xs transition-opacity hover:opacity-80 ${licenseColors}`}
+                    title={licenseHint}
+                  >
+                    <IconLicense class="h-3 w-3" />
+                    {model.license}
+                  </a>
+                )
+              }
+            </div>
           </div>
           <p class="mt-1 font-mono text-[13px] text-muted">
             {
@@ -320,7 +329,7 @@ const modelFaqs = [
             } · {model.architecture === "moe" ? "Mixture of Experts" : "Dense"}
           </p>
           <p class="mt-3 text-base leading-relaxed text-secondary">
-            {model.description} Check if your GPU or Mac can run {model.name} locally
+            {model.description.replace(/([^.!?])$/, "$1.")} Check if your GPU or Mac can run {model.name} locally
             — {model.minRamGB} GB min, {model.recommendedRamGB} GB recommended.
           </p>
           <!-- Links -->
@@ -340,7 +349,7 @@ const modelFaqs = [
               rel="noopener noreferrer"
               class="inline-flex items-center gap-2 rounded-full bg-[#FFD21E]/10 px-3.5 py-1.5 font-mono text-[13px] text-[#FFD21E] transition-colors hover:bg-[#FFD21E]/20"
             >
-              <IconHuggingFace class="h-4 w-4" />
+              <img src={huggingFaceLogo} alt="" width="16" height="16" />
               HuggingFace
             </a>
             {
@@ -351,7 +360,11 @@ const modelFaqs = [
                   rel="noopener noreferrer"
                   class="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3.5 py-1.5 font-mono text-[13px] text-primary/80 transition-colors hover:bg-primary/20"
                 >
-                  <IconOllama class="h-4 w-4" />
+                  <span
+                    aria-hidden="true"
+                    class="size-4 bg-current"
+                    style={`mask: url(${ollamaLogo}) center / contain no-repeat`}
+                  />
                   Ollama
                 </a>
               )
@@ -506,6 +519,7 @@ const modelFaqs = [
           </h2>
           <div
             id="hw-compat"
+            data-vendor-sprite={catalogAssets.vendors.url}
             class="min-h-[164px] space-y-2 font-mono text-[13px]"
             data-params={model.paramsBillions}
             data-active-params={getActiveParamsBillions(model)}
@@ -801,6 +815,34 @@ const modelFaqs = [
       </aside>
     </div>
     {
+      exampleDevices.length > 0 && (
+        <section class="mt-14 border-t border-edge/40 pt-10" aria-labelledby="example-devices-title">
+          <h2 id="example-devices-title" class="font-pixel text-lg text-primary">
+            Devices with room for {model.name}
+          </h2>
+          <p class="mt-2 text-sm text-secondary">
+            These configurations have enough memory for the estimated {defaultQuant.vramGB} GB at {defaultQuant.name}.
+            Check runtime support before downloading.
+          </p>
+          <ul class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+            {exampleDevices.map((device) => (
+              <li>
+                <a
+                  href={`/device/${device.slug}`}
+                  class="group block rounded-lg border border-edge/70 bg-surface-card px-4 py-3 transition-colors hover:border-accent/30 hover:bg-surface-hover"
+                >
+                  <span class="block font-pixel text-sm text-primary group-hover:text-accent">
+                    {device.vendor === "apple" ? "Apple " : ""}{device.name}
+                  </span>
+                  <span class="font-mono text-[11px] text-muted">{formatMemory(device)}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )
+    }
+    {
       relatedModels.length > 0 && (
         <section class="mt-14 border-t border-edge/40 pt-10" aria-labelledby="related-models-title">
           <div class="flex flex-wrap items-baseline justify-between gap-3">
@@ -808,13 +850,13 @@ const modelFaqs = [
               Similar local models
             </h2>
             <a
-              href={`/vram/${matchingVramPage.slug}`}
+              href={matchingVramPage ? `/vram/${matchingVramPage.slug}` : "/models"}
               class="font-mono text-xs text-accent underline decoration-accent/30 underline-offset-2 hover:text-primary"
             >
-              More models for {matchingVramPage.gb} GB VRAM →
+              {matchingVramPage ? `More models for ${matchingVramPage.gb} GB VRAM` : "Browse all models"} →
             </a>
           </div>
-          <ul class="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <ul class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {relatedModels.map((item) => {
               const itemVram = item.quants.find((q) => q.name === "Q4_K_M")?.vramGB ?? item.minRamGB
               return (

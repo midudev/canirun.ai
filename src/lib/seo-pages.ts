@@ -177,14 +177,14 @@ export const MODEL_CATEGORY_PAGES: ModelCategoryPage[] = [
     title: "Small LLMs you can run on-device | CanIRun.ai",
     h1: "Small on-device LLMs",
     description:
-      "Tiny open models (≤4B) for laptops, phones and edge devices. See which small LLMs run locally with little VRAM.",
+      "Tiny open models (≤5B) for laptops, phones and edge devices. See which small LLMs run locally with little VRAM.",
     intro:
-      "Models at 4B and under. They fit 8 GB cards, many laptops and some phones. Quality is lower than a 27B, but they start instantly and leave memory for other apps.",
+      "Explore models up to 5B parameters for laptops, phones and small GPUs. Check the memory estimate for each model and quantization.",
     faqs: [
       {
         question: "What is a small language model?",
         answer:
-          "A small language model has only a few billion parameters — here, 4B or fewer. They run on modest hardware and are built for edge, mobile and always-on assistants.",
+          "A small language model has only a few billion parameters — here, 5B or fewer. They run on modest hardware and are built for edge, mobile and always-on assistants.",
       },
       {
         question: "Can I run an LLM on 8 GB of RAM?",

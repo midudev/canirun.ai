@@ -18,15 +18,26 @@ function vendorsForGroup(label: string): DeviceVendor[] {
   return []
 }
 
-function createGroupLogos(vendors: DeviceVendor[]): HTMLSpanElement | null {
-  const available = vendors.filter((v) => document.getElementById(`vl-${v}`))
-  if (available.length === 0) return null
+export function vendorMark(vendor: DeviceVendor, className: string, sprite: string) {
+  const ns = "http://www.w3.org/2000/svg"
+  const svg = document.createElementNS(ns, "svg")
+  svg.setAttribute("viewBox", VENDOR_LOGO_META[vendor].viewBox)
+  svg.setAttribute("class", className)
+  svg.setAttribute("aria-hidden", "true")
+  const use = document.createElementNS(ns, "use")
+  use.setAttribute("href", `${sprite}#vl-${vendor}`)
+  svg.append(use)
+  return svg
+}
+
+function createGroupLogos(vendors: DeviceVendor[], sprite: string): HTMLSpanElement | null {
+  if (vendors.length === 0) return null
 
   const container = document.createElement("span")
   container.className = "device-picker-group-logos"
   container.setAttribute("aria-hidden", "true")
 
-  for (const vendor of available) {
+  for (const vendor of vendors) {
     const meta = VENDOR_LOGO_META[vendor]
     const badge = document.createElement("span")
     badge.className = meta.wide
@@ -38,7 +49,7 @@ function createGroupLogos(vendors: DeviceVendor[]): HTMLSpanElement | null {
     ]
       .filter(Boolean)
       .join(" ")
-    badge.innerHTML = `<svg viewBox="${meta.viewBox}" class="${svgClass}" aria-hidden="true"><use href="#vl-${vendor}" /></svg>`
+    badge.append(vendorMark(vendor, svgClass, sprite))
     container.append(badge)
   }
 
@@ -77,6 +88,7 @@ export function enhanceDeviceSelect(
     return
   }
   select.dataset.devicePicker = "ready"
+  const sprite = select.closest<HTMLElement>("[data-vendor-sprite]")?.dataset.vendorSprite ?? ""
 
   const wrapper = document.createElement("span")
   wrapper.className = "device-picker"
@@ -168,7 +180,7 @@ export function enhanceDeviceSelect(
     if (label) {
       const heading = document.createElement("li")
       heading.className = "device-picker-group"
-      const logos = createGroupLogos(vendorsForGroup(label))
+      const logos = createGroupLogos(vendorsForGroup(label), sprite)
       if (logos) heading.append(logos)
       const text = document.createElement("span")
       text.textContent = label

@@ -4,7 +4,7 @@ import NavHeader from "@/components/NavHeader.astro";
 import Footer from "@/components/Footer.astro";
 import CarbonAd from "@/components/CarbonAd.astro";
 import Breadcrumbs from "@/components/Breadcrumbs.astro";
-import VendorLogoSprite from "@/components/VendorLogoSprite.astro";
+import { catalogAssets } from "@/lib/catalog-assets";
 import { getActiveParamsBillions, models } from "@/data/models";
 import IconDownload from "@/icons/download.svg";
 import IconCopy from "@/icons/copy.svg";
@@ -40,8 +40,7 @@ const description = "See which open models your machine can run, ranked S to F. 
     })}></script>
   </Fragment>
   <NavHeader />
-  <main class="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-    <VendorLogoSprite />
+  <main class="mx-auto max-w-5xl px-4 py-10 sm:px-6" data-vendor-sprite={catalogAssets.vendors.url}>
     <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Tier List" }]} />
     <header class="mb-6 text-center">
       <h1 class="font-pixel text-3xl tracking-tight text-accent sm:text-4xl">Tier List</h1>
