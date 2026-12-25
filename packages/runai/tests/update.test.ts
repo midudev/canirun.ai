@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import {
   fetchLatestVersion,
   isCacheFresh,
@@ -71,30 +71,30 @@ describe("isSourceCheckout", () => {
 
 describe("fetchLatestVersion", () => {
   test("uses npm when it returns a version", async () => {
-    const fetchImpl = async (input: RequestInfo | URL) => {
+    const fetchImpl = async (input: Parameters<typeof fetch>[0]) => {
       const url = String(input);
       if (url.includes("registry.npmjs.org")) {
         return new Response(JSON.stringify({ version: "0.4.0" }), { status: 200 });
       }
       return new Response("missing", { status: 404 });
     };
-    await expect(fetchLatestVersion({ fetchImpl: fetchImpl as typeof fetch })).resolves.toBe("0.4.0");
+    await expect(fetchLatestVersion({ fetchImpl: Object.assign(fetchImpl, { preconnect: fetch.preconnect }) })).resolves.toBe("0.4.0");
   });
 
   test("falls back to GitHub when npm is unavailable", async () => {
-    const fetchImpl = async (input: RequestInfo | URL) => {
+    const fetchImpl = async (input: Parameters<typeof fetch>[0]) => {
       const url = String(input);
       if (url.includes("github.com")) {
         return new Response(JSON.stringify({ tag_name: "runai-v0.5.0" }), { status: 200 });
       }
       return new Response("down", { status: 503 });
     };
-    await expect(fetchLatestVersion({ fetchImpl: fetchImpl as typeof fetch })).resolves.toBe("0.5.0");
+    await expect(fetchLatestVersion({ fetchImpl: Object.assign(fetchImpl, { preconnect: fetch.preconnect }) })).resolves.toBe("0.5.0");
   });
 
   test("returns null when both sources fail", async () => {
     const fetchImpl = async () => new Response("down", { status: 503 });
-    await expect(fetchLatestVersion({ fetchImpl: fetchImpl as typeof fetch })).resolves.toBeNull();
+    await expect(fetchLatestVersion({ fetchImpl: Object.assign(fetchImpl, { preconnect: fetch.preconnect }) })).resolves.toBeNull();
   });
 });
 
@@ -131,14 +131,14 @@ describe("managed GitHub updates", () => {
 
   test("uses the official release for source builds and falls back to the project manifest", async () => {
     const calls: string[] = [];
-    const fetchImpl = async (input: RequestInfo | URL) => {
+    const fetchImpl = async (input: Parameters<typeof fetch>[0]) => {
       calls.push(String(input));
       if (String(input).includes("raw.githubusercontent.com")) {
         return Response.json({ name: "@canirun/runai", version: "0.2.2" });
       }
       return calls.length === 1 ? Response.json({ tag_name: "runai-v0.2.3" }) : new Response(null, { status: 404 });
     };
-    const options = { fetchImpl: fetchImpl as typeof fetch, sourceCheckout: true };
+    const options = { fetchImpl: Object.assign(fetchImpl, { preconnect: fetch.preconnect }), sourceCheckout: true };
     expect(await fetchLatestVersion(options)).toBe("0.2.3");
     expect(await fetchLatestVersion(options)).toBe("0.2.2");
     expect(calls.some(url => url.includes("npmjs.org"))).toBe(false);

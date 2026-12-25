@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { getRunaiSource, models } from "@canirun/models";
 import { resolveCatalogDownload } from "../src/install";
 import {
@@ -61,7 +61,7 @@ describe("recommendTopModels", () => {
     for (const model of models) {
       const source = getRunaiSource(model);
       if (source?.kind !== "ollama") continue;
-      expect(source.tag).toBe(model.ollamaId);
+      expect(model.ollamaId).toBe(source.tag);
       expect(source.url).toMatch(/^https:\/\/registry\.ollama\.ai\/v2\/library\/[a-z\d.-]+\/blobs\/sha256:[a-f\d]{64}$/);
       expect(source.bytes).toBeGreaterThan(0);
     }

@@ -21,7 +21,7 @@ The CLI still targets the Bun runtime in implementation code. Keep runtime APIs 
 Use `pnpm test` or `pnpm --filter @canirun/runai test` to run tests.
 
 ```ts#index.test.ts
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 
 test("hello world", () => {
   expect(1).toBe(1);

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { models, getEvaluationOptions, getLicenseTier, getLineageSuccessor, isCommercialLicense, isCurrentInLineage } from "../src/data/models";
 import { getLicenseByName } from "../src/data/licenses";
 import { getCompanyByProvider } from "../src/data/companies";

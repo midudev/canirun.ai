@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import type { CliHardwareInfo, RecommendedModel } from "../src/types";
 import {
   createOutputCounter,
@@ -32,6 +32,7 @@ const recs: RecommendedModel[] = [
     id: "qwen3-8b",
     name: "Qwen 3 8B",
     provider: "Alibaba",
+    sourceUrl: "https://huggingface.co/Qwen/Qwen3-8B",
     ollamaId: "qwen3:8b",
     quant: "Q4_K_M",
     score: 88,

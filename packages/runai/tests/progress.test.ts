@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "bun:test";
 import { formatEta, ProgressBlock, progressLines } from "../src/progress";
 import { displayWidth, stripAnsi } from "../src/terminal";
 

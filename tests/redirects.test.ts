@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { models } from "../src/data/models";
 import { ALL_COMPANIES } from "../src/data/companies";
 import {

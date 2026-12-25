@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { parseDaemonPidFile } from "../src/commands/daemon";
 import { isRunaiServeCommand } from "../src/process-manager";
 

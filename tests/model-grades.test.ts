@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { catalogHardware, evaluateModelComplete, getDeviceOverrides } from "../src/lib/hardware";
 import { gradeGroup, summarizeGrades } from "../src/lib/model-grades";
 

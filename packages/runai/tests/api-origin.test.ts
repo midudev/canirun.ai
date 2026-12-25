@@ -1,4 +1,4 @@
-import { expect, test, vi } from "vitest";
+import { expect, test, vi } from "bun:test";
 import { protectLocalApi } from "../src/api-origin";
 
 const protect = protectLocalApi(11435, "https://app.example.org");
@@ -23,7 +23,8 @@ test("only explicit browser origins receive preflight and response headers", asy
   expect(() => protectLocalApi(11435, "*")).toThrow();
 });
 
-test.each([{ origin: "null" }, { origin: "https://other.example.org" }, { host: "other.example.org" }])(
+const untrusted: Record<string, string>[] = [{ origin: "null" }, { origin: "https://other.example.org" }, { host: "other.example.org" }];
+test.each(untrusted)(
   "rejects untrusted requests before invoking the handler",
   async headers => {
     const handler = vi.fn(() => new Response());

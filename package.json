@@ -20,7 +20,7 @@
     "fetch:readmes": "tsx scripts/fetch-ollama-readmes.ts",
     "packages:build": "pnpm --filter @canirun/compatibility --filter @canirun/models build",
     "packages:typecheck": "pnpm --filter @canirun/compatibility --filter @canirun/models typecheck",
-    "test": "vitest run --pool=threads --maxWorkers=70%"
+    "test": "bun test --parallel=4 --parallel-delay=0"
   },
   "dependencies": {
     "@astrojs/cloudflare": "15.0.0",
@@ -41,9 +41,8 @@
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.0.3",
     "@webgpu/types": "0.1.74",
-    "cf": "1.1.0",
+    "cf": "1.2.0",
     "tsx": "4.23.15",
-    "typescript": "7.0.2",
-    "vitest": "5.1.2"
+    "typescript": "7.0.2"
   }
 }

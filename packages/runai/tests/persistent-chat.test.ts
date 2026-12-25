@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, test, vi } from "vitest";
+import { afterAll, describe, expect, test, vi } from "bun:test";
 
 const llama = vi.hoisted(() => {
   const loaded: Array<{ disposed: boolean }> = [];
@@ -40,7 +40,7 @@ const llama = vi.hoisted(() => {
 
     constructor() {
       this.record = { history: this.history, restored: null };
-      this.sequenceOwner = loaded[loaded.length - 1];
+      this.sequenceOwner = loaded[loaded.length - 1]!;
       sessions.push(this.record);
     }
 
@@ -97,7 +97,7 @@ describe("persistent chat session", () => {
 
     expect((await chat.prompt("second", params, () => {})).text).toBe("reply to second");
     expect(isModelLoaded()).toBe(true);
-    const reloaded = llama.sessions[llama.sessions.length - 1];
+    const reloaded = llama.sessions[llama.sessions.length - 1]!;
     expect(reloaded.restored).toEqual([
       { type: "user", text: "first" },
       { type: "model", response: ["reply to first"] },

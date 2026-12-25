@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { catalogHardware } from "../src/lib/hardware";
 import { fitLabel, macBudget, modelEstimates, parseHubRepo } from "../src/lib/compare-memory";
 

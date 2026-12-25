@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { inferenceFailure, requestError } from "../src/api-limits";
 import { RUNAI_CONTEXT_SIZE, RUNAI_DEFAULT_MAX_TOKENS } from "../src/config";
 

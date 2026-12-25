@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "bun:test";
 import { apiActionLabel, apiExample } from "../src/commands/model-actions";
 import { autoStartApi, ensureDaemon } from "../src/commands/daemon";
 import { getApiServerIdentity, isPortInUse } from "../src/process-manager";

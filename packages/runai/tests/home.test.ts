@@ -1,4 +1,4 @@
-import { test, expect, vi } from "vitest";
+import { test, expect, vi } from "bun:test";
 import * as p from "@clack/prompts";
 import { handleHome } from "../src/commands/home";
 import { autoStartApi } from "../src/commands/daemon";

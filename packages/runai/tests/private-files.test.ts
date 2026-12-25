@@ -1,7 +1,7 @@
 import { chmodSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { preparePrivateFile, publicSourceUrl } from "../src/private-files";
 
 test("keeps app data private without modifying shared directories or following links", () => {

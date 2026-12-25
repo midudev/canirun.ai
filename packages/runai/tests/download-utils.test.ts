@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "bun:test";
 import {
   clearHfResolutionCaches,
   getRepoFromModelUrl,
@@ -11,6 +11,7 @@ describe("GGUF source resolution", () => {
   afterEach(() => {
     clearHfResolutionCaches();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   test("extracts a Hugging Face repository from a model URL", () => {
@@ -45,7 +46,7 @@ describe("GGUF source resolution", () => {
   });
 
   test("prioritizes curated repos and caches metadata and file size", async () => {
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const fetchMock = vi.fn(async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
       const url = String(input);
       if (init?.method === "HEAD") {
         return new Response(null, {
@@ -62,6 +63,7 @@ describe("GGUF source resolution", () => {
       }
       return new Response(null, { status: 404 });
     });
+    vi.stubGlobal("fetch", fetchMock);
     const model = {
       id: "qwen3-8b",
       name: "Qwen 3 8B",

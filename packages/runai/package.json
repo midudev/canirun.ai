@@ -20,14 +20,14 @@
     "build": "bun build ./src/cli.ts --target bun --packages external --outfile ./dist/cli.js",
     "package:npm": "bun scripts/package-npm.ts",
     "verify:npm": "bash scripts/verify-npm.sh",
-    "test": "vitest run --pool=threads --maxWorkers=70%",
+    "test": "bun test --parallel=4 --parallel-delay=0",
     "recommend": "bun src/cli.ts recommend",
     "browse": "bun src/cli.ts browse",
     "serve": "bun src/cli.ts serve",
     "api": "bun src/cli.ts api"
   },
   "devDependencies": {
-    "@types/bun": "1.4.5"
+    "@types/bun": "1.5.0"
   },
   "dependencies": {
     "@canirun/compatibility": "workspace:^",
