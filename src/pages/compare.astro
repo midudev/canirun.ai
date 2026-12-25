@@ -5,7 +5,7 @@ import Footer from "@/components/Footer.astro";
 import CompareMemory from "@/components/CompareMemory.astro";
 import CarbonAd from "@/components/CarbonAd.astro";
 import Breadcrumbs from "@/components/Breadcrumbs.astro";
-import { getActiveParamsBillions, models } from "@/data/models";
+import { getActiveParamsBillions, getMemoryProfile, models } from "@/data/models";
 import IconGpu from "@/icons/gpu.svg";
 
 const sortedModels = [...models].sort(
@@ -76,8 +76,8 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
     </section>
 
     <!-- Device Specs Summary -->
-    <section id="specs-bar" class="mb-8 hidden">
-      <div class="grid grid-cols-2 gap-4">
+    <section id="specs-bar" class="mb-8">
+      <div class="grid min-h-26 grid-cols-2 gap-4 wrap-anywhere sm:min-h-21 md:min-h-17 xl:min-h-12">
         <div id="specs-a" class="rounded-lg border border-edge/40 bg-surface-raised px-4 py-3 font-mono text-[13px] text-secondary"></div>
         <div id="specs-b" class="rounded-lg border border-edge/40 bg-surface-raised px-4 py-3 font-mono text-[13px] text-secondary"></div>
       </div>
@@ -143,7 +143,7 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
           <a href={`/model/${model.id}`} class="compare-row group" data-compare-id={model.id}
             data-sort-params={model.paramsBillions}
             data-active-params={getActiveParamsBillions(model)}
-            data-memory-profile={model.memoryProfile ?? "autoregressive"}
+            data-memory-profile={getMemoryProfile(model)}
             data-sort-name={model.name.toLowerCase()}
             data-sort-release={model.releaseDate || "0000-00"}
             data-sort-context={model.contextLength}
@@ -188,7 +188,9 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
     applyOverrides,
     getHardwareOverrides,
   } from "@/lib/hardware";
-  import type { HardwareInfo, Grade, GradeInfo, ModelStatus } from "@/lib/hardware";
+  import type { HardwareInfo, Grade, GradeInfo, MemoryProfile, ModelStatus } from "@/lib/hardware";
+  import { hardwareParams, readHardwareParams, hardwareFromLink, writeHardwareParams, modelHref } from "@/lib/hardware-url";
+  import { slugToDeviceKey } from "@/lib/device-slugs";
   import { macBudget, modelEstimates, parseHubRepo, fitLabel } from "@/lib/compare-memory";
   import { appendDeviceOptgroups, formatChipName } from "@/lib/hardware-ui";
 
@@ -341,7 +343,7 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
       field.defaultValue = String(hw.totalUsableRAM ?? "");
       field.value = field.defaultValue;
       const saved = new URLSearchParams(location.search);
-      if ((saved.get(side) ?? (side === "a" ? "auto" : DEFAULT_DEVICE_B)) === key && saved.has("ram" + side)) {
+      if (deviceParam(saved, side) === key && saved.has("ram" + side)) {
         field.value = saved.get("ram" + side)!;
         if (!field.checkValidity()) field.value = field.defaultValue;
       }
@@ -360,13 +362,18 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
 
     if (!keyA || !keyB) {
       $("#memory-tools")!.hidden = true;
-      $("#empty-state")!.classList.remove("hidden");
+      const empty = $("#empty-state")!;
+      empty.classList.remove("hidden");
+      empty.querySelector("p")!.textContent = "Select two devices to compare";
+      empty.querySelector("p + p")!.textContent = "Choose a device in each menu above.";
       $("#compare-table")!.classList.add("hidden");
       $("#specs-bar")!.classList.add("hidden");
       return;
     }
 
-    let hwA = buildHardwareInfo(keyA);
+    const search = new URLSearchParams(location.search);
+    const shared = readHardwareParams(search, keyA);
+    let hwA = shared ? hardwareFromLink(shared, search) : buildHardwareInfo(keyA);
     let hwB = buildHardwareInfo(keyB);
     if (!hwA || !hwB) return;
 
@@ -403,8 +410,10 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
 
     let winsA = 0, winsB = 0, ties = 0, fits = 0;
 
-    const rows = document.querySelectorAll<HTMLElement>("[data-compare-id]");
+    const profile = keyA !== "auto" && budget === null ? hardwareParams(hwA, keyA) : new URLSearchParams();
+    const rows = document.querySelectorAll<HTMLAnchorElement>("[data-compare-id]");
     for (const row of rows) {
+      row.href = modelHref(row.dataset.compareId!, profile);
       const vramGB = parseFloat(row.dataset.sortVram || "0");
       const paramsBillions = parseFloat(row.dataset.sortParams || "0");
       if (!vramGB) continue;
@@ -421,7 +430,7 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
 
       const options = {
         activeParamsBillions: parseFloat(row.dataset.activeParams || "0") || paramsBillions,
-        memoryProfile: (row.dataset.memoryProfile === "diffusion" ? "diffusion" : "autoregressive") as "autoregressive" | "diffusion",
+        memoryProfile: row.dataset.memoryProfile as MemoryProfile,
       };
       const evalA = evaluateModelComplete(vramGB, hwA, paramsBillions, options);
       const evalB = evaluateModelComplete(vramGB, hwB, paramsBillions, options);
@@ -481,7 +490,7 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
       else if (eval_.toksPerSec >= 5) toksEl.style.color = "var(--color-grade-d)";
       else toksEl.style.color = "var(--color-cannot-run)";
     } else {
-      toksEl.textContent = eval_.status === "cannot-run" ? "—" : "? tok/s";
+      toksEl.textContent = "—";
       toksEl.style.color = "var(--color-muted)";
     }
 
@@ -502,7 +511,12 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
     const a = $<HTMLSelectElement>("#device-a")?.value || "";
     const b = $<HTMLSelectElement>("#device-b")?.value || "";
     const params = new URLSearchParams();
-    if (a && a !== "auto") params.set("a", a);
+    if (a && a !== "auto") {
+      params.set("a", a);
+      const search = new URLSearchParams(location.search);
+      const shared = readHardwareParams(search, a);
+      if (shared) writeHardwareParams(params, hardwareParams(hardwareFromLink(shared, search), a));
+    }
     if (b && b !== DEFAULT_DEVICE_B) params.set("b", b);
     if ($<HTMLInputElement>("#combine-macs")?.checked) params.set("combine", "1");
     if (!$("#mac-ram")!.hidden) {
@@ -515,15 +529,19 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
     history.replaceState(history.state, "", qs ? `?${qs}` : location.pathname);
   }
 
+  function deviceParam(params: URLSearchParams, side: string) {
+    const raw = params.get(side);
+    if (raw) return raw.includes(":") ? raw : slugToDeviceKey(raw);
+    return side === "a" ? "auto" : DEFAULT_DEVICE_B;
+  }
+
   function loadFromURL() {
     const params = new URLSearchParams(location.search);
-    const a = params.get("a");
-    const b = params.get("b");
-    const selectA = $<HTMLSelectElement>("#device-a");
-    const selectB = $<HTMLSelectElement>("#device-b");
-    if (a && selectA) selectA.value = a;
-    if (b && selectB) selectB.value = b;
-    else if (selectB) selectB.value = DEFAULT_DEVICE_B;
+    for (const side of ["a", "b"]) {
+      const select = $<HTMLSelectElement>("#device-" + side)!;
+      select.value = deviceParam(params, side) ?? "";
+      if (!select.value) select.value = side === "a" ? "auto" : DEFAULT_DEVICE_B;
+    }
   }
 
   function sortRows() {
@@ -547,7 +565,14 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
     rows.forEach(row => container.appendChild(row));
   }
 
-  function onChange() { runComparison(); syncToURL(); }
+  function onChange() {
+    if ($<HTMLSelectElement>("#device-a")?.value === "auto" && !detectedHW) {
+      void initCompare();
+      return;
+    }
+    runComparison();
+    syncToURL();
+  }
 
   function getAutoLabel(): string {
     if (!detectedHW) return "Detecting your device...";
@@ -574,10 +599,7 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
     const autoOption = selectA.querySelector<HTMLOptionElement>('option[value="auto"]');
     if (autoOption) autoOption.textContent = getAutoLabel();
 
-    if (selectA.value === "auto" || !selectA.value) {
-      selectA.value = "auto";
-    }
-
+    if (selectA.value !== "auto") return;
     runComparison();
     syncToURL();
   }
@@ -587,7 +609,8 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
     const selectB = $<HTMLSelectElement>("#device-b");
     if (!selectA || !selectB) return;
 
-    resetAndPopulateSelect(selectA, { value: "auto", text: getAutoLabel() });
+    detectedHW = null;
+    resetAndPopulateSelect(selectA, { value: "auto", text: "Use my hardware" });
     resetAndPopulateSelect(selectB, { value: "", text: "Select a device..." });
 
     loadFromURL();
@@ -602,11 +625,8 @@ const description = "Compare how open LLMs run on two GPUs or Macs side by side.
       sortSelect.onchange = sortRows;
     }
 
-    if (detectedHW) {
-      runComparison();
-    } else {
-      initCompare();
-    }
+    // Two named devices can be evaluated without probing the visitor's GPU.
+    onChange();
   }
 
   document.addEventListener("astro:before-swap", () => hubRequest?.abort());
