@@ -2,7 +2,8 @@ import { describe, expect, it } from "bun:test";
 import { models, getEvaluationOptions, getLicenseTier, getLineageSuccessor, isCommercialLicense, isCurrentInLineage } from "../src/data/models";
 import { getLicenseByName } from "../src/data/licenses";
 import { getCompanyByProvider } from "../src/data/companies";
-import { matchesUseCategory } from "../src/lib/use-categories";
+import { matchesUseCategory, normalizeUseFilter } from "../src/lib/use-categories";
+import { modelSearchIndex, normalizeModelSearch } from "../src/lib/model-search";
 import { evaluateModelComplete, type HardwareInfo } from "../src/lib/hardware";
 
 function makeHW(overrides: Partial<HardwareInfo> = {}): HardwareInfo {
@@ -63,6 +64,17 @@ function byId(id: string) {
   if (!model) throw new Error(`missing model ${id}`);
   return model;
 }
+
+describe("Catalog search", () => {
+  it("finds the same model by display name, id, common spellings and publisher", () => {
+    const model = byId("qwen3.6-35b-a3b");
+    const index = modelSearchIndex(model.id, model.name, model.provider);
+    for (const query of [model.name, model.id, "qwen3.6", "QWEN 3.6 35B", "35b_a3b", "alibaba"]) {
+      expect(index).toContain(normalizeModelSearch(query));
+    }
+    expect(index).not.toContain(normalizeModelSearch("qwen 36"));
+  });
+});
 
 describe("Muse Glimmer 1.5 30B", () => {
   it("uses Meta's full context window and official weights", () => {
@@ -271,5 +283,23 @@ describe("decision models", () => {
   it("keeps small chat models in Lightweight", () => {
     const model = byId("lfm3-1.7b");
     expect(matchesUseCategory(model.useCase, model.paramsBillions, "small")).toBe(true);
+  });
+});
+
+describe("catalog task pages", () => {
+  it("only lists small language models as lightweight", () => {
+    const lightweight = models.filter(m => matchesUseCategory(m.useCase, m.paramsBillions, "small"));
+    expect(lightweight.length).toBeGreaterThan(0);
+    for (const model of lightweight) {
+      expect(model.paramsBillions).toBeLessThanOrEqual(5);
+      expect(model.useCase.some(use => ["code", "reasoning", "chat"].includes(use))).toBe(true);
+      expect(model.useCase.some(use => ["image", "video", "decision"].includes(use))).toBe(false);
+    }
+  });
+
+  it("keeps coding filter URLs separate from general text", () => {
+    expect(normalizeUseFilter("code")).toBe("code");
+    expect(matchesUseCategory(["chat"], 8, normalizeUseFilter("code"))).toBe(false);
+    expect(matchesUseCategory(["chat", "code"], 8, "code")).toBe(true);
   });
 });

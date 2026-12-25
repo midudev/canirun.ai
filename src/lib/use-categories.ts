@@ -12,7 +12,6 @@ export type UseCategoryKey = (typeof USE_CATEGORIES)[number]["key"]
 
 const USE_FILTER_ALIASES: Record<string, UseCategoryKey> = {
   chat: "text",
-  code: "text",
   reasoning: "text",
   edge: "small",
 }
@@ -27,9 +26,7 @@ export function matchesUseCategory(
   params: number,
   key: string,
 ): boolean {
-  // Decision models score options instead of writing text, so they are not
-  // a lightweight substitute for a small chat model.
-  if (key === "small") return params <= 5 && !uses.includes("decision")
+  if (key === "small") return params <= 5 && matchesUseCategory(uses, params, "text")
   if (key === "text") return uses.some((u) => (TEXT_USES as readonly string[]).includes(u))
   // image/video categories are generation-only — vision is input understanding
   if (key === "image") return uses.includes("image")

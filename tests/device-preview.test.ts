@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { getDeviceFaqs, getDevicePreview, getModelDevices } from "../src/lib/device-preview";
-import { getDeviceListing } from "../src/lib/devices";
+import { getDeviceListing, getDeviceListings } from "../src/lib/devices";
 import { catalogHardware, evaluateModel, getDeviceOverrides } from "../src/lib/hardware";
 import { recommendationModels } from "../src/data/recommendations";
 import { getRecommendations } from "../src/lib/recommendations";
@@ -60,4 +60,13 @@ describe("prerendered device recommendations", () => {
     expect(html).not.toContain("tok/s");
     expect(html).not.toContain("slow");
   });
+});
+
+it("keeps coding and lightweight picks relevant on every device", () => {
+  for (const device of getDeviceListings()) {
+    const { picks } = getDevicePreview(device);
+    expect(picks.code.every(m => m.uses.includes("code"))).toBe(true);
+    expect(picks.small.every(m => m.params <= 5 && m.memoryProfile !== "diffusion")).toBe(true);
+  }
+  expect(getDevicePreview(getDeviceListing("gpu:RTX 4090")!).picks.code.length).toBe(3);
 });

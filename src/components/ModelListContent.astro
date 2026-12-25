@@ -1,5 +1,6 @@
 ---
 import Footer from "@/components/Footer.astro"
+import ShareSetup from "@/components/ShareSetup.astro"
 import {
   models,
   LICENSE_LIST,
@@ -15,6 +16,7 @@ import IconGrid from "@/icons/grid.svg"
 import IconGridDots from "@/icons/grid-dots.svg"
 import IconList from "@/icons/list.svg"
 import IconChat from "@/icons/chat.svg"
+import IconCode from "@/icons/code.svg"
 import IconVision from "@/icons/vision.svg"
 import IconVideo from "@/icons/video.svg"
 import IconEdgeDevice from "@/icons/edge-device.svg"
@@ -50,7 +52,8 @@ import { USE_CATEGORIES, matchesUseCategory } from "@/lib/use-categories"
 // Recommendation categories — the page recommends the best models per use case
 // for the detected device instead of dumping the whole catalog.
 const REC_CATEGORIES = [
-  { key: "text", title: "Can I run coding models?", subtitle: "Chat, code and reasoning", Icon: IconChat },
+  { key: "text", title: "Can I run local LLMs?", subtitle: "Chat, code and reasoning", Icon: IconChat },
+  { key: "code", title: "Can I run coding models?", subtitle: "Code generation and refactoring", Icon: IconCode },
   { key: "image", title: "Can I run image models?", subtitle: "Generate images locally", Icon: IconVision },
   { key: "video", title: "Can I run video models?", subtitle: "Generate video locally", Icon: IconVideo },
   { key: "small", title: "Can I run tiny models?", subtitle: "On-device, 5B and under", Icon: IconEdgeDevice },
@@ -152,6 +155,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
           <span id="hw-status-text">Detecting…</span>
         </span>
       )}
+      <ShareSetup />
     </div>
     <div id="hw-bar" class="hw-spec-panel">
       <!-- GPU — locked on device pages; only VRAM is editable there -->
@@ -547,7 +551,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
       </div>
 
       <div class="filter-row">
-        <select id="filter-status" class="filter-select">
+        <select id="filter-status" aria-label="Grade" class="filter-select">
           <option value="all">Grade</option>
           <option value="featured">Popular</option>
           <option value="can-run">Can run (S/A/B)</option>
@@ -555,7 +559,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
           <option value="cannot-run">Too heavy (F)</option>
         </select>
 
-        <select id="filter-use" class="filter-select">
+        <select id="filter-use" aria-label="Task" class="filter-select">
           <option value="all">Task</option>
           {USE_CATEGORIES.map((cat) => (
             <option value={cat.key}>{cat.label}</option>
@@ -563,17 +567,24 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
           <option value="code">Coding</option>
         </select>
 
-        <select id="filter-provider" class="filter-select">
+        <select id="filter-provider" aria-label="Lab" class="filter-select">
           <option value="all">Lab</option>
           {providers.map((p) => <option value={p}>{p}</option>)}
         </select>
 
-        <select id="filter-license" class="filter-select">
+        <select id="filter-license" aria-label="License" class="filter-select">
           <option value="all">License</option>
           <option value="commercial">Commercial use</option>
           <option value="non-commercial">Non-commercial</option>
           {LICENSE_LIST.map((l) => <option value={l}>{l}</option>)}
         </select>
+
+        {otherModels.some(model => !isCurrentInLineage(model, models)) && (
+          <label class="inline-flex min-h-9 cursor-pointer items-center gap-2 px-1 text-[13px] text-secondary">
+            <input id="filter-previous" type="checkbox" class="size-4 accent-accent" />
+            Older versions
+          </label>
+        )}
 
         <select
           id="sort-select"
@@ -593,7 +604,33 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
       </div>
     </div>
 
-  <!-- Only materialize the controls when the advanced view is requested. -->
+  <!-- The initial list only needs names, links, license and fit. Build the
+       richer grid once on demand instead of hiding thousands of elements. -->
+  <template id="grid-fields">
+    <span data-badges class="inline-flex flex-wrap items-center gap-1">
+      {[
+        ["moe", "Mixture of Experts", "border-info/20 bg-info/5 text-info"],
+        ["tool", "Tool Use", "border-purple-400/30 bg-purple-400/10 text-purple-400"],
+        ["thinking", "Thinking / Reasoning", "border-sky-400/30 bg-sky-400/10 text-sky-400"],
+        ["vision", "Vision", "border-rose-400/30 bg-rose-400/10 text-rose-400"],
+        ["video", "Video generation", "border-orange-400/30 bg-orange-400/10 text-orange-400"],
+        ["star", "Popular", "border-yellow-400/30 bg-yellow-400/10 text-yellow-400"],
+      ].map(([icon, title, colors]) => (
+        <span data-icon={icon} title={title} class={`inline-flex h-5 shrink-0 items-center justify-center rounded border p-0.5 ${colors}`}>
+          <svg class="size-3"><use href={`#ic-${icon}`} /></svg>
+        </span>
+      ))}
+      <span data-license-link class="inline-flex min-h-5 cursor-pointer items-center gap-1 rounded border px-1.5 font-mono text-[11px] leading-tight transition-opacity hover:opacity-80">
+        <svg class="h-2.5 w-2.5 shrink-0" aria-hidden="true"><use href="#ic-license" /></svg>
+      </span>
+    </span>
+    <span data-time-ago class="shrink-0 font-mono text-[11px] text-muted/60"></span>
+    <span data-aa-score class="inline-flex items-center gap-1 text-muted" tabindex="0">
+      <span class="text-secondary"></span>
+    </span>
+    <span data-ctx class="inline-flex items-center gap-1 text-muted"><span class="text-secondary"></span> ctx</span>
+  </template>
+
   <template id="advanced-fields">
     <div data-advanced class="mt-3 border-t border-edge/30 pt-3">
       <div data-quant-options class="mb-2 flex flex-wrap gap-1"></div>
@@ -691,6 +728,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
   import type {
     HardwareInfo,
     HardwareOverrides,
+    MemoryProfile,
     Grade,
   } from "@/lib/hardware"
   import {
@@ -702,6 +740,9 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
     openCustomNumberInput,
     CUSTOM_SELECT_VALUE,
   } from "@/lib/hardware-ui"
+  import { customOverrides, hardwareParams, readHardwareParams, hardwareFromLink, writeHardwareParams, modelHref, withQuery } from "@/lib/hardware-url"
+  import { setupShareButton } from "@/lib/share-setup"
+  import { modelSearchIndex, normalizeModelSearch } from "@/lib/model-search"
   import { gradeGroup, summarizeGrades } from "@/lib/model-grades"
   import { enhanceDeviceSelect, vendorMark } from "@/lib/device-picker"
   import { deviceKeyToSlug, slugToDeviceKey } from "@/lib/device-slugs"
@@ -744,6 +785,18 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
   }
 
   const FILTERS_SESSION_KEY = "canirun:filters"
+  const selectedQuants = new Map<string, string>()
+
+  function catalogQuery(profile: URLSearchParams) {
+    const params = buildFilterQueryString()
+    if (location.pathname.startsWith("/models/")) params.delete("use")
+    writeHardwareParams(params, profile)
+    for (const [id, quant] of selectedQuants) params.append("quant", `${id}:${quant}`)
+    if (selectedQuants.size || (isBrowsePath() && new URLSearchParams(location.search).has("view"))) {
+      params.set("view", viewMode)
+    }
+    return params
+  }
 
   function saveFiltersToSession() {
     try {
@@ -759,11 +812,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
   }
 
   function syncFiltersToURL() {
-    const params = buildFilterQueryString()
-    if (window.location.pathname.startsWith("/models/")) params.delete("use")
-    const qs = params.toString() ? `?${params.toString()}` : ""
-    const path = window.location.pathname
-    history.replaceState({}, "", `${path}${qs}`)
+    history.replaceState(history.state, "", withQuery(location.pathname, catalogQuery(linkProfile)) + location.hash)
     saveFiltersToSession()
   }
 
@@ -775,9 +824,10 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
       params.has("use") ||
       params.has("provider") ||
       params.has("license") ||
+      params.has("previous") ||
       params.has("sort")
 
-    const restoredFromSession = !hasUrlFilters
+    const restoredFromSession = !hasUrlFilters && !params.has("device") && !params.has("quant") && !params.has("view")
     if (restoredFromSession) {
       try {
         const stored = sessionStorage.getItem(FILTERS_SESSION_KEY)
@@ -789,6 +839,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
           params.set("provider", storedParams.get("provider") || "all")
           params.set("license", storedParams.get("license") || "all")
           params.set("sort", storedParams.get("sort") || "")
+          if (storedParams.has("previous")) params.set("previous", "1")
         }
       } catch {
         // sessionStorage unavailable
@@ -801,8 +852,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
     activeProviderFilter = params.get("provider") || "all"
     activeLicenseFilter = params.get("license") || "all"
     showPreviousVersions = params.get("previous") === "1"
-    const sortParam = params.get("sort")
-    if (sortParam) currentSort = sortParam
+    currentSort = params.get("sort") || "score"
 
     const searchInput = $<HTMLInputElement>("#search-input")
     const statusSelect = $<HTMLSelectElement>("#filter-status")
@@ -822,8 +872,8 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
 
     if (restoredFromSession) {
       const cleanParams = buildFilterQueryString()
-      const qs = cleanParams.toString() ? `?${cleanParams.toString()}` : ""
-      history.replaceState({}, "", `${window.location.pathname}${qs}`)
+      if (isBrowsePath() && location.pathname !== "/models") cleanParams.delete("use")
+      history.replaceState(history.state, "", withQuery(location.pathname, cleanParams) + location.hash)
     }
   }
 
@@ -833,6 +883,45 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
   let currentHW: HardwareInfo
   // Device pages preview a GPU without overwriting the home default.
   let pageOverrides: HardwareOverrides | null = null
+  let linkProfile = new URLSearchParams()
+
+  // URL previews are page-local. In particular, opening somebody else's
+  // setup should not overwrite the hardware saved on this browser.
+  function setOverrides(overrides: HardwareOverrides) {
+    if (pageOverrides) pageOverrides = overrides
+    else saveHardwareOverrides(overrides)
+    currentHW = pageOverrides && overrides.device
+      ? hardwareFromLink(overrides, new URLSearchParams(location.search))
+      : applyOverrides(detectedHW, overrides)
+  }
+
+  function updateSetupLinks(updateAddress = false) {
+    const device = activeOverrides().device
+    linkProfile = device && device !== "auto" ? hardwareParams(currentHW, device) : new URLSearchParams()
+    if (updateAddress) {
+      const url = new URL(location.href)
+      writeHardwareParams(url.searchParams, linkProfile)
+      history.replaceState(history.state, "", url)
+    }
+    const compare = $<HTMLAnchorElement>(".page-hero a[href^='/compare?']")
+    if (compare) {
+      const url = new URL(compare.href)
+      writeHardwareParams(url.searchParams, linkProfile)
+      compare.setAttribute("href", url.pathname + url.search)
+    }
+    for (const link of $$<HTMLAnchorElement>(".page-hero a[href^='/models'], .page-hero a[href^='/releases'], #rec-empty a, [data-mode-btn]")) {
+      const url = new URL(link.href)
+      writeHardwareParams(url.searchParams, linkProfile)
+      link.setAttribute("href", url.pathname + url.search)
+    }
+    updatePickLinks()
+  }
+
+  function updatePickLinks() {
+    for (const link of $$<HTMLAnchorElement>("a.rec-card")) {
+      link.href = withQuery(link.pathname, linkProfile)
+    }
+  }
 
   function isDevicePage(): boolean {
     return Boolean(document.getElementById("results")?.dataset.deviceKey)
@@ -1119,44 +1208,22 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
 
   function handleDeviceChange(deviceKey: string) {
     if (deviceKey === "custom") {
-      const prev = getHardwareOverrides()
-      prev.device = "custom"
-      saveHardwareOverrides(prev)
-      return
-    }
-
-    const params = buildFilterQueryString()
-    const qs = params.toString() ? `?${params.toString()}` : ""
-
-    if (deviceKey === "auto") {
-      saveHardwareOverrides({})
-      currentHW = { ...detectedHW }
+      setOverrides(customOverrides(currentHW))
       updateHardwarePanel(currentHW)
+      updateSetupLinks(true)
       updateAllCards(currentHW)
-      history.pushState(
-        {},
-        "",
-        `${isBrowsePath() ? window.location.pathname : "/"}${qs}`,
-      )
       return
     }
 
-    const deviceOverrides = previewOverrides(deviceKey)
-    if (!deviceOverrides) return
-
-    saveHardwareOverrides(deviceOverrides)
-    currentHW = applyOverrides(detectedHW, deviceOverrides)
+    const next = deviceKey === "auto" ? {} : previewOverrides(deviceKey)
+    if (!next) return
+    setOverrides(next)
+    const path = isBrowsePath() ? location.pathname
+      : deviceKey === "auto" ? "/" : `/device/${deviceKeyToSlug(deviceKey)}`
+    history.pushState(history.state, "", withQuery(path, catalogQuery(linkProfile)))
     updateHardwarePanel(currentHW)
+    updateSetupLinks(true)
     updateAllCards(currentHW)
-
-    const slug = deviceKeyToSlug(deviceKey)
-    history.pushState(
-      {},
-      "",
-      isBrowsePath()
-        ? `${window.location.pathname}${qs}`
-        : `/device/${slug}${qs}`,
-    )
   }
 
   function openDevicePicker() {
@@ -1221,7 +1288,8 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
 
     function handleFieldChange() {
       $("#hw-example")?.classList.add("hidden")
-      const overrides = { ...activeOverrides() }
+      const active = activeOverrides()
+      const overrides = active.device ? { ...active } : customOverrides(currentHW)
       const lockedKey = document.getElementById("results")?.dataset.deviceKey
       const memoryGB = readSelectNumber(ramSelect)
       if (memoryGB) {
@@ -1238,7 +1306,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
         if (gpuCount > 1) overrides.gpuCount = gpuCount
         else delete overrides.gpuCount
       }
-      if (!overrides.device || overrides.device === "auto") {
+      if (!active.device || active.device === "auto") {
         if (lockedKey) {
           overrides.device = lockedKey
         } else {
@@ -1250,12 +1318,8 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
           }
         }
       }
-      if (isDevicePage()) {
-        pageOverrides = overrides
-      } else {
-        saveHardwareOverrides(overrides)
-      }
-      currentHW = applyOverrides(detectedHW, overrides)
+      setOverrides(overrides)
+      updateSetupLinks(true)
       if ((currentHW.isAppleSilicon || currentHW.isUnifiedMemory) && sysramSelect) {
         const opt = sysramSelect.options[0]
         if (opt) opt.textContent = `${currentHW.totalUsableRAM ?? "—"} GB`
@@ -1316,6 +1380,54 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
       quantsCache.set(card, quants)
     }
     return quants
+  }
+
+  function mountGridFields() {
+    const template = $<HTMLTemplateElement>("#grid-fields")
+    if (!template) return
+    for (const { card, uses } of catalog) {
+      const data = card.dataset
+      const fields = template.content.cloneNode(true) as DocumentFragment
+      const badges = fields.querySelector<HTMLElement>("[data-badges]")!
+      const keys = data.iconKeys?.split(" ") ?? []
+      for (const icon of badges.querySelectorAll<HTMLElement>("[data-icon]")) {
+        if (!keys.includes(icon.dataset.icon!)) icon.remove()
+        else if (icon.dataset.icon === "vision" && uses.includes("image")) icon.title = "Image generation"
+      }
+      const license = badges.querySelector<HTMLElement>("[data-license-link]")!
+      const source = card.querySelector<HTMLElement>("[data-license-icon]")
+      if (source && data.license) {
+        license.append(data.license)
+        license.title = source.dataset.tooltip!
+        license.dataset.licenseLink = source.dataset.licenseLink!
+        const colors = data.licenseTier === "open" ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-400"
+          : data.licenseTier === "partial" ? "border-amber-400/30 bg-amber-400/10 text-amber-400"
+          : "border-orange-400/30 bg-orange-400/10 text-orange-400"
+        license.classList.add(...colors.split(" "))
+      } else license.remove()
+      const title = card.querySelector("h3")!
+      card.querySelector("[data-card-provider]")!.append(badges)
+      if (data.ago) {
+        const time = fields.querySelector("[data-time-ago]")!
+        time.textContent = data.ago
+        title.parentElement!.after(time)
+      }
+      if (data.benchmark) {
+        const score = fields.querySelector<HTMLElement>("[data-aa-score]")!
+        score.dataset.tooltip = data.benchmarkTip!
+        score.setAttribute("aria-label", `${data.benchmarkName} score ${data.benchmark} ${data.benchmarkBadge}${data.preliminary ? ", preliminary" : ""}`)
+        score.firstElementChild!.textContent = data.benchmark + (data.preliminary ? "*" : "")
+        score.append(data.benchmarkBadge!)
+        card.querySelector("[data-card-stats]")!.prepend(score)
+      }
+      if (data.memoryProfile !== "diffusion") {
+        const ctx = fields.querySelector("[data-ctx]")!
+        const tokens = Number(data.context)
+        ctx.firstElementChild!.textContent = tokens === 1048576 ? "1M" : `${Math.round(tokens / 1024)}K`
+        card.querySelector("[data-vram]")!.after(ctx)
+      }
+    }
+    template.remove()
   }
 
   function mountAdvancedFields() {
@@ -1384,7 +1496,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
       grade,
     } = evaluateModelComplete(vram, hw, params, {
       activeParamsBillions: activeParams,
-      memoryProfile: card.dataset.memoryProfile === "diffusion" ? "diffusion" : "autoregressive",
+      memoryProfile: card.dataset.memoryProfile as MemoryProfile,
     })
     const gradeInfo = GRADES[grade]
 
@@ -1465,10 +1577,9 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
 
     const tokEl = card.querySelector<HTMLElement>("[data-tok-speed]")
     if (tokEl) {
-      const shown = toks !== null && status !== "cannot-run" ? toks : 0
-      tokEl.textContent = `~${shown} tok/s`
+      tokEl.textContent = toks === null ? "—" : `~${toks} tok/s`
 
-      if (toks !== null && status !== "cannot-run") {
+      if (toks !== null) {
         tokEl.dataset.tok = String(toks)
         tokEl.tabIndex = 0
         tokEl.setAttribute(
@@ -1487,7 +1598,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
         delete tokEl.dataset.tok
         tokEl.removeAttribute("tabindex")
         tokEl.removeAttribute("aria-label")
-        tokEl.className = "font-mono text-[13px] text-cannot-run/70"
+        tokEl.className = "font-mono text-[13px] text-muted"
       }
     }
 
@@ -1499,6 +1610,10 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
       card.dataset.selectedQuant = String(quantIndex)
     }
 
+    const link = card.parentElement as HTMLAnchorElement
+    const quant = card.dataset.quantNames?.split(",")[quantIndex]
+    const path = modelHref(card.dataset.modelId!, linkProfile, quant === "Q4_K_M" ? undefined : quant)
+    if (link.getAttribute("href") !== path) link.href = path
     card.dataset.status = status
     card.dataset.score = String(score)
   }
@@ -1509,7 +1624,8 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
       return
     }
     for (const { card } of catalog) {
-      const qi = parseInt(card.dataset.selectedQuant || "0")
+      const selected = selectedQuants.get(card.dataset.modelId!)
+      const qi = selected ? card.dataset.quantNames!.split(",").indexOf(selected) : Number(card.dataset.selectedQuant)
       updateModelCard(card, hw, qi)
     }
     sortAndAnimateCards()
@@ -1695,6 +1811,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
     }
     section.setAttribute("aria-busy", "false")
 
+    updatePickLinks()
     const nameEl = $("#rec-device-name")
     if (nameEl && !isDevicePage()) {
       // Follow the device chosen in the hardware panel so the header matches
@@ -1739,7 +1856,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
       return {
         card,
         link: card.parentElement!,
-        name: (data.modelName ?? "").toLowerCase(),
+        search: modelSearchIndex(data.modelId!, data.modelName!, data.provider!),
         provider: data.provider,
         license: data.license,
         isCommercial: data.commercial === "true",
@@ -1755,14 +1872,14 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
   document.addEventListener("astro:before-swap", () => { catalog = [] })
 
   function applyFilters() {
-    const query = searchQuery.toLowerCase()
+    const query = normalizeModelSearch(searchQuery)
     const visibleGrades: Grade[] = []
     let featuredVisible = 0
     let restVisible = 0
 
     for (const entry of catalog) {
-      const { card, link, name, provider, isFeatured, license, isCommercial } = entry
-      let show = query ? name.includes(query) : showPreviousVersions || !entry.superseded
+      const { card, link, search, provider, isFeatured, license, isCommercial } = entry
+      let show = query ? search.includes(query) : showPreviousVersions || !entry.superseded
 
       if (activeStatusFilter === "featured") show &&= isFeatured
       else if (["can-run", "tight", "cannot-run"].includes(activeStatusFilter))
@@ -1822,16 +1939,15 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
     if (licenseSelect) licenseSelect.value = "all"
     if (previousToggle) previousToggle.checked = false
 
+    currentSort = "score"
+    const sortSelect = $<HTMLSelectElement>("#sort-select")
+    if (sortSelect) sortSelect.value = currentSort
     if (window.location.pathname.startsWith("/models/")) {
-      window.location.assign("/models")
+      saveFiltersToSession()
+      window.location.assign(withQuery("/models", catalogQuery(linkProfile)))
       return
     }
-
-    try {
-      sessionStorage.removeItem(FILTERS_SESSION_KEY)
-    } catch {
-      // sessionStorage unavailable
-    }
+    sortAndAnimateCards()
     applyFilters()
     syncFiltersToURL()
   }
@@ -1852,14 +1968,14 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
 
     useSelect?.addEventListener("change", () => {
       const next = useSelect.value
+      activeUseFilter = next
       if (isBrowsePath()) {
-        const params = buildFilterQueryString()
+        saveFiltersToSession()
+        const params = catalogQuery(linkProfile)
         params.delete("use")
-        const qs = params.toString() ? `?${params.toString()}` : ""
-        window.location.assign(`${getCategoryPath(next)}${qs}`)
+        window.location.assign(withQuery(getCategoryPath(next), params))
         return
       }
-      activeUseFilter = next
       applyFilters()
       syncFiltersToURL()
     })
@@ -1899,8 +2015,13 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
         const card = btn.closest<HTMLElement>("[data-model-id]")
         if (!card || !currentHW) return
         const qi = parseInt(btn.dataset.quantBtn || "0")
+        const names = card.dataset.quantNames!.split(",")
+        if (qi === Math.max(0, names.indexOf("Q4_K_M"))) selectedQuants.delete(card.dataset.modelId!)
+        else selectedQuants.set(card.dataset.modelId!, names[qi])
         updateModelCard(card, currentHW, qi)
+        sortAndAnimateCards()
         applyFilters()
+        syncFiltersToURL()
         return
       }
       // Set view-transition-name only on the clicked card title to avoid 147 simultaneous layers.
@@ -2075,12 +2196,14 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
   async function init(main: HTMLElement) {
     if (!main.isConnected) return
     const key = main.dataset.deviceKey
-    const overrides = key ? previewOverrides(key) : null
+    const params = new URLSearchParams(location.search)
+    const shared = readHardwareParams(params, key)
+    const overrides = shared ?? (key ? previewOverrides(key) : null)
     // A mobile family may omit RAM. Keep the labeled example when the visitor
     // is on a desktop or the browser cannot determine the phone's memory.
     let hardware: HardwareInfo
-    let needsScoring = !overrides
-    if (!overrides) {
+    let needsScoring = !overrides || Boolean(shared)
+    if (!key || !overrides) {
       hardware = await getBrowserHardware()
     } else if (overrides.isMobile && !overrides.ramGB) {
       const phone = await getBrowserHardware().catch(() => null)
@@ -2100,8 +2223,15 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
     if (!main.isConnected) return
     pageOverrides = overrides
     detectedHW = hardware
-    currentHW = applyOverrides(detectedHW, overrides ?? undefined)
+    currentHW = shared ? hardwareFromLink(shared, params) : applyOverrides(detectedHW, overrides ?? undefined)
+    if (shared) $("#hw-example")?.classList.add("hidden")
     updateHardwarePanel(currentHW)
+    updateSetupLinks()
+    setupShareButton(() => {
+      const search = catalogQuery(hardwareParams(currentHW, activeOverrides().device))
+      if (isBrowsePath()) search.set("view", viewMode)
+      return withQuery(location.pathname, search)
+    })
     if (!needsScoring) return
     // Yield to the main thread so the hardware bar paints before card/rec scoring.
     await new Promise<void>((resolve) => setTimeout(resolve, 0))
@@ -2168,6 +2298,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
     const iconList = $("#view-icon-list")
     const label = $("#view-label")
 
+    if (viewMode !== "list") mountGridFields()
     if (viewMode === "advanced") mountAdvancedFields()
     $("#browse-section")?.classList.toggle("advanced-view", viewMode === "advanced")
 
@@ -2207,6 +2338,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
       viewMode = modes[(idx + 1) % modes.length]
       localStorage.setItem("viewMode", viewMode)
       applyViewMode()
+      if (selectedQuants.size || new URLSearchParams(location.search).has("view")) syncFiltersToURL()
     })
   }
 
@@ -2285,25 +2417,15 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
         applyFilters()
       }
 
-      const path = window.location.pathname
-      const deviceMatch = path.match(/^\/device\/([^/]+)/)
-      if (deviceMatch) {
-        const key = slugToDeviceKey(deviceMatch[1])
-        if (key && detectedHW) {
-          const deviceOverrides = previewOverrides(key)
-          if (deviceOverrides) {
-            pageOverrides = deviceOverrides
-            currentHW = applyOverrides(detectedHW, deviceOverrides)
-            updateHardwarePanel(currentHW)
-            updateAllCards(currentHW)
-          }
-        }
-      } else if (path === "/" && detectedHW) {
-        pageOverrides = null
-        currentHW = applyOverrides(detectedHW)
-        updateHardwarePanel(currentHW)
-        updateAllCards(currentHW)
-      }
+      if (!detectedHW) return
+      const params = new URLSearchParams(location.search)
+      const slug = location.pathname.match(/^\/device\/([^/]+)/)?.[1]
+      const key = slug ? slugToDeviceKey(slug) : null
+      pageOverrides = readHardwareParams(params, key ?? undefined) ?? (key ? previewOverrides(key) : null)
+      currentHW = pageOverrides ? hardwareFromLink(pageOverrides, params) : applyOverrides(detectedHW)
+      updateHardwarePanel(currentHW)
+      updateSetupLinks()
+      updateAllCards(currentHW)
     })
   }
 
@@ -2617,6 +2739,8 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
     if (!resultsEl) return
 
     pageOverrides = null
+    linkProfile = new URLSearchParams()
+    selectedQuants.clear()
     activeStatusFilter = "all"
     activeUseFilter = "all"
     activeProviderFilter = "all"
@@ -2664,6 +2788,19 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
     recCompanyCounts = JSON.parse($("#recommendations")?.dataset.companyCounts || "{}")
     if (recMode === "browse") {
       catalog = indexCards()
+      if (params.has("quant")) {
+        const requested = new Map(params.getAll("quant").map(value => {
+          const [id, name] = value.split(":")
+          return [id, name] as const
+        }))
+        for (const { card } of catalog) {
+          const id = card.dataset.modelId!
+          const name = requested.get(id)
+          if (name && card.dataset.quantNames?.split(",").includes(name)) selectedQuants.set(id, name)
+        }
+      }
+      const view = params.get("view")
+      if (view === "list" || view === "simple" || view === "advanced") viewMode = view
       readFiltersFromURL()
       if (pageUse && pageUse !== "all") {
         activeUseFilter = pageUse
@@ -2777,6 +2914,24 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
   .hw-card-title {
     font-weight: 500;
     color: var(--color-primary);
+  }
+
+  /* The status grows when the browser finishes detection. Keep it on its
+     own line so Share setup stays beside the title on narrow screens. */
+  @container hw-card (width < 32rem) {
+    .hw-card-head {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      padding-inline: 0.875rem;
+    }
+
+    .hw-card-head :global([data-share-setup]) {
+      grid-area: 1 / 2;
+    }
+
+    .hw-card-status, #hw-example {
+      grid-column: 1 / -1;
+    }
   }
 
   .hw-card-status {
@@ -3522,10 +3677,7 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
   .list-view .model-card [data-badges],
   .list-view .model-card [data-time-ago],
   .list-view .model-card [data-aa-score],
-  .list-view .model-card [data-aa-sep],
   .list-view .model-card [data-ctx],
-  .list-view .model-card [data-ctx-sep],
-  .list-view .model-card [data-tok-sep],
   .list-view .model-card [data-status-label] {
     display: none !important;
   }
@@ -3570,6 +3722,11 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
 
   .list-view .model-card h3 {
     font-size: 0.9375rem;
+  }
+
+  #browse-section > .grid:not(.list-view) .model-card h3 {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .list-view .model-card [data-card-stats] {
@@ -3739,6 +3896,17 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
   #browse-section [data-aa-score] {
     cursor: help;
     border-bottom: 1px dotted color-mix(in srgb, currentColor 42%, transparent);
+  }
+
+  #browse-section > .grid:not(.list-view) [data-card-stats] {
+    flex-wrap: wrap;
+    row-gap: 0.3rem;
+  }
+
+  #browse-section > .grid:not(.list-view) [data-card-stats] > :not(:first-child)::before {
+    content: "·";
+    margin-right: 0.4rem;
+    color: var(--color-edge);
   }
 
   :where(#browse-section) [data-tok-speed][data-tok] {
