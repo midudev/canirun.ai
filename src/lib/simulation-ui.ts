@@ -1,6 +1,6 @@
 import { GRADES, getDisplayName, acceleratorCount, type HardwareInfo } from "./hardware"
 import { hardwareParams, modelHref, writeHardwareParams } from "./hardware-url"
-import { BASE_CONTEXT, contextLabel, findAlternative, simulate, type SimulationModel, type Alternative } from "./model-simulation"
+import { BASE_CONTEXT, contextLabel, extraCacheLabel, findAlternative, simulate, type SimulationModel, type Alternative } from "./model-simulation"
 import { setupShareButton } from "./share-setup"
 
 // The catalog is only needed if the selected configuration is too heavy.
@@ -79,10 +79,9 @@ export function setupModelSimulation(root: HTMLElement) {
     sidebar.style.color = verdict.style.color
     document.querySelector<HTMLElement>("#hw-compat [data-selected-name]")!.textContent = quant
     if (context) {
-      context.disabled = false
-      const extra = cacheGB < 0.1 ? `${Math.round(cacheGB * 1024)} MB` : `${cacheGB.toFixed(2)} GB`
+      context.disabled = context.options.length < 2
       root.querySelector<HTMLElement>("[data-cache]")!.textContent = cacheGB
-        ? `+${extra} at ${contextLabel(tokens)} vs 4K` : "4K baseline"
+        ? `${extraCacheLabel(cacheGB)} at ${contextLabel(tokens)} vs 4K` : "4K baseline"
     }
     if (updateAddress) {
       const url = new URL(location.href)

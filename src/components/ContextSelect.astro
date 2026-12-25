@@ -1,0 +1,123 @@
+---
+import { contextLabel, contextOptions, extraCacheGB, extraCacheLabel } from "@/lib/model-simulation"
+
+interface Props {
+  limit: number
+  cacheBytes: number
+}
+
+const { limit, cacheBytes } = Astro.props
+const options = contextOptions(limit).map(tokens => ({
+  tokens,
+  label: contextLabel(tokens),
+  extra: extraCacheLabel(extraCacheGB(cacheBytes, tokens)),
+}))
+const valueWidth = Math.max(...options.map(option => option.label.length))
+---
+
+<label class="relative inline-flex shrink-0 items-center text-secondary">
+  <span class="pointer-events-none absolute w-[4.25rem] border-r border-secondary/25 text-center text-[13px] leading-4">
+    Context
+  </span>
+  <select
+    id="context-tokens"
+    disabled
+    style={`min-width: ${valueWidth}ch`}
+    class="box-content min-h-8.5 cursor-pointer appearance-none items-center justify-center rounded-lg border border-edge bg-surface-hover pr-7 pl-[4.75rem] text-center font-mono text-sm font-medium text-primary transition-colors enabled:hover:border-accent/50 focus-visible:border-accent disabled:cursor-default pointer-coarse:min-h-10.5 pointer-coarse:text-base"
+  >
+    {options.map(({ tokens, label, extra }) => (
+      <option value={tokens} aria-description={extra}>{label}</option>
+    ))}
+  </select>
+  {options.length > 1 && (
+    <svg
+      class="pointer-events-none absolute right-2 size-3.5 motion-safe:transition-transform"
+      viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25"
+      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+    >
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  )}
+</label>
+
+<style>
+  select:has(option:only-child) {
+    background: transparent;
+    border-color: transparent;
+    padding-right: 0;
+  }
+
+  select:is(:enabled:hover, :focus-visible, :open) + svg {
+    color: var(--color-accent);
+  }
+
+  select:open {
+    border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-edge));
+    background: color-mix(in srgb, var(--color-accent) 6%, var(--color-surface-raised));
+  }
+
+  select:open + svg {
+    rotate: 180deg;
+  }
+
+  /* Keep the system picker on touch devices and in browsers without customizable selects. */
+  @media (pointer: fine) {
+    @supports (appearance: base-select) {
+      select, select::picker(select) {
+        appearance: base-select;
+      }
+
+      select::picker-icon {
+        display: none;
+      }
+
+      select::picker(select) {
+        position-area: bottom span-left;
+        position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+        min-width: 11rem;
+        margin-block: 0.3rem;
+        padding: 0.3125rem;
+        border: 1px solid var(--color-edge);
+        border-radius: 0.75rem;
+        background: var(--color-surface-card);
+        color: var(--color-primary);
+        box-shadow: 0 12px 32px rgb(0 0 0 / 20%), 0 2px 6px rgb(0 0 0 / 10%);
+      }
+
+      option {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.625rem;
+        border-radius: 0.4rem;
+        font-size: 13px;
+        line-height: 1.2;
+        cursor: pointer;
+        outline-offset: -2px;
+      }
+
+      option::after {
+        content: attr(aria-description);
+        margin-left: auto;
+        font-size: 12px;
+        font-weight: 400;
+        color: var(--color-secondary);
+      }
+
+      option::checkmark {
+        width: 0.875rem;
+        font-family: var(--font-sans);
+        font-weight: 600;
+      }
+
+      option:is(:hover, :focus) {
+        background: var(--color-surface-hover);
+      }
+
+      option:checked {
+        color: color-mix(in srgb, var(--color-can-run) 86%, var(--color-primary));
+        background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+      }
+    }
+  }
+</style>

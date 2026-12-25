@@ -30,7 +30,8 @@ import CompanyLogo from "@/components/CompanyLogo.astro"
 import { catalogAssets } from "@/lib/catalog-assets"
 import { simulationModel } from "@/data/recommendations"
 import { contextProfile } from "@/data/context"
-import { contextLabel, contextOptions } from "@/lib/model-simulation"
+import { contextLabel } from "@/lib/model-simulation"
+import ContextSelect from "@/components/ContextSelect.astro"
 import ShareSetup from "@/components/ShareSetup.astro"
 import { getModelDevices } from "@/lib/device-preview"
 import { formatMemory } from "@/lib/devices"
@@ -88,7 +89,7 @@ const licenseHint = licenseTier === "open"
 
 const q4 = model.quants.find((quant) => quant.name === "Q4_K_M")
 const defaultQuant = q4 ?? model.quants[0]
-const contexts = contextOptions(model.contextLength)
+const cache = contextProfile(model)
 const exampleDevices = getModelDevices(defaultQuant.vramGB)
 const licenseInfo = model.license
   ? LICENSE_BY_ID.get(getLicenseSlug(model.license))
@@ -450,15 +451,10 @@ const modelFaqs = [
             <div class="ml-auto"><ShareSetup /></div>
           </div>
           <div class="mb-3 rounded-xl border border-edge bg-surface-card p-4">
-            <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <a href="#hardware" id="simulation-device" class="max-w-full truncate text-sm font-medium text-secondary hover:text-accent">Hardware settings</a>
               {showContextSimulator && (
-                <label class="inline-flex items-center gap-2 text-sm text-secondary">
-                  Context
-                  <select id="context-tokens" class="cursor-pointer rounded-lg border border-edge bg-surface px-2.5 py-2 font-mono text-sm text-primary" disabled>
-                    {contexts.map(tokens => <option value={tokens}>{contextLabel(tokens)}</option>)}
-                  </select>
-                </label>
+                <ContextSelect limit={model.contextLength} cacheBytes={cache.bytes} />
               )}
             </div>
             <p id="simulation-result" class="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 font-mono text-sm text-secondary" aria-live="polite">
@@ -468,7 +464,7 @@ const modelFaqs = [
             </p>
             {showContextSimulator && (
               <p class="mt-1 text-xs leading-relaxed text-muted">
-                <span data-cache>4K baseline</span> · {contextProfile(model).generic ? "Generic FP16 cache estimate (128 KiB/token)" : "Estimated FP16 KV cache for one session"}.
+                <span data-cache>4K baseline</span> · {cache.generic ? "Generic FP16 cache estimate (128 KiB/token)" : "Estimated FP16 KV cache for one session"}.
                 {" "}<a href="/why#context-memory" class="underline underline-offset-2 hover:text-primary">How it works</a>
               </p>
             )}

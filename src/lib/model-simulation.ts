@@ -16,6 +16,11 @@ export function extraCacheGB(bytesPerToken: number, tokens: number) {
   return Math.max(0, tokens - BASE_CONTEXT) * bytesPerToken / 1024 ** 3
 }
 
+export function extraCacheLabel(cacheGB: number) {
+  if (!cacheGB) return "Baseline"
+  return cacheGB < 0.1 ? `+${Math.round(cacheGB * 1024)} MB` : `+${cacheGB.toFixed(2)} GB`
+}
+
 export interface SimulationModel {
   id: string
   family: string

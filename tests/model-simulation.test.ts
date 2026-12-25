@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test"
 import { models } from "../src/data/models"
 import { alternatives, simulationModel } from "../src/data/recommendations"
 import { catalogHardware, getDeviceOverrides, evaluateModelComplete } from "../src/lib/hardware"
-import { contextOptions, extraCacheGB, simulate, findAlternative } from "../src/lib/model-simulation"
+import { contextOptions, extraCacheGB, extraCacheLabel, simulate, findAlternative } from "../src/lib/model-simulation"
 
 const gpu = catalogHardware(getDeviceOverrides("gpu:RTX 4090")!)
 const byId = (id: string) => simulationModel(models.find(m => m.id === id)!)
@@ -24,6 +24,15 @@ describe("context estimates", () => {
     expect(extraCacheGB(llama.cacheBytes, 16384)).toBe(1.5)
     expect(simulate(llama, 12, 4096, gpu)).toMatchObject(evaluateModelComplete(12, gpu, 8))
     expect(simulate(llama, 12, 131072, gpu)).toMatchObject({ status: "cannot-run", toksPerSec: null, totalGB: 27.5 })
+  })
+
+  it("uses the same cache increases for context choices and the active estimate", () => {
+    const model = byId("gpt-oss-20b")
+    const label = (tokens: number) => extraCacheLabel(extraCacheGB(model.cacheBytes, tokens))
+    expect(label(4096)).toBe("Baseline")
+    expect(label(8192)).toBe("+96 MB")
+    expect(label(16384)).toBe("+0.28 GB")
+    expect(label(model.context)).toBe(extraCacheLabel(simulate(model, 12, model.context, gpu).cacheGB))
   })
 
   it("counts only growing layers and does not scale KV by the MoE active fraction", () => {
