@@ -1,8 +1,7 @@
-import type { APIRoute } from 'astro';
 import { renderOgImage } from '@/lib/og';
 
-export const GET: APIRoute = async () => {
-  const jpeg = await renderOgImage({
+export async function renderHome() {
+  return renderOgImage({
     type: 'div',
     props: {
       style: {
@@ -100,8 +99,4 @@ export const GET: APIRoute = async () => {
       ],
     },
   });
-
-  return new Response(jpeg, {
-    headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=31536000, immutable' },
-  });
-};
+}

@@ -8,8 +8,8 @@
     "node": ">=24.0.0"
   },
   "scripts": {
-    "dev": "pnpm packages:build && astro dev",
-    "build": "pnpm packages:build && astro build",
+    "dev": "pnpm packages:build && bun scripts/og/build.ts && astro dev",
+    "build": "pnpm packages:build && bun scripts/og/build.ts && astro build",
     "preview": "astro preview",
     "deploy": "pnpm build && cf deploy --prebuilt",
     "cf-typegen": "cf workers types",
@@ -35,7 +35,6 @@
     "comlink": "4.4.2",
     "pdfjs-dist": "6.5.438",
     "satori": "0.64.3",
-    "sharp": "0.35.6",
     "tailwindcss": "4.3.5"
   },
   "devDependencies": {
@@ -43,6 +42,7 @@
     "@webgpu/types": "0.1.74",
     "cf": "1.2.0",
     "tsx": "4.23.15",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "@types/bun": "1.5.0"
   }
 }

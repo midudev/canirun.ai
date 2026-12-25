@@ -1,13 +1,6 @@
-import type { APIRoute, GetStaticPaths } from 'astro';
-import { models } from '@/data/models';
+import type { models } from '@/data/models';
 import { renderOgImage, badge } from '@/lib/og';
 import { getModelUseCategories } from '@/lib/use-categories';
-
-export const getStaticPaths: GetStaticPaths = () =>
-  models.map((model) => ({
-    params: { id: model.id },
-    props: { model },
-  }));
 
 function getModelBadges(model: (typeof models)[number]) {
   const badges = [];
@@ -28,9 +21,7 @@ function getModelBadges(model: (typeof models)[number]) {
   return badges;
 }
 
-export const GET: APIRoute = async ({ props }) => {
-  const { model } = props as { model: (typeof models)[number] };
-
+export async function renderModel(model: (typeof models)[number]) {
   const contextStr =
     model.contextLength >= 1024
       ? `${Math.round(model.contextLength / 1024)}K`
@@ -59,7 +50,7 @@ export const GET: APIRoute = async ({ props }) => {
     },
   }));
 
-  const jpeg = await renderOgImage({
+  return renderOgImage({
     type: 'div',
     props: {
       style: {
@@ -213,8 +204,4 @@ export const GET: APIRoute = async ({ props }) => {
       ],
     },
   });
-
-  return new Response(jpeg, {
-    headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=31536000, immutable' },
-  });
-};
+}

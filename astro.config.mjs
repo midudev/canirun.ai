@@ -33,7 +33,6 @@ const LATIN_UNICODE_RANGE = [
 export default defineConfig({
   site: 'https://canirun.ai',
   adapter: cloudflare({
-    // OG images (satori + resvg + sharp) are prerendered at build time and need native Node modules.
     prerenderEnvironment: 'node',
     // Everything is prerendered: optimize images at build time, no runtime Images binding.
     imageService: 'compile',
@@ -153,10 +152,6 @@ export default defineConfig({
   redirects: astroRedirects(),
   vite: {
     plugins: [tailwindcss()],
-    // Native, build-time-only deps for OG images: never pre-bundle them for the workerd dev environment.
-    optimizeDeps: {
-      exclude: ['@resvg/resvg-js', 'sharp'],
-    },
     worker: {
       format: 'es'
     }
