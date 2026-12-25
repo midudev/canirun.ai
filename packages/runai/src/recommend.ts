@@ -10,23 +10,20 @@ import { evaluateModel, evaluateModelComplete } from "@canirun/compatibility";
 import type { RecommendedModel, CliHardwareInfo } from "./types";
 import { RUNAI_MODEL_DIR } from "./config";
 
-let _installedFileSet: Set<string> | null = null;
-let _installedFileSetAge = 0;
-const INSTALLED_CACHE_TTL_MS = 5_000;
+export interface CatalogFilters {
+  task?: string;
+  sort?: "best" | "speed" | "size";
+  maxSize?: number;
+  fit?: boolean;
+}
 
 function getInstalledFileSet(): Set<string> {
-  const now = Date.now();
-  if (_installedFileSet && now - _installedFileSetAge < INSTALLED_CACHE_TTL_MS) {
-    return _installedFileSet;
-  }
   try {
-    const entries = readdirSync(RUNAI_MODEL_DIR);
-    _installedFileSet = new Set(entries.map((e) => typeof e === "string" ? e.toLowerCase() : ""));
+    const entries = readdirSync(RUNAI_MODEL_DIR, { withFileTypes: true });
+    return new Set(entries.filter(entry => entry.isFile()).map(entry => entry.name.toLowerCase()));
   } catch {
-    _installedFileSet = new Set();
+    return new Set();
   }
-  _installedFileSetAge = now;
-  return _installedFileSet;
 }
 
 const catalogModels: AIModel[] = models.filter((model) => model.quants.length > 0);
@@ -106,7 +103,11 @@ function computeRankingScore(
   return Math.round(score);
 }
 
-function compareRecommendations(a: RecommendedModel, b: RecommendedModel): number {
+function compareRecommendations(a: RecommendedModel, b: RecommendedModel, sort?: CatalogFilters["sort"]): number {
+  if (sort === "size" && a.diskNeededGB !== b.diskNeededGB) return a.diskNeededGB - b.diskNeededGB;
+  if (sort === "speed" && a.expectedTokensPerSec !== b.expectedTokensPerSec) {
+    return (b.expectedTokensPerSec ?? -1) - (a.expectedTokensPerSec ?? -1);
+  }
   if (b.score !== a.score) return b.score - a.score;
   if (b.paramsBillions !== a.paramsBillions) return b.paramsBillions - a.paramsBillions;
   if (a.memoryNeededGB !== b.memoryNeededGB) return b.memoryNeededGB - a.memoryNeededGB;
@@ -116,13 +117,18 @@ function compareRecommendations(a: RecommendedModel, b: RecommendedModel): numbe
 function pickBestQuant(
   entry: CatalogEntry,
   hw: CliHardwareInfo,
+  installed: Set<string>,
+  filters: CatalogFilters,
   includeUnfit = false,
 ): RecommendedModel | null {
   const { model, quants, evaluation } = entry;
+  if (filters.task && !model.useCase.includes(filters.task)) return null;
   let best: { quant: typeof quants[number]; result: ReturnType<typeof evaluateModelComplete>; score: number } | undefined;
   let fallback: typeof quants[number] | undefined;
   for (const quant of quants) {
+    if (filters.maxSize !== undefined && (entry.downloadGiB ?? quant.diskGB) > filters.maxSize) continue;
     const status = evaluateModel(quant.vramGB, hw);
+    if (filters.fit && status !== "can-run") continue;
     if (status === "cannot-run" || status === "unknown") {
       if (includeUnfit && (!fallback || quant.vramGB < fallback.vramGB)) fallback = quant;
       continue;
@@ -142,7 +148,7 @@ function pickBestQuant(
     grade: result.grade, status: result.status, expectedTokensPerSec: result.toksPerSec,
     memoryNeededGB: quant.vramGB, diskNeededGB: quant.diskGB,
     paramsBillions: model.paramsBillions, activeParamsBillions: evaluation.activeParamsBillions,
-    downloaded: getInstalledFileSet().has(entry.filename),
+    downloaded: installed.has(entry.filename),
   };
 }
 
@@ -151,13 +157,14 @@ function isGenerationOnly(model: CatalogModel): boolean {
   return uses.length > 0 && uses.every((use) => use === "image" || use === "video");
 }
 
-export function recommendTopModels(hw: CliHardwareInfo, limit = 3): RecommendedModel[] {
+export function recommendTopModels(hw: CliHardwareInfo, limit = 3, filters: CatalogFilters = {}): RecommendedModel[] {
   const candidates: RecommendedModel[] = [];
+  const installed = getInstalledFileSet();
   for (const entry of currentCatalog) {
-    const best = pickBestQuant(entry, hw);
+    const best = pickBestQuant(entry, hw, installed, filters);
     if (best) candidates.push(best);
   }
-  return candidates.sort(compareRecommendations).slice(0, limit);
+  return candidates.sort((a, b) => compareRecommendations(a, b, filters.sort)).slice(0, limit);
 }
 
 export type CatalogMatchKind = "exact" | "alias" | "prefix" | "fuzzy";
@@ -236,7 +243,7 @@ const searchIndex = catalogModels.filter(model => !isGenerationOnly(model)).map(
     model, id, name, ollama, ollamaFamily, compactId, compactOllama, compactName, repo, ggufRepo,
     filename: id.endsWith(".gguf") ? id : `${id}.gguf`,
     current: !model.lineage || lineages.get(model.lineage) === model,
-    quants, source,
+    quants, source, downloadGiB: download ? download.bytes / 1024 ** 3 : undefined,
     evaluation: { activeParamsBillions: inferenceParamsBillions(model), memoryProfile: model.memoryProfile },
     quality: paramsQualityScore(model.paramsBillions),
     sizeBonus: Math.min(24, model.paramsBillions * 0.45),
@@ -249,6 +256,7 @@ const searchIndex = catalogModels.filter(model => !isGenerationOnly(model)).map(
 });
 type CatalogEntry = typeof searchIndex[number];
 const currentCatalog = searchIndex.filter(entry => entry.current && entry.source);
+export const catalogTasks = [...new Set(searchIndex.filter(entry => entry.source).flatMap(entry => entry.model.useCase))].sort();
 
 function scoreModelQuery(entry: CatalogEntry, q: ReturnType<typeof normalizeQuery>): {
   kind: CatalogMatchKind;
@@ -306,10 +314,12 @@ export function findCatalogMatches(
   hw: CliHardwareInfo,
   limit = 12,
   includeUnlistedExact = false,
+  filters: CatalogFilters = {},
 ): CatalogMatch[] {
   const scored: CatalogMatch[] = [];
   const q = normalizeQuery(query);
   if (!q.withoutLatest && !q.compact) return [];
+  const installed = getInstalledFileSet();
   for (const entry of searchIndex) {
     const match = scoreModelQuery(entry, q);
     if (!match) continue;
@@ -321,21 +331,24 @@ export function findCatalogMatches(
     }
     const includeUnfit = match.kind === "exact" || match.kind === "alias";
     if (!entry.source && !(includeUnlistedExact && includeUnfit)) continue;
-    const recommended = pickBestQuant(entry, hw, includeUnfit);
+    const recommended = pickBestQuant(entry, hw, installed, filters, includeUnfit);
     if (!recommended) continue;
     scored.push({ model: recommended, kind: match.kind, matchScore: match.score });
   }
   scored.sort((a, b) => {
+    if (filters.sort && filters.sort !== "best" && a.matchScore < 900 && b.matchScore < 900) {
+      return compareRecommendations(a.model, b.model, filters.sort);
+    }
     if (b.matchScore !== a.matchScore) return b.matchScore - a.matchScore;
     return compareRecommendations(a.model, b.model);
   });
   return scored.slice(0, limit);
 }
 
-export function searchCatalog(query: string, hw: CliHardwareInfo, limit = 25): RecommendedModel[] {
+export function searchCatalog(query: string, hw: CliHardwareInfo, limit = 25, filters: CatalogFilters = {}): RecommendedModel[] {
   const q = query.toLowerCase().trim();
-  if (!q) return recommendTopModels(hw, limit);
-  return findCatalogMatches(query, hw, limit).map((item) => item.model);
+  if (!q) return recommendTopModels(hw, limit, filters);
+  return findCatalogMatches(query, hw, limit, false, filters).map((item) => item.model);
 }
 
 export function findModelByName(name: string, hw: CliHardwareInfo): RecommendedModel | null {

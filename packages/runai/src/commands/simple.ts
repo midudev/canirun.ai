@@ -1,10 +1,11 @@
 import * as p from "@clack/prompts";
-import { stat, unlink } from "node:fs/promises";
+import { unlink } from "node:fs/promises";
 import { basename } from "node:path";
 import { RUNAI_DEFAULT_PORT } from "../config";
 import { detectHardware } from "../hardware";
 import { installCatalogModel } from "../install";
-import { printBrowseResults } from "../output";
+import { catalogOptionLabel, printRecommendations } from "../output";
+import { parseCatalogOptions } from "../catalog-options";
 import { confirmUnfitInstall, installModelInteractively, installRequestedModel } from "../model-request";
 import { searchCatalog } from "../recommend";
 import { sendBrowseTelemetry } from "../telemetry";
@@ -19,61 +20,27 @@ import {
 import { getPromptOutput, usePromptLegend } from "../prompt-footer";
 import { ANSI, paint } from "../terminal";
 import {
-  getArgValue, hasFlag, positionalArgs,
-  listInstalledModelOptions, resolveServeModel, uiFitScore,
+  getArgValue, positionalArgs,
+  listInstalledModelOptions, resolveServeModel,
   type PromptNavigationOptions,
 } from "../cli-utils";
-import type { RecommendedModel } from "../types";
-
-function coloredStatus(status: RecommendedModel["status"]): string {
-  switch (status) {
-    case "can-run": return paint("CAN RUN", ANSI.green, true);
-    case "tight": return paint("TIGHT FIT", ANSI.yellow, true);
-    case "can-run-slow": return paint("SLOW", ANSI.magenta, true);
-    case "cannot-run": return paint("TOO LARGE", ANSI.gray, true);
-    default: return paint("UNKNOWN", ANSI.gray, true);
-  }
-}
-
-function browseOptionLabel(item: RecommendedModel, index: number): string {
-  const quant = paint(`[${item.quant}]`, ANSI.gray);
-  const fit = uiFitScore(item.score);
-  const status = coloredStatus(item.status);
-  const installed = item.downloaded ? paint(" ✓ installed", ANSI.green, true) : "";
-  return [
-    `${paint(String(index + 1), ANSI.bold)}. ${item.name} ${quant}`,
-    `   ${paint("☆ Fit:", ANSI.magenta, true)} ${paint(`${fit}/100`, ANSI.green, true)}   ${status}${installed}`,
-    `   ${paint("⛁", ANSI.cyan, true)} ${paint("Disk:", ANSI.cyan, true)} ${paint(`${item.diskNeededGB} GB`, ANSI.cyan, true)}   ${paint("⛃", ANSI.cyan, true)} ${paint("VRAM:", ANSI.cyan, true)} ${paint(`~${item.memoryNeededGB} GB`, ANSI.cyan, true)}`,
-    `   ${paint("⚡Speed expected:", ANSI.yellow)} ~${item.expectedTokensPerSec ?? "?"} tok/s`,
-    "",
-  ].join("\n");
-}
 
 export async function handleBrowse(args: string[]): Promise<void> {
-  const query = positionalArgs(args, ["--limit"]).join(" ");
-  const limit = Number(getArgValue(args, "--limit") || "25");
+  const { query, limit, filters, json } = parseCatalogOptions("browse", args);
   const hw = await detectHardware();
-  const matches = searchCatalog(query, hw, limit);
+  const matches = searchCatalog(query, hw, limit, filters);
   sendBrowseTelemetry(query, matches.length);
 
-  if (hasFlag(args, "--json")) {
+  if (json) {
     console.log(JSON.stringify({ query, matches }, null, 2));
     return;
   }
 
+  if (!process.stdin.isTTY || !process.stdout.isTTY || matches.length === 0) {
+    printRecommendations(matches);
+    return;
+  }
   p.intro("runai browse");
-
-  if (matches.length === 0) {
-    p.log.warn("No models matched your search.");
-    p.outro("0 model(s) shown");
-    return;
-  }
-
-  if (!process.stdin.isTTY) {
-    printBrowseResults(matches);
-    p.outro(`${matches.length} model(s) shown`);
-    return;
-  }
 
   const selectMessage = query
     ? `${matches.length} results for "${query}" — select to install`
@@ -93,7 +60,7 @@ export async function handleBrowse(args: string[]): Promise<void> {
       options: [
         ...visible.map((item, index) => ({
           value: item.id,
-          label: browseOptionLabel(item, index),
+          label: catalogOptionLabel(item, index),
         })),
         {
           value: "__more__",
@@ -123,7 +90,7 @@ export async function handleBrowse(args: string[]): Promise<void> {
   if (!model) return;
 
   if (model.downloaded) {
-    const record = getInstalledModelById(model.id);
+    const record = getInstalledModelById(model.id) ?? (await listInstalledModelOptions()).find(item => item.id === model.id);
     if (record && isModelFilePresent(record.path)) {
       p.log.info(`${paint(model.name, ANSI.cyan)} is already installed.`);
       usePromptLegend("default");
@@ -142,7 +109,7 @@ export async function handleBrowse(args: string[]): Promise<void> {
 
   if (!await confirmUnfitInstall(model)) return;
   p.log.step(`Installing ${model.name} [${model.quant}]...`);
-  const installed = await installCatalogModel(model);
+  const installed = await installCatalogModel(model, filters.maxSize);
   upsertInstalledModel({
     id: model.id,
     name: model.name,
@@ -193,46 +160,6 @@ export async function handleServe(args: string[]): Promise<boolean> {
     p.log.error(`Failed to start API server: ${message}`);
     return false;
   }
-}
-
-export async function handleList(args: string[]): Promise<void> {
-  const asJson = hasFlag(args, "--json");
-  const installed = await listInstalledModelOptions();
-
-  if (installed.length === 0) {
-    if (asJson) {
-      console.log(JSON.stringify({ models: [] }, null, 2));
-    } else {
-      p.log.warn("No installed models. Run `runai run <model>` to install one.");
-    }
-    return;
-  }
-
-  if (asJson) {
-    const models = [];
-    for (const item of installed) {
-      const fileStat = await stat(item.path).catch(() => null);
-      models.push({
-        id: item.id,
-        name: item.name,
-        path: item.path,
-        sizeBytes: fileStat?.size ?? 0,
-      });
-    }
-    console.log(JSON.stringify({ models }, null, 2));
-    return;
-  }
-
-  p.intro(`runai list — ${installed.length} model(s)`);
-  for (const item of installed) {
-    const fileStat = await stat(item.path).catch(() => null);
-    const sizeGB = fileStat ? Math.round((fileStat.size / (1024 ** 3)) * 100) / 100 : 0;
-    p.log.message(
-      `${paint(item.name, ANSI.cyan)} ${paint(`(${item.id})`, ANSI.gray, true)}   ${paint(`${sizeGB} GB`, ANSI.yellow)}`,
-      { symbol: "•" },
-    );
-  }
-  p.outro("Done.");
 }
 
 export async function handleDeleteModels(

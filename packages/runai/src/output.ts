@@ -1,90 +1,54 @@
 import type { CliHardwareInfo, RecommendedModel } from "./types";
-import { log } from "@clack/prompts";
+import { ANSI, paint, truncateAnsi } from "./terminal";
 
-const ANSI = {
-  reset: "\u001b[0m",
-  bold: "\u001b[1m",
-  gray: "\u001b[90m",
-  cyan: "\u001b[36m",
-  green: "\u001b[32m",
-  yellow: "\u001b[33m",
-  magenta: "\u001b[35m",
-};
-
-function paint(text: string, color: string): string {
-  if (!process.stdout.isTTY) return text;
-  return `${color}${text}${ANSI.reset}`;
+function statusLabel(item: RecommendedModel): string {
+  const labels = {
+    "can-run": "Fits",
+    "tight": "Tight fit",
+    "can-run-slow": "Slow",
+    "cannot-run": "Too large",
+    "unknown": "Unknown",
+  };
+  return paint(`${labels[item.status]} · ${item.grade}`, item.status === "can-run" ? ANSI.green : ANSI.yellow);
 }
 
-function key(text: string): string {
-  return paint(text, ANSI.bold);
+function speedLabel(item: RecommendedModel): string {
+  return item.expectedTokensPerSec == null ? "" : ` · ~${item.expectedTokensPerSec} tok/s`;
 }
 
-function value(text: string, color: string): string {
-  return paint(text, color);
+export function catalogOptionLabel(item: RecommendedModel, index: number): string {
+  const installed = item.downloaded ? paint(" · installed", ANSI.green) : "";
+  const title = `${index + 1}. ${paint(item.name, ANSI.bold)} ${paint(`[${item.quant}]`, ANSI.gray)}${installed}`;
+  const stats = `${statusLabel(item)} · ${item.diskNeededGB} GiB disk · ~${item.memoryNeededGB} GB memory${speedLabel(item)}`;
+  return `${title}\n   ${stats}\n   ${paint(item.id, ANSI.cyan)}`;
 }
 
-function quantTag(text: string): string {
-  return paint(`[${text}]`, ANSI.gray);
-}
-
-function statusLabel(status: RecommendedModel["status"]): string {
-  switch (status) {
-    case "can-run":
-      return "CAN RUN";
-    case "tight":
-      return "TIGHT";
-    case "can-run-slow":
-      return "CAN RUN SLOW";
-    case "cannot-run":
-      return "CANNOT RUN";
-    default:
-      return "UNKNOWN";
-  }
-}
-
-function fitScore(score: number): number {
-  return Math.max(0, Math.min(100, Math.round(score * 0.72)));
+export function catalogSearchOption(item: RecommendedModel) {
+  const columns = process.stdout.columns || 80;
+  const label = truncateAnsi(`${item.name} [${item.quant}]`, Math.max(12, columns - 26));
+  return {
+    value: item.id,
+    label,
+    hint: `${item.downloaded ? "installed · " : ""}${item.diskNeededGB} GiB${speedLabel(item)}`,
+  };
 }
 
 export function printHardware(hw: CliHardwareInfo): void {
   const summary = [
-    `${value(hw.deviceName || "Unknown", ANSI.cyan)}`,
-    `${key("⛁ RAM")} ${value(`${hw.totalUsableRAM ?? "?"} GB`, ANSI.green)}`,
-    `${key("⚡ BW")} ${value(`${hw.memoryBandwidth ?? "?"} GB/s`, ANSI.yellow)}`,
-  ].join("  |  ");
-  log.message(summary, { symbol: "◇" });
+    paint(hw.deviceName || hw.cpuName || "Unknown device", ANSI.cyan),
+    hw.computeBackend?.toUpperCase(),
+    hw.totalUsableRAM && `${hw.totalUsableRAM} GB usable`,
+    hw.memoryBandwidth && `${hw.memoryBandwidth} GB/s`,
+  ].filter(Boolean);
+  console.log(summary.join(" · "));
 }
 
 export function printRecommendations(list: RecommendedModel[]): void {
   if (list.length === 0) {
-    log.warn("No viable models found for this machine.");
+    console.log("No matching models. Try fewer filters or `runai browse`.");
     return;
   }
-  log.step("Top recommendations to install");
-  list.forEach((item, index) => {
-    const speed = item.expectedTokensPerSec ?? "?";
-    const fit = fitScore(item.score);
-    log.message(
-      `${index + 1}. ${item.name} ${quantTag(item.quant)}\n`
-      + `   ${value("☆ Fit:", ANSI.magenta)} ${value(`${fit}/100`, ANSI.green)}\n`
-      + `   ${value("⛁ Disk:", ANSI.cyan)} ${item.diskNeededGB} GB   ${value("⛃ VRAM:", ANSI.cyan)} ~${item.memoryNeededGB} GB\n`
-      + `   ${value("⚡Speed expected:", ANSI.yellow)} ${value(`~${speed} tok/s`, ANSI.yellow)}`,
-      { symbol: "◆" },
-    );
-  });
-}
-
-export function printBrowseResults(list: RecommendedModel[]): void {
-  if (list.length === 0) {
-    log.warn("No models matched your search.");
-    return;
-  }
-  log.step("Catalog matches");
-  for (const [index, item] of list.entries()) {
-    log.message(
-      `${String(index + 1).padStart(2, " ")}. ${item.name} (${item.id})  [${item.quant}]  ⛁ ${item.diskNeededGB} GB  ⚡ ~${item.expectedTokensPerSec ?? "?"} tok/s  ${statusLabel(item.status)}`,
-      { symbol: "•" },
-    );
-  }
+  console.log(list.map(catalogOptionLabel).join("\n\n"));
+  const first = list.find(m => m.status === "can-run") ?? list[0]!;
+  if (first.status !== "cannot-run") console.log(`\nTry: runai ${first.downloaded ? "chat" : "run"} ${first.id}`);
 }

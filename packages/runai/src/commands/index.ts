@@ -8,5 +8,6 @@ export { handleBench } from "./bench";
 export { handleImport } from "./import-ollama";
 export { handleDaemon, handleStop } from "./daemon";
 export { handleUpdate } from "./update";
-export { handleBrowse, handlePull, handleServe, handleList, handleDeleteModels } from "./simple";
+export { handleBrowse, handlePull, handleServe, handleDeleteModels } from "./simple";
 export { handleLoad, handleUnload, handlePs, loadModelWithProgress } from "./model-lifecycle";
+export { handleList } from "./list";

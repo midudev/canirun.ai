@@ -38,6 +38,9 @@ Usage:
 Discover:
   runai recommend [--top N] [--json]     Hardware-aware recommendations
   runai browse [query] [--limit N]       Search model catalog
+    --task code|chat|reasoning|edge|multilingual|vision|rag
+    --sort best|size|speed   --max-size GiB   --fit
+  runai recommend --install 1,2|all|id [--dry-run]   Preview or install your selection
 
 Advanced:
   runai chat [--model <path-or-id>]      Open interactive chat
@@ -79,13 +82,14 @@ Environment:
 async function main(): Promise<void> {
   const [, , cmd, ...args] = process.argv;
 
-  if (!cmd) {
+  if (!cmd && process.stdin.isTTY && process.stdout.isTTY) {
     const { handleHome } = await import("./commands/home");
     await handleHome();
     return;
   }
 
-  if (cmd === "--help" || cmd === "-h" || cmd === "help") {
+  const flags = args.includes("--") ? args.slice(0, args.indexOf("--")) : args;
+  if (!cmd || cmd === "--help" || cmd === "-h" || cmd === "help" || flags.includes("--help") || flags.includes("-h")) {
     printHelp();
     return;
   }
@@ -131,7 +135,7 @@ async function main(): Promise<void> {
     return;
   }
   if (cmd === "list" || cmd === "ls") {
-    const { handleList } = await import("./commands/simple");
+    const { handleList } = await import("./commands/list");
     await handleList(args);
     return;
   }

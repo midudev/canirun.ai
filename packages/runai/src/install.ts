@@ -182,13 +182,17 @@ export async function resolveCatalogDownload(model: DownloadableModel) {
   };
 }
 
-export async function installCatalogModel(model: DownloadableModel): Promise<{
+export async function installCatalogModel(model: DownloadableModel, maxSizeGiB?: number): Promise<{
   path: string;
   sourceRepo: string;
   sourceFile: string;
   sourceUrl: string;
 }> {
   const resolved = await resolveCatalogDownload(model);
+  if (maxSizeGiB !== undefined && (!resolved.sizeBytes || resolved.sizeBytes > maxSizeGiB * 1024 ** 3)) {
+    const size = resolved.sizeBytes ? formatDownloadSize(resolved.sizeBytes) : "unknown size";
+    throw new Error(`Skipping ${model.id} (${size}). Cannot guarantee --max-size ${maxSizeGiB} GiB.`);
+  }
   log.info(`Source: ${resolved.repo}`);
   log.info(`File: ${resolved.file}`);
   if (resolved.sizeBytes) log.info(`Download: ${formatDownloadSize(resolved.sizeBytes)}`);

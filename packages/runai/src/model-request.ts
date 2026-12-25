@@ -19,33 +19,13 @@ import {
   listInstalledModelOptions,
   normalizeModelId,
   stripGguf,
-  uiFitScore,
 } from "./cli-utils";
 import { getPromptOutput, usePromptLegend } from "./prompt-footer";
-import { ANSI, paint } from "./terminal";
+import { catalogOptionLabel, catalogSearchOption } from "./output";
 import type { CliHardwareInfo, RecommendedModel } from "./types";
 
 function isHttpUrl(value: string): boolean {
   return value.startsWith("https://") || value.startsWith("http://");
-}
-
-function catalogOptionLabel(item: RecommendedModel, index: number): string {
-  const quant = paint(`[${item.quant}]`, ANSI.gray);
-  const fit = uiFitScore(item.score);
-  const installed = item.downloaded ? paint(" ✓ installed", ANSI.green, true) : "";
-  const status = item.status === "cannot-run"
-    ? paint("TOO LARGE", ANSI.gray, true)
-    : item.status === "tight"
-      ? paint("TIGHT FIT", ANSI.yellow, true)
-      : item.status === "can-run-slow"
-        ? paint("SLOW", ANSI.magenta, true)
-        : paint("CAN RUN", ANSI.green, true);
-  return [
-    `${paint(String(index + 1), ANSI.bold)}. ${item.name} ${quant}${installed}`,
-    `   ${paint("☆ Fit:", ANSI.magenta, true)} ${paint(`${fit}/100`, ANSI.green, true)}   ${status}`,
-    `   ${paint("⛁ Disk:", ANSI.cyan, true)} ${paint(`${item.diskNeededGB} GB`, ANSI.cyan, true)}   ${paint("⚡", ANSI.yellow)} ${paint(`~${item.expectedTokensPerSec ?? "?"} tok/s`, ANSI.yellow)}`,
-    "",
-  ].join("\n");
 }
 
 export async function confirmUnfitInstall(model: RecommendedModel): Promise<boolean> {
@@ -87,9 +67,7 @@ export async function promptModelToInstall(
 ): Promise<RecommendedModel | null> {
   if (!process.stdin.isTTY) return null;
   const hw = hardware ?? await detectHardware();
-  const top = recommendTopModels(hw, 6);
-  const rest = searchCatalog("", hw, 80).filter((item) => !top.some((best) => best.id === item.id));
-  const catalog = [...top, ...rest];
+  const catalog = recommendTopModels(hw, Infinity);
   if (catalog.length === 0) {
     throw new Error("No compatible models were found for this machine.");
   }
@@ -100,11 +78,7 @@ export async function promptModelToInstall(
     placeholder: "qwen3.5-4b, gemma, llama...",
     maxItems: 10,
     output: getPromptOutput(),
-    options: catalog.map((item) => ({
-      value: item.id,
-      label: `${item.name} ${paint(`[${item.quant}]`, ANSI.gray)}`,
-      hint: `${uiFitScore(item.score)}/100 · ${item.diskNeededGB} GB · ~${item.expectedTokensPerSec ?? "?"} tok/s`,
-    })),
+    options: catalog.map(catalogSearchOption),
   });
   if (p.isCancel(selection)) return null;
   return catalog.find((item) => item.id === selection)

@@ -33,6 +33,7 @@ const entry = `
 export { LlamaChatSession } from "./dist/evaluator/LlamaChatSession/LlamaChatSession.js";
 export { LlamaLogLevel } from "./dist/bindings/types.js";
 export { readGgufFileInfo } from "./dist/gguf/readGgufFileInfo.js";
+export { GgufFileType } from "./dist/gguf/types/GgufMetadataTypes.js";
 import { getLlama as load } from "./dist/bindings/getLlama.js";
 export const getLlama = options => load({ ...options, build: "never", skipDownload: true });
 `;

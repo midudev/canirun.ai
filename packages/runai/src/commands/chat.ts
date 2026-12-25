@@ -152,7 +152,7 @@ export async function handleChat(
 ): Promise<ChatOutcome> {
   let modelPath: string;
   try {
-    const resolvedModelPath = await resolveChatModel(args, options);
+    const resolvedModelPath = await resolveChatModel(args);
     if (!resolvedModelPath) return "back";
     modelPath = resolvedModelPath;
   } catch (error) {

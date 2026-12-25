@@ -214,16 +214,20 @@ export async function getModelInfo(modelPath: string): Promise<{
   fileType: number | null;
 }> {
   try {
-    const { readGgufFileInfo } = await requireLlamaModule();
+    const { readGgufFileInfo, GgufFileType } = await requireLlamaModule();
     const info = await readGgufFileInfo(modelPath, { readTensorInfo: false, logWarnings: false });
     const meta = info.metadata as Record<string, unknown>;
     const general = (meta.general || {}) as Record<string, unknown>;
+    const architecture = general.architecture ? String(general.architecture) : null;
+    const specific = architecture ? meta[architecture] as Record<string, unknown> | undefined : undefined;
+    const contextLength = specific?.context_length ?? general.context_length;
+    const fileType = typeof general.file_type === "number" ? general.file_type : null;
     return {
-      architecture: general.architecture ? String(general.architecture) : null,
-      contextLength: typeof general.context_length === "number" ? general.context_length : null,
+      architecture,
+      contextLength: typeof contextLength === "number" ? contextLength : null,
       name: general.name ? String(general.name) : null,
-      quantization: general.quantization_version ? String(general.quantization_version) : null,
-      fileType: typeof general.file_type === "number" ? general.file_type : null,
+      quantization: fileType === null ? null : GgufFileType[fileType]?.replace(/^(MOSTLY|ALL)_/, "") ?? null,
+      fileType,
     };
   } catch {
     return { architecture: null, contextLength: null, name: null, quantization: null, fileType: null };
