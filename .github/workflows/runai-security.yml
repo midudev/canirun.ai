@@ -23,6 +23,11 @@ on:
 permissions:
   contents: read
 
+# Keep independent provenance for each push to main.
+concurrency:
+  group: runai-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   verify:
     runs-on: ubuntu-latest
