@@ -280,8 +280,7 @@ export async function detectLinuxHardware(): Promise<CliHardwareInfo> {
 
   const isWsl = isWslEnvironment(versionText, release());
   const ramGB = parseMemTotalGB(meminfo)
-    ?? Math.round((totalmem() / (1024 ** 3)) * 10) / 10
-    ?? null;
+    ?? Math.round((totalmem() / (1024 ** 3)) * 10) / 10;
   const parsedName = parseCpuName(cpuinfo);
   const coreCount = Number.parseInt(run("nproc", []), 10);
   const fallback = parsedName && coreCount ? [] : cpus();
