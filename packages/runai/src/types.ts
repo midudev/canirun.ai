@@ -53,6 +53,7 @@ export interface ChatMessage {
 }
 
 export interface InferenceParams {
+  noThink?: boolean;
   temperature?: number;
   maxTokens?: number;
   topP?: number;

@@ -1,5 +1,9 @@
 export {
   handleChat,
+  handleAsk,
+  handleLoad,
+  handleUnload,
+  handlePs,
   handleDoctor,
   handleRecommend,
   handleHome,

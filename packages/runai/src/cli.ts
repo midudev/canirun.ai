@@ -25,9 +25,11 @@ function printHelp(): void {
 runai - local AI runtime (Bun + llama.cpp)
 
 Usage:
-  runai                                  Interactive home menu
+  runai                                  Explore your hardware and compatible models
+  runai --json                           Print hardware and five recommendations
   runai run [model-or-url]               Download and choose an action, or chat if installed
-  runai pull [model-or-url]              Download the best compatible GGUF
+  runai ask [question] [-m model]        Answer once using an installed model or piped input
+  runai pull [model-or-url] [--quant Q4_K_M]  Download a compatible GGUF
   runai serve [--detach]                 Start the local OpenAI-compatible API
   runai list                             List installed models
   runai ps                               Show the model currently in memory
@@ -39,20 +41,27 @@ Discover:
   runai recommend [--top N] [--json]     Hardware-aware recommendations
   runai browse [query] [--limit N]       Search model catalog
     --task code|chat|reasoning|edge|multilingual|vision|rag
-    --sort best|size|speed   --max-size GiB   --fit
+    --sort best|size|speed   --max-size GiB   --fit   --quant Q4_K_M
   runai recommend --install 1,2|all|id [--dry-run]   Preview or install your selection
 
 Advanced:
-  runai chat [--model <path-or-id>]      Open interactive chat
+  runai chat [model] [--no-think]        Open interactive chat
   runai pull <url> [--name ...] [--sha256 ...]  Verify and save a GGUF file
   runai show [model] [--json]            Show model metadata & info
-  runai bench [--model <path-or-id>]     Benchmark a model (tok/s, TTFT)
-  runai load [model]                     Pre-load a model into memory
-  runai unload                           Unload model from memory
+  runai bench [model] [--rounds N] [--json]  Measure speed and time to first token
+  runai load [model] [--port N]          Start the API and keep a model in memory
+  runai unload [--port N]                Free the model, leave the API running
+  runai load|ps|unload --json            Inspect the local runtime from scripts
   runai import [--json]                  Find GGUF equivalents for Ollama models
   runai list|doctor --json                Machine-readable diagnostics
   runai update --check [--json]          Check for a newer CLI without installing
   runai --help | --version
+
+Ask:
+  runai ask "Summarize this" < notes.md
+  git diff | runai ask "Review this diff" --stats
+  --model <id>   --system <text>   --max-tokens N   --temperature 0..2
+  --no-think     --json            --stats          --standalone
 
 API endpoints:
   POST /v1/chat/completions     Chat completions (OpenAI-compatible)
@@ -81,16 +90,24 @@ Environment:
 
 async function main(): Promise<void> {
   const [, , cmd, ...args] = process.argv;
+  // pnpm forwards the separator for scripts that already include a command.
+  if (args[0] === "--" && ["serve", "api", "browse", "recommend"].includes(cmd ?? "")) args.shift();
 
-  if (!cmd && process.stdin.isTTY && process.stdout.isTTY) {
+  if (!cmd && process.stdin.isTTY && process.stdout.isTTY && process.env.TERM !== "dumb") {
     const { handleHome } = await import("./commands/home");
     await handleHome();
     return;
   }
 
   const flags = args.includes("--") ? args.slice(0, args.indexOf("--")) : args;
-  if (!cmd || cmd === "--help" || cmd === "-h" || cmd === "help" || flags.includes("--help") || flags.includes("-h")) {
+  if (cmd === "--help" || cmd === "-h" || cmd === "help" || flags.includes("--help") || flags.includes("-h")) {
     printHelp();
+    return;
+  }
+  if (!cmd || cmd === "--json") {
+    if (args.length) throw new Error("For additional filters use `runai recommend --json`.");
+    const { handleRecommend } = await import("./commands/recommend-install");
+    await handleRecommend(["--top", "5", ...(cmd ? ["--json"] : [])], { summary: true });
     return;
   }
   if (cmd === "--version" || cmd === "-v") {
@@ -129,6 +146,11 @@ async function main(): Promise<void> {
     if (!await handleServe(args)) process.exitCode = 1;
     return;
   }
+  if (cmd === "ask" || (cmd === "chat" && (!process.stdin.isTTY || !process.stdout.isTTY))) {
+    const { handleAsk } = await import("./commands/ask");
+    await handleAsk(args, cmd);
+    return;
+  }
   if (cmd === "chat") {
     const { handleChat } = await import("./commands/chat");
     await handleChat(args);
@@ -161,17 +183,20 @@ async function main(): Promise<void> {
   }
   if (cmd === "unload") {
     const { handleUnload } = await import("./commands/model-lifecycle");
-    await handleUnload();
+    await handleUnload(args);
     return;
   }
   if (cmd === "ps") {
     const { handlePs } = await import("./commands/model-lifecycle");
-    await handlePs();
+    await handlePs(args);
     return;
   }
   if (cmd === "stop") {
     const { handleStop } = await import("./commands/daemon");
-    await handleStop();
+    const { parseArgs } = await import("node:util");
+    const { portNumber } = await import("./args");
+    const { values } = parseArgs({ args, options: { port: { type: "string" } } });
+    await handleStop(values.port === undefined ? undefined : portNumber(values.port));
     return;
   }
   if (cmd === "doctor") {
@@ -195,7 +220,7 @@ if (Bun.semver.order(Bun.version, "1.4.5") < 0) {
   process.exit(1);
 }
 process.umask(0o077);
-setupHardExitOnCtrlC();
+if (!["serve", "api"].includes(process.argv[2] ?? "")) setupHardExitOnCtrlC();
 try {
   await main();
 } catch (error) {

@@ -1,117 +1,93 @@
 import * as p from "@clack/prompts";
 import { basename } from "node:path";
-import { runLlamaStream, warmupModel, isModelLoaded } from "../llamacpp";
+import { parseArgs } from "node:util";
+import { positiveInteger, portNumber } from "../args";
+import { stripGguf, resolveChatModel } from "../cli-utils";
+import { RUNAI_CONTEXT_SIZE, RUNAI_DEFAULT_MAX_TOKENS, RUNAI_REQUEST_TIMEOUT_MS } from "../config";
+import { saveBenchmark } from "../db";
+import { detectHardware } from "../hardware";
+import { queueInference, runLlamaChatStreamWithSegments, unloadModel, warmupModel } from "../llamacpp";
+import { runningRuntime } from "../runtime-client";
 import { ANSI, paint } from "../terminal";
-import { hasFlag, stripGguf, resolveChatModel } from "../cli-utils";
 
-export async function handleBench(args: string[]): Promise<void> {
-  const asJson = hasFlag(args, "--json");
-  let modelPath: string;
+const prompts = [
+  "Write a short poem about programming.",
+  "Explain how a hash table works in 3 sentences.",
+  "What are the main differences between TCP and UDP? Be concise.",
+];
+const round = (n: number) => Math.round(n * 10) / 10;
 
-  try {
-    const resolved = await resolveChatModel(args);
-    if (!resolved) return;
-    modelPath = resolved;
-  } catch (error) {
-    p.log.error(error instanceof Error ? error.message : "Unable to start benchmark.");
-    return;
-  }
-
-  const modelName = stripGguf(basename(modelPath));
-  if (!asJson) {
-    p.intro(`runai bench — ${modelName}`);
-  }
-
-  if (!isModelLoaded()) {
-    if (!asJson) {
-      const spinner = p.spinner();
-      spinner.start(`Loading ${modelName} into memory...`);
-      await warmupModel(modelPath);
-      spinner.stop("Model ready");
-    } else {
-      await warmupModel(modelPath);
-    }
-  }
-
-  if (!asJson) {
-    p.log.step("Running benchmark (3 rounds)...");
-  }
-
-  const prompts = [
-    "Write a short poem about programming.",
-    "Explain how a hash table works in 3 sentences.",
-    "What are the main differences between TCP and UDP? Be concise.",
-  ];
-
-  const results: Array<{
-    prompt: string;
-    tokensGenerated: number;
-    timeMs: number;
-    tokensPerSec: number;
-    firstTokenMs: number;
-  }> = [];
-
-  for (const [idx, prompt] of prompts.entries()) {
-    if (!asJson) {
-      const spinner = p.spinner();
-      spinner.start(`Round ${idx + 1}/${prompts.length}...`);
-    }
-
-    const startedAt = Date.now();
-    let firstTokenAt: number | null = null;
-
-    const { completionTokens: tokenCount } = await runLlamaStream(
-      { modelPath, prompt, temperature: 0.7, maxTokens: 256 },
-      () => {
-        if (!firstTokenAt) firstTokenAt = Date.now();
-      },
-    );
-
-    const elapsed = Date.now() - startedAt;
-    const tps = tokenCount / (elapsed / 1000);
-    const ttft = firstTokenAt ? firstTokenAt - startedAt : elapsed;
-
-    results.push({
-      prompt,
-      tokensGenerated: tokenCount,
-      timeMs: elapsed,
-      tokensPerSec: Math.round(tps * 10) / 10,
-      firstTokenMs: ttft,
-    });
-  }
-
-  const avgTps = results.reduce((sum, r) => sum + r.tokensPerSec, 0) / results.length;
-  const avgTtft = results.reduce((sum, r) => sum + r.firstTokenMs, 0) / results.length;
-  const totalTokens = results.reduce((sum, r) => sum + r.tokensGenerated, 0);
-
-  const summary = {
-    model: modelName,
-    path: modelPath,
-    rounds: results.length,
-    avgTokensPerSec: Math.round(avgTps * 10) / 10,
-    avgFirstTokenMs: Math.round(avgTtft),
-    totalTokensGenerated: totalTokens,
-    results,
+export async function handleBench(args: string[]) {
+  const { values, positionals } = parseArgs({
+    args, allowPositionals: true, options: {
+      model: { type: "string", short: "m" }, port: { type: "string" },
+      rounds: { type: "string" }, "max-tokens": { type: "string" }, json: { type: "boolean" },
+      standalone: { type: "boolean" },
+    },
+  });
+  const rounds = positiveInteger(values.rounds, "rounds", 3);
+  const limit = Math.min(RUNAI_CONTEXT_SIZE, RUNAI_DEFAULT_MAX_TOKENS);
+  let maxTokens = positiveInteger(values["max-tokens"], "max-tokens", Math.min(256, limit));
+  if (rounds > 20) throw new Error("--rounds cannot exceed 20.");
+  if (maxTokens > limit) throw new Error(`--max-tokens is limited to ${limit}.`);
+  if (values.model && positionals.length) throw new Error("Specify a single model to benchmark.");
+  const modelPath = await resolveChatModel([
+    ...(values.model ? ["--model", values.model] : positionals),
+    ...(values.json ? ["--json"] : []),
+  ], "Benchmark an installed model");
+  if (!modelPath) return;
+  const model = stripGguf(basename(modelPath));
+  const runtime = values.standalone ? null : await runningRuntime(portNumber(values.port));
+  const spinner = !values.json && process.stdout.isTTY ? p.spinner() : undefined;
+  const results = [];
+  let contextSize = RUNAI_CONTEXT_SIZE;
+  const run = (prompt: string, tokens: number, onOutput: () => void) => {
+    const signal = AbortSignal.timeout(RUNAI_REQUEST_TIMEOUT_MS);
+    const options = {
+      modelPath, messages: [{ role: "user" as const, content: prompt }],
+      params: { temperature: 0, maxTokens: tokens, noThink: true }, signal,
+    };
+    return runtime ? runtime.chat(options, onOutput)
+      : queueInference(() => runLlamaChatStreamWithSegments(options, onOutput), signal);
   };
-
-  if (asJson) {
-    console.log(JSON.stringify(summary, null, 2));
-    return;
+  spinner?.start(`Warming up ${model}`);
+  try {
+    if (runtime) {
+      const active = await runtime.load(modelPath);
+      contextSize = active.contextSize;
+      if (values["max-tokens"] === undefined) maxTokens = Math.min(maxTokens, active.maxTokens ?? limit);
+    } else await warmupModel(modelPath);
+    // Exclude the one-time context allocation and backend initialization.
+    await run("Hi", Math.min(4, maxTokens), () => {});
+    for (let i = 0; i < rounds; i++) {
+      const prompt = prompts[i % prompts.length]!;
+      spinner?.message(`${model} · round ${i + 1}/${rounds}`);
+      let first: number | undefined;
+      const start = performance.now();
+      const { completionTokens } = await run(prompt, maxTokens, () => { first ??= performance.now(); });
+      const timeMs = Math.max(1, Math.round(performance.now() - start));
+      const firstTokenMs = first === undefined ? timeMs : Math.round(first - start);
+      const tokensPerSec = round(completionTokens * 1000 / timeMs);
+      results.push({ prompt, tokensGenerated: completionTokens, timeMs, tokensPerSec, firstTokenMs });
+    }
+  } finally {
+    spinner?.stop(`${model} · ${results.length}/${rounds} rounds`);
+    if (!runtime) await unloadModel();
   }
 
-  for (const [idx, r] of results.entries()) {
-    p.log.message(
-      `Round ${idx + 1}: ${paint(`${r.tokensPerSec} tok/s`, ANSI.yellow)} · ${paint(`${r.tokensGenerated} tokens`, ANSI.cyan)} · ${paint(`TTFT ${r.firstTokenMs}ms`, ANSI.green)} · ${paint(`${(r.timeMs / 1000).toFixed(2)}s total`, ANSI.gray, true)}`,
-      { symbol: "◆" },
-    );
+  const totalTokensGenerated = results.reduce((sum, r) => sum + r.tokensGenerated, 0);
+  const avgTokensPerSec = round(results.reduce((sum, r) => sum + r.tokensPerSec, 0) / rounds);
+  const avgFirstTokenMs = Math.round(results.reduce((sum, r) => sum + r.firstTokenMs, 0) / rounds);
+  const summary = { model, path: modelPath, rounds, avgTokensPerSec, avgFirstTokenMs, totalTokensGenerated, results };
+  // Very short smoke checks would displace more representative measurements.
+  if (totalTokensGenerated >= 64) saveBenchmark(modelPath, await detectHardware(), avgTokensPerSec, contextSize);
+
+  if (values.json) console.log(JSON.stringify(summary, null, 2));
+  else {
+    for (const [i, r] of results.entries()) {
+      console.log(`Round ${i + 1}   ${r.tokensPerSec} tok/s · ${r.firstTokenMs} ms to first token · ${r.tokensGenerated} tokens`);
+    }
+    console.log(`${model}   ${paint(`${avgTokensPerSec} tok/s`, ANSI.cyan)} · ${avgFirstTokenMs} ms to first token · average of ${rounds}`);
   }
-
-  p.log.message([
-    "",
-    `${paint("Average speed", ANSI.bold)}     ${paint(`${summary.avgTokensPerSec} tok/s`, ANSI.yellow)}`,
-    `${paint("Average TTFT", ANSI.bold)}      ${paint(`${summary.avgFirstTokenMs}ms`, ANSI.green)}`,
-    `${paint("Total tokens", ANSI.bold)}      ${paint(`${summary.totalTokensGenerated}`, ANSI.cyan)}`,
-  ].join("\n"), { symbol: "◇" });
-
-  p.outro("Benchmark complete.");
+  return summary;
 }

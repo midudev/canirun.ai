@@ -13,7 +13,14 @@ export const ANSI = {
 };
 
 export function stripAnsi(text: string): string {
-  return text.replace(/\u001b\[[0-9;]*m/g, "");
+  return text.replace(sgrSequence, "");
+}
+
+const sgrSequence = new RegExp(String.fromCharCode(27) + "\\[[0-9;]*m", "g");
+
+// Model output and pasted text must never be able to control the terminal.
+export function plainText(text: string): string {
+  return text.replace(/\p{Cc}/gu, value => value === "\n" || value === "\t" ? value : "");
 }
 
 export function displayWidth(text: string): number {
@@ -47,12 +54,12 @@ export function wrapAnsi(text: string, width: number): string[] {
       i += 1;
       continue;
     }
-    const char = text[i]!;
+    const char = String.fromCodePoint(text.codePointAt(i)!);
     const charWidth = stringWidth(char);
     if (currentWidth + charWidth > max && currentWidth > 0) flush();
     current += char;
     currentWidth += charWidth;
-    i += 1;
+    i += char.length;
   }
   if (current || lines.length === 0) flush();
   return lines;
@@ -83,7 +90,7 @@ export function truncateAnsi(text: string, maxWidth: number): string {
     width += charWidth;
     i += char.length;
   }
-  return `${text.slice(0, i)}…${ANSI.reset}`;
+  return `${text.slice(0, i)}…${text.includes("\x1b") ? ANSI.reset : ""}`;
 }
 
 export function paint(text: string, color: string, muted = false): string {

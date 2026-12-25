@@ -127,8 +127,9 @@ async function disposeResource(resource: unknown): Promise<void> {
 function resetKeepAliveTimer(): void {
   if (keepAliveTimer) clearTimeout(keepAliveTimer);
   if (RUNAI_KEEP_ALIVE_MS <= 0 || inferenceRunning) return;
-  keepAliveTimer = setTimeout(async () => {
-    await unloadModel();
+  keepAliveTimer = setTimeout(() => {
+    // Serialize disposal with newly arriving requests, too.
+    void queueInference(unloadModel).catch(() => {});
   }, RUNAI_KEEP_ALIVE_MS);
   // Keep the model warm while the menu or API is active, but let the CLI exit.
   keepAliveTimer.unref();
@@ -284,7 +285,8 @@ async function getModel(
     const message = error instanceof Error ? error.message : String(error);
     if (message.toLowerCase().includes("clip cannot be used as main model")) {
       throw new Error(
-        "This GGUF appears to be a multimodal projector (mmproj/CLIP), not a chat model. Reinstall the model with `runai recommend` and try again.",
+        "This GGUF is a multimedia projector. Install a chat model with `runai recommend`.",
+        { cause: error },
       );
     }
     if (message.toLowerCase().includes("unknown model architecture")) {
@@ -292,7 +294,8 @@ async function getModel(
       const architectureHint = architecture ? ` (${architecture})` : "";
       throw new Error(
         `Failed to load model: unsupported GGUF architecture${architectureHint} in current node-llama-cpp runtime. `
-        + "Try a different model with `runai recommend` (Qwen 3.5 works) or upgrade your local runtime/dependencies.",
+        + "Try a different model with `runai recommend` or upgrade your local runtime.",
+        { cause: error },
       );
     }
     throw error;
@@ -342,6 +345,7 @@ export function buildPromptOptions(params: InferenceParams): Record<string, unkn
       opts.budgets = { thoughtTokens: Math.floor(params.maxTokens / 2) };
     }
   }
+  if (params.noThink) opts.budgets = { thoughtTokens: 0 };
   if (params.topP !== undefined) opts.topP = params.topP;
   if (params.topK !== undefined) opts.topK = params.topK;
   if (params.seed !== undefined) opts.seed = params.seed;
@@ -631,8 +635,10 @@ export async function runLlamaChatStreamWithSegments(
   options: LlamaChatOptions,
   onChunk: (chunk: LlamaStreamChunk) => void,
 ): Promise<{ promptTokens: number; completionTokens: number }> {
+  options.signal?.throwIfAborted();
   const { model, session } = await getInferenceRuntime(options.modelPath);
   try {
+    options.signal?.throwIfAborted();
     const prompt = restoreChatHistory(session, options.messages);
 
     const promptOpts = buildPromptOptions(options.params);
@@ -640,6 +646,7 @@ export async function runLlamaChatStreamWithSegments(
     let fullText = "";
     const text = await session.prompt(prompt, {
       ...promptOpts,
+      signal: options.signal,
       onResponseChunk: (chunk: { type: string; text: string; segmentType?: string; segmentStartTime?: unknown; segmentEndTime?: unknown }) => {
         hasChunks = true;
         fullText += chunk.text;
@@ -686,7 +693,9 @@ export interface PersistentChatSession {
     text: string,
     params: InferenceParams,
     onChunk: (chunk: LlamaStreamChunk) => void,
+    signal?: AbortSignal,
   ): Promise<{ completionTokens: number; text: string }>;
+  clear(): void;
   dispose(): Promise<void>;
 }
 
@@ -718,7 +727,7 @@ export async function createPersistentChatSession(
   await ensureSession();
 
   return {
-    async prompt(promptText, params, onChunk) {
+    async prompt(promptText, params, onChunk, signal) {
       const promptOpts = buildPromptOptions(params);
       let hasChunks = false;
       let fullText = "";
@@ -727,8 +736,10 @@ export async function createPersistentChatSession(
         // Queued like API requests, so the keep-alive timer can't unload the model mid-reply
         return await queueInference(async () => {
           const activeSession = await ensureSession();
+          signal?.throwIfAborted();
           const responseText = await activeSession.prompt(promptText, {
             ...promptOpts,
+            signal,
             onResponseChunk: (chunk: {
               type: string | undefined;
               text: string;
@@ -759,10 +770,13 @@ export async function createPersistentChatSession(
           const generatedText = (responseText || fullText).trim();
           const completionTokens = model!.tokenize(fullText || responseText || "").length;
           return { completionTokens, text: generatedText };
-        });
+        }, signal);
       } catch (error) {
         return await handleInferenceError(error);
       }
+    },
+    clear() {
+      session?.resetChatHistory();
     },
     async dispose() {
       await disposeResource(context);

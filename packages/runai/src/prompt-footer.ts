@@ -45,7 +45,7 @@ class StickyFooterOutput extends Writable {
   }
 
   clearFooter(): void {
-    if (!this.target.isTTY) return;
+    if (!this.target.isTTY || (!this.footerPinned && !this.footer)) return;
     this.footer = "";
     this.unpinFooterSpace();
     this.target.write(

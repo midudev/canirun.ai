@@ -1,26 +1,14 @@
-import { stdin as input, stdout as output } from "node:process";
+import { stdout as output } from "node:process";
+import { ChatInput, INPUT_PREFIX, visibleInputValue } from "./chat-input";
 import {
-  ANSI,
-  createMarkdownRenderState,
-  displayWidth,
-  gradientBrand,
-  padAnsi,
-  paint,
-  renderMarkdownLine,
-  wrapAnsi,
+  ANSI, createMarkdownRenderState, gradientBrand, paint, plainText, renderMarkdownLine,
+  truncateAnsi, wrapAnsi,
 } from "./terminal";
+import { listenForKeys, TerminalView } from "./tui";
 
-const ENTER_ALT = "\u001b[?1049h";
-const EXIT_ALT = "\u001b[?1049l";
-const HIDE_CURSOR = "\u001b[?25l";
-const SHOW_CURSOR = "\u001b[?25h";
-const STEADY_BAR = "\u001b[6 q";
-const RESET_CURSOR = "\u001b[0 q";
-const HOME = "\u001b[H";
-const CLEAR = "\u001b[2J";
+export { INPUT_PREFIX, visibleInputValue };
 const SPINNER = ["◐", "◓", "◑", "◒"] as const;
 const MIN_RENDER_MS = 50;
-export const INPUT_PREFIX = "› ";
 
 export interface ChatTurn {
   role: "user" | "assistant";
@@ -41,6 +29,9 @@ export interface ChatScreenModel {
   turns: ChatTurn[];
   live: ChatLiveState | null;
   input: string;
+  cursor?: number;
+  scroll?: number;
+  fast?: boolean;
 }
 
 export function lastLines(lines: string[], height: number): string[] {
@@ -49,175 +40,117 @@ export function lastLines(lines: string[], height: number): string[] {
   return [...lines, ...Array.from({ length: height - lines.length }, () => "")];
 }
 
-function wrapPlain(text: string, width: number, color?: string, muted = false): string[] {
-  const painted = color ? paint(text, color, muted) : text;
-  return wrapAnsi(painted, width);
+function safe(text: string) {
+  return plainText(text).replaceAll("\t", "  ");
 }
 
 function renderMarkdownBlock(text: string, width: number): string[] {
   const state = createMarkdownRenderState();
   const out: string[] = [];
-  const source = text.length > 0 ? text.split("\n") : [""];
-  for (const line of source) {
-    out.push(...wrapAnsi(renderMarkdownLine(line, state), width));
-  }
+  for (const line of safe(text).split("\n")) out.push(...wrapAnsi(renderMarkdownLine(line, state), width));
   return out;
 }
 
-export function buildTranscriptLines(
-  model: ChatScreenModel,
-  width: number,
-  spinnerIndex = 0,
-): string[] {
-  const inner = Math.max(16, width - 2);
-  const lines: string[] = [];
-  const pushBlank = (): void => {
-    if (lines.at(-1) !== "") lines.push("");
-  };
-
-  for (const turn of model.turns) {
-    if (turn.role === "user") {
-      lines.push(paint("You", ANSI.green, true));
-      lines.push(...wrapPlain(turn.text, inner, ANSI.gray, true));
-      pushBlank();
-      continue;
-    }
-    lines.push(paint("Assistant", ANSI.cyan, true));
-    lines.push(...renderMarkdownBlock(turn.text, inner));
-    if (turn.metrics) {
-      lines.push(paint(turn.metrics, ANSI.gray, true));
-    }
-    pushBlank();
-  }
-
-  if (model.live) {
-    if (model.live.status === "thinking" || (model.showThinking && model.live.thinking.trim())) {
-      const frame = SPINNER[spinnerIndex % SPINNER.length];
-      const title = model.live.status === "thinking"
-        ? `${paint(frame, ANSI.yellow)} ${paint("Thinking", ANSI.yellow)}`
-        : paint("Thought", ANSI.yellow, true);
-      lines.push(title);
-      if (model.showThinking && model.live.thinking.trim()) {
-        lines.push(...wrapPlain(model.live.thinking.trim(), inner, ANSI.gray, true));
-      }
-      pushBlank();
-    }
-    if (model.live.answer) {
-      lines.push(paint("Assistant", ANSI.cyan, true));
-      lines.push(...renderMarkdownBlock(model.live.answer, inner));
-      pushBlank();
-    }
-  }
-
-  if (lines.at(-1) === "") lines.pop();
+// Completed turns are immutable. Rewrap them only when their terminal width
+// changes, and let discarded conversations be garbage collected.
+const wrappedTurns = new WeakMap<ChatTurn, { width: number; lines: string[] }>();
+function turnLines(turn: ChatTurn, width: number) {
+  const cached = wrappedTurns.get(turn);
+  if (cached?.width === width) return cached.lines;
+  const lines = turn.role === "user"
+    ? [paint("You", ANSI.green), ...wrapAnsi(safe(turn.text), width)]
+    : [paint("Assistant", ANSI.cyan), ...renderMarkdownBlock(turn.text, width)];
+  if (turn.metrics) lines.push(paint(turn.metrics, ANSI.gray));
+  wrappedTurns.set(turn, { width, lines });
   return lines;
 }
 
-export function visibleInputValue(input: string, width: number): { text: string; cursorCol: number } {
-  const prefixWidth = displayWidth(INPUT_PREFIX);
-  const available = Math.max(1, width - prefixWidth);
-  const chars = [...input];
-  let text = input;
-  while (displayWidth(text) > available && chars.length > 0) {
-    chars.shift();
-    text = chars.join("");
+export function buildTranscriptLines(
+  model: ChatScreenModel, width: number, spinnerIndex = 0, limit = Infinity,
+): string[] {
+  const inner = Math.max(1, width - 2);
+  const blocks: string[][] = [];
+  const { live } = model;
+  let length = 0;
+  if (live) {
+    const lines: string[] = [];
+    if (live.status === "thinking" || (model.showThinking && live.thinking.trim())) {
+      const title = live.status === "thinking" ? `${SPINNER[spinnerIndex % SPINNER.length]} Thinking` : "Thought";
+      lines.push(paint(title, ANSI.yellow));
+      if (model.showThinking && live.thinking.trim()) {
+        lines.push(...wrapAnsi(safe(live.thinking.trim()), inner).map(line => paint(line, ANSI.gray)));
+      }
+    }
+    if (live.answer) {
+      if (lines.length) lines.push("");
+      lines.push(paint("Assistant", ANSI.cyan), ...renderMarkdownBlock(live.answer, inner));
+    }
+    if (lines.length) {
+      blocks.push(lines);
+      length = lines.length;
+    }
   }
-  return {
-    text,
-    cursorCol: Math.max(1, Math.min(width, prefixWidth + displayWidth(text) + 1)),
-  };
+  for (let i = model.turns.length - 1; i >= 0 && length < limit; i--) {
+    const lines = turnLines(model.turns[i]!, inner);
+    length += lines.length + (blocks.length ? 1 : 0);
+    blocks.push(lines);
+  }
+  const lines: string[] = [];
+  for (const block of blocks.reverse()) {
+    if (lines.length) lines.push("");
+    lines.push(...block);
+  }
+  return lines;
 }
 
-export function getInputCursor(
-  model: ChatScreenModel,
-  cols: number,
-  rows: number,
-): { row: number; col: number } | null {
+export function getInputCursor(model: ChatScreenModel, cols: number, rows: number) {
   if (model.live) return null;
-  const width = Math.max(40, cols);
-  const height = Math.max(8, rows);
-  return {
-    row: height - 1,
-    col: visibleInputValue(model.input, width).cursorCol,
-  };
+  return { row: Math.max(1, rows - 1), col: visibleInputValue(model.input, cols, model.cursor).cursorCol };
 }
 
-export function renderChatFrame(
-  model: ChatScreenModel,
-  cols: number,
-  rows: number,
-  spinnerIndex = 0,
-): string {
-  const width = Math.max(40, cols);
-  const height = Math.max(8, rows);
-  const header = [
-    gradientBrand("runai"),
-    paint(model.modelName, ANSI.cyan),
-    paint(model.showThinking ? "thinking ON" : "thinking OFF", model.showThinking ? ANSI.yellow : ANSI.gray, true),
-  ].join(paint("  ·  ", ANSI.gray, true));
-  const hints = paint("enter send · esc back · ctrl+t thinking · /exit quit", ANSI.gray, true);
-  const inputPrefix = paint(INPUT_PREFIX, ANSI.cyan);
-  const inputValue = model.live
-    ? paint("generating…", ANSI.gray, true)
-    : visibleInputValue(model.input, width).text;
-  const inputLine = `${inputPrefix}${inputValue}`;
-
+function chatLines(model: ChatScreenModel, cols: number, rows: number, spinnerIndex: number) {
+  const width = Math.max(1, cols);
+  const height = Math.max(1, rows);
   const bodyHeight = Math.max(1, height - 5);
-  const body = lastLines(buildTranscriptLines(model, width, spinnerIndex), bodyHeight);
-  const rule = paint("─".repeat(width), ANSI.gray, true);
+  const scroll = model.scroll ?? 0;
+  const transcript = buildTranscriptLines(model, width, spinnerIndex, bodyHeight + scroll);
+  const end = Math.max(bodyHeight, transcript.length - scroll);
+  const body = lastLines(transcript.slice(0, end), bodyHeight);
+  const header = [
+    gradientBrand("runai"), paint(safe(model.modelName).replaceAll("\n", ""), ANSI.cyan),
+    model.fast && "fast", model.showThinking && "showing thoughts", scroll && "↑ history",
+  ].filter(Boolean).join("  ·  ");
+  const hints = model.live ? "Esc stop  ·  Ctrl+T thoughts" : "Enter send  ·  Esc back  ·  ↑ history  ·  PgUp scroll  ·  /help";
+  const inputValue = model.live ? paint("Generating…", ANSI.gray)
+    : visibleInputValue(model.input, width, model.cursor).text || paint("Ask a question or paste text…", ANSI.gray);
+  const rule = paint("─".repeat(width), ANSI.gray);
+  const input = paint(INPUT_PREFIX, ANSI.cyan) + inputValue;
+  const lines = height >= 6 ? [header, rule, ...body, rule, input, paint(hints, ANSI.gray)]
+    : [...body.slice(-Math.max(1, height - 2)), input, hints].slice(-height);
+  return lines.map(line => truncateAnsi(line, width));
+}
 
-  const rowsOut = [
-    padAnsi(header, width),
-    padAnsi(rule, width),
-    ...body.map((line) => padAnsi(line, width)),
-    padAnsi(rule, width),
-    padAnsi(inputLine, width),
-    padAnsi(hints, width),
-  ];
-
-  while (rowsOut.length < height) rowsOut.push(padAnsi("", width));
-  return `${HOME}${rowsOut.slice(0, height).join("\n")}`;
+export function renderChatFrame(model: ChatScreenModel, cols: number, rows: number, spinnerIndex = 0): string {
+  return "\x1b[H" + chatLines(model, cols, rows, spinnerIndex).join("\n");
 }
 
 export class ChatScreen {
   private model: ChatScreenModel;
-  private active = false;
+  private readonly view = new TerminalView(() => this.render(true));
   private spinnerIndex = 0;
   private lastRenderAt = 0;
   private pending: ReturnType<typeof setTimeout> | null = null;
   private spinnerTimer: ReturnType<typeof setInterval> | null = null;
-  private readonly onResize = (): void => {
-    this.render(true);
-  };
 
-  constructor(modelName: string) {
-    this.model = {
-      modelName,
-      showThinking: true,
-      turns: [],
-      live: null,
-      input: "",
-    };
+  constructor(modelName: string, fast = false) {
+    this.model = { modelName, fast, showThinking: false, turns: [], live: null, input: "" };
   }
 
-  get state(): ChatScreenModel {
-    return this.model;
-  }
-
-  enter(): void {
-    if (!output.isTTY || this.active) return;
-    output.write(`${ENTER_ALT}${HIDE_CURSOR}${CLEAR}${HOME}`);
-    output.on("resize", this.onResize);
-    this.active = true;
-    this.render(true);
-  }
-
+  get state(): ChatScreenModel { return this.model; }
+  enter(): void { this.view.enter(); }
   exit(): void {
-    if (!this.active) return;
     this.clearTimers();
-    output.off("resize", this.onResize);
-    output.write(`${RESET_CURSOR}${SHOW_CURSOR}${EXIT_ALT}`);
-    this.active = false;
+    this.view.exit();
   }
 
   set(patch: Partial<ChatScreenModel>, immediate = false): void {
@@ -225,188 +158,84 @@ export class ChatScreen {
     this.render(immediate);
   }
 
-  toggleThinking(): boolean {
-    this.model = { ...this.model, showThinking: !this.model.showThinking };
-    this.render(true);
-    return this.model.showThinking;
+  toggleThinking() {
+    this.set({ showThinking: !this.model.showThinking }, true);
   }
 
   startLive(): void {
-    this.model = {
-      ...this.model,
-      live: { status: "thinking", thinking: "", answer: "" },
-    };
-    this.startSpinner();
-    this.render(true);
-  }
-
-  updateLive(patch: Partial<ChatLiveState>, immediate = false): void {
-    if (!this.model.live) return;
-    this.model = { ...this.model, live: { ...this.model.live, ...patch } };
-    this.render(immediate);
-  }
-
-  finishTurn(turn: ChatTurn): void {
-    this.stopSpinner();
-    this.model = {
-      ...this.model,
-      turns: [...this.model.turns, turn],
-      live: null,
-    };
-    this.render(true);
-  }
-
-  watchHotkeys(): () => void {
-    if (!input.isTTY) return () => {};
-    const onData = (chunk: string | Buffer): void => {
-      const bytes = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
-      if (bytes.length === 1 && bytes[0] === 0x14) this.toggleThinking();
-    };
-    input.on("data", onData);
-    return () => {
-      input.off("data", onData);
-    };
-  }
-
-  async readLine(): Promise<string | null> {
-    this.model = { ...this.model, input: "" };
-    this.render(true);
-    return readTerminalLine({
-      getValue: () => this.model.input,
-      setValue: (value) => this.set({ input: value }, true),
-      onToggleThinking: () => this.toggleThinking(),
-      showCursor: () => {
-        if (this.active) output.write(SHOW_CURSOR);
-      },
-      hideCursor: () => {
-        if (this.active) output.write(HIDE_CURSOR);
-      },
-    });
-  }
-
-  render(immediate = false): void {
-    if (!this.active || !output.isTTY) return;
-    const now = Date.now();
-    if (!immediate && now - this.lastRenderAt < MIN_RENDER_MS) {
-      if (!this.pending) {
-        this.pending = setTimeout(() => {
-          this.pending = null;
-          this.render(true);
-        }, MIN_RENDER_MS);
-      }
-      return;
-    }
-    if (this.pending) {
-      clearTimeout(this.pending);
-      this.pending = null;
-    }
-    this.lastRenderAt = now;
-    const cols = output.columns || 80;
-    const rows = output.rows || 24;
-    const frame = renderChatFrame(this.model, cols, rows, this.spinnerIndex);
-    const cursor = getInputCursor(this.model, cols, rows);
-    if (cursor) {
-      output.write(`${frame}\u001b[${cursor.row};${cursor.col}H${STEADY_BAR}${SHOW_CURSOR}`);
-    } else {
-      output.write(`${frame}${HIDE_CURSOR}`);
-    }
-  }
-
-  private startSpinner(): void {
-    this.stopSpinner();
+    this.clearTimers();
+    this.set({ live: { status: "thinking", thinking: "", answer: "" }, scroll: 0 }, true);
     this.spinnerTimer = setInterval(() => {
       if (this.model.live?.status !== "thinking") return;
-      this.spinnerIndex += 1;
+      this.spinnerIndex++;
       this.render(true);
     }, 160);
   }
 
-  private stopSpinner(): void {
-    if (!this.spinnerTimer) return;
-    clearInterval(this.spinnerTimer);
-    this.spinnerTimer = null;
+  updateLive(patch: Partial<ChatLiveState>): void {
+    if (this.model.live) this.set({ live: { ...this.model.live, ...patch } });
+  }
+
+  finishTurn(turn: ChatTurn): void {
+    this.clearTimers();
+    this.set({ turns: [...this.model.turns, turn], live: null }, true);
+  }
+
+  watchHotkeys(cancel: () => void): () => void {
+    return listenForKeys((key, paste) => {
+      if (paste) return;
+      if (key === "\x14") this.toggleThinking();
+      if (key === "\x1b") cancel();
+    }, () => {});
+  }
+
+  async readLine(): Promise<string | null> {
+    const history = this.model.turns.filter(turn => turn.role === "user").slice(-50).map(turn => turn.text);
+    const editor = new ChatInput(history);
+    this.set({ input: "", cursor: 0 }, true);
+    return new Promise(resolve => {
+      const stop = listenForKeys((key, paste) => {
+        if (!paste) {
+          if (key === "\x1b" || key === "\n" || key === "\r" || (key === "\x04" && !editor.value)) {
+            stop();
+            resolve(key === "\n" || key === "\r" ? editor.value : null);
+            return;
+          }
+          if (key === "\x14") return this.toggleThinking();
+          if (key === "\x1b[5~" || key === "\x1b[6~") {
+            const page = Math.max(1, (output.rows || 24) - 5);
+            const max = Math.max(0, buildTranscriptLines(this.model, output.columns || 80).length - page);
+            const offset = (this.model.scroll ?? 0) + (key.endsWith("5~") ? page : -page);
+            this.model.scroll = Math.max(0, Math.min(max, offset));
+            return;
+          }
+        }
+        this.model.scroll = 0;
+        editor.edit(key, paste);
+      }, () => this.set({ input: editor.value, cursor: editor.cursor }, true));
+    });
+  }
+
+  render(immediate = false): void {
+    const now = performance.now();
+    const wait = MIN_RENDER_MS - (now - this.lastRenderAt);
+    if (!immediate && wait > 0) {
+      this.pending ??= setTimeout(() => this.render(true), wait);
+      return;
+    }
+    if (this.pending) clearTimeout(this.pending);
+    this.pending = null;
+    this.lastRenderAt = now;
+    const cols = output.columns || 80;
+    const rows = output.rows || 24;
+    this.view.draw(chatLines(this.model, cols, rows, this.spinnerIndex), getInputCursor(this.model, cols, rows));
   }
 
   private clearTimers(): void {
-    this.stopSpinner();
-    if (this.pending) {
-      clearTimeout(this.pending);
-      this.pending = null;
-    }
-  }
-}
-
-interface ReadLineHooks {
-  getValue: () => string;
-  setValue: (value: string) => void;
-  onToggleThinking: () => void;
-  showCursor: () => void;
-  hideCursor: () => void;
-}
-
-async function readTerminalLine(hooks: ReadLineHooks): Promise<string | null> {
-  if (!input.isTTY) return null;
-  const stream = input as NodeJS.ReadStream & { setRawMode?: (mode: boolean) => void };
-  const wasRaw = Boolean(stream.isRaw);
-  stream.setRawMode?.(true);
-  stream.resume();
-  stream.ref();
-  hooks.showCursor();
-  const decoder = new TextDecoder();
-
-  try {
-    return await new Promise<string | null>((resolve) => {
-      const finish = (value: string | null): void => {
-        stream.off("data", onData);
-        resolve(value);
-      };
-      const onData = (chunk: string | Buffer): void => {
-        const text = typeof chunk === "string" ? chunk : decoder.decode(chunk, { stream: true });
-        let i = 0;
-        while (i < text.length) {
-          const char = text[i]!;
-          const code = char.charCodeAt(0);
-          if (char === "\x03") {
-            finish(null);
-            return;
-          }
-          if (char === "\x14") {
-            hooks.onToggleThinking();
-            i += 1;
-            continue;
-          }
-          if (char === "\r" || char === "\n") {
-            finish(hooks.getValue());
-            return;
-          }
-          if (char === "\x7f" || char === "\b") {
-            hooks.setValue([...hooks.getValue()].slice(0, -1).join(""));
-            i += 1;
-            continue;
-          }
-          if (char === "\x1b") {
-            const next = text[i + 1];
-            if (next === "[" || next === "O") {
-              i += next === "[" && text[i + 2] ? 3 : 2;
-              continue;
-            }
-            finish(null);
-            return;
-          }
-          if (code < 32) {
-            i += 1;
-            continue;
-          }
-          hooks.setValue(`${hooks.getValue()}${char}`);
-          i += 1;
-        }
-      };
-      stream.on("data", onData);
-    });
-  } finally {
-    hooks.hideCursor();
-    stream.setRawMode?.(wasRaw);
-    stream.unref();
+    if (this.spinnerTimer) clearInterval(this.spinnerTimer);
+    this.spinnerTimer = null;
+    if (this.pending) clearTimeout(this.pending);
+    this.pending = null;
   }
 }
 
@@ -415,12 +244,7 @@ export function formatChatMetrics(options: {
   elapsedMs: number;
   thinkingMs?: number;
 }): string {
-  const parts = [
-    `⚡ ${options.tokensPerSec.toFixed(1)} tok/s`,
-    `⏱ ${(options.elapsedMs / 1000).toFixed(2)}s`,
-  ];
-  if (options.thinkingMs && options.thinkingMs > 0) {
-    parts.push(`🧠 ${(options.thinkingMs / 1000).toFixed(2)}s thinking`);
-  }
+  const parts = [`${options.tokensPerSec.toFixed(1)} tok/s`, `${(options.elapsedMs / 1000).toFixed(2)}s`];
+  if (options.thinkingMs) parts.push(`${(options.thinkingMs / 1000).toFixed(2)}s thinking`);
   return parts.join("  ·  ");
 }

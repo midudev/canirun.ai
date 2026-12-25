@@ -3,7 +3,8 @@ import { readFile, unlink, writeFile } from "node:fs/promises";
 import { RUNAI_DEFAULT_PORT, RUNAI_DAEMON_PID_FILE, RUNAI_DAEMON_LOG_FILE } from "../config";
 import { getApiServerIdentity, isPortInUse, stopApiServerOnPort } from "../process-manager";
 import { preparePrivateFile } from "../private-files";
-import { getArgValue } from "../cli-utils";
+import { parseArgs } from "node:util";
+import { portNumber } from "../args";
 
 interface DaemonPidFile {
   pid: number;
@@ -34,12 +35,11 @@ export function parseDaemonPidFile(content: string): DaemonPidFile | null {
 }
 
 export async function handleDaemon(args: string[]): Promise<void> {
-  const modelArg = getArgValue(args, "--model");
-  const portArg = getArgValue(args, "--port");
-  const port = portArg ? Number(portArg) : RUNAI_DEFAULT_PORT;
+  const { values } = parseArgs({ args, options: { model: { type: "string", short: "m" }, port: { type: "string" } } });
+  const port = portNumber(values.port);
 
   try {
-    const { started } = await ensureDaemon(modelArg, port);
+    const { started } = await ensureDaemon(values.model, port);
     if (!started) p.log.info(`API server already running on port ${port}`);
     p.log.info(`API: http://127.0.0.1:${port}/v1 · Stop with runai stop`);
     if (started) p.log.info(`Logs: ${RUNAI_DAEMON_LOG_FILE}`);
@@ -51,12 +51,12 @@ export async function handleDaemon(args: string[]): Promise<void> {
 
 // A detached server resolves installed models by ID on each request. One
 // server can serve every installation without eagerly loading any weights.
-export async function ensureDaemon(modelArg: string | undefined, port = RUNAI_DEFAULT_PORT) {
+export async function ensureDaemon(modelArg: string | undefined, port = RUNAI_DEFAULT_PORT, quiet = false) {
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid API port.");
   const active = await getApiServerIdentity(port);
   if (active) {
-    if (process.env.RUNAI_API_KEY && !active.requiresKey) {
-      p.log.warn("The running API does not require a key. Restart it to apply RUNAI_API_KEY.");
+    if (!quiet && process.env.RUNAI_API_KEY && !active.requiresKey) {
+      console.error("The running API does not require a key. Restart it to apply RUNAI_API_KEY.");
     }
     return { ...active, started: false };
   }

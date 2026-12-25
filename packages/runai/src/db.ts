@@ -1,7 +1,8 @@
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { preparePrivateFile, publicSourceUrl } from "./private-files";
 import { Database, type Statement } from "bun:sqlite";
-import { RUNAI_DB_PATH } from "./config";
+import { RUNAI_CONTEXT_SIZE, RUNAI_DB_PATH } from "./config";
+import type { CliHardwareInfo } from "./types";
 
 export interface InstalledModelRecord {
   id: string;
@@ -62,6 +63,11 @@ function getDb(): Database {
       );
       CREATE INDEX IF NOT EXISTS idx_installed_models_installed_at
         ON installed_models(installed_at DESC);
+      CREATE TABLE IF NOT EXISTS model_benchmarks (
+        path TEXT PRIMARY KEY,
+        fingerprint TEXT NOT NULL,
+        speed REAL NOT NULL
+      );
     `);
     // Clear legacy signed download parameters once on upgrade.
     if (dbInstance.query<{ user_version: number }, []>("PRAGMA user_version").get()?.user_version === 0) {
@@ -182,4 +188,29 @@ export function getInstalledModelById(id: string): InstalledModelRecord | null {
 
 export function isModelFilePresent(path: string): boolean {
   return existsSync(path);
+}
+
+function benchmarkKey(path: string, hw: CliHardwareInfo, contextSize: number): string | undefined {
+  const file = statSync(path, { throwIfNoEntry: false });
+  if (!file?.isFile()) return;
+  return JSON.stringify([file.size, file.mtimeMs, hw.cpuName, hw.gpuRenderer, hw.computeBackend, contextSize]);
+}
+
+export function saveBenchmark(path: string, hw: CliHardwareInfo, speed: number, contextSize = RUNAI_CONTEXT_SIZE) {
+  const key = benchmarkKey(path, hw, contextSize);
+  if (key && Number.isFinite(speed) && speed > 0) {
+    getDb().run("INSERT OR REPLACE INTO model_benchmarks VALUES (?, ?, ?)", [path, key, speed]);
+  }
+}
+
+export function measuredSpeeds(hw: CliHardwareInfo, files: { path: string }[], contextSize = RUNAI_CONTEXT_SIZE) {
+  const speeds = new Map<string, number>();
+  const lookup = getDb().query<{ fingerprint: string; speed: number }, [string]>(
+    "SELECT fingerprint, speed FROM model_benchmarks WHERE path = ?",
+  );
+  for (const file of files) {
+    const result = lookup.get(file.path);
+    if (result && result.fingerprint === benchmarkKey(file.path, hw, contextSize)) speeds.set(file.path, result.speed);
+  }
+  return speeds;
 }

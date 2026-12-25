@@ -63,6 +63,15 @@ describe("catalog filters and safe installation plans", () => {
 });
 
 describe("installed models", () => {
+  test("a requested precision cannot silently reuse a different file", () => {
+    using cli = cliFixture();
+    cli.add("qwen3-0.6b");
+    const result = cli.run(["pull", "qwen3-0.6b", "--quant", "Q4_K_M"]);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("Cannot use it as Q4_K_M");
+    expect(readdirSync(cli.models)).toEqual(["qwen3-0.6b.gguf"]);
+  });
+
   test("discovers manually copied models alongside existing records and sums disk usage", () => {
     using cli = cliFixture();
     cli.add("first");
@@ -85,9 +94,21 @@ describe("installed models", () => {
     expect(ambiguous.stderr).toContain("Several models");
   });
 
+  test("pipelines get local recommendations without prompts, downloads or terminal escapes", () => {
+    using cli = cliFixture();
+    const result = cli.run([]);
+    expect(result.status).toBe(0);
+    expect(result.stdout).not.toContain("\x1b");
+    expect(result.stdout).toMatch(/Try: runai|No matching models/);
+    const summary = JSON.parse(cli.run(["--json"]).stdout);
+    expect(summary.hardware).toBeDefined();
+    expect(summary.recommendations.length).toBeLessThanOrEqual(5);
+    expect(readdirSync(cli.models)).toEqual([]);
+  });
+
   test("help on a command is side-effect free", () => {
     using cli = cliFixture();
-    for (const args of [[], ["pull", "--help"], ["load", "-h"]]) {
+    for (const args of [["--help"], ["pull", "--help"], ["load", "-h"], ["api", "--", "--help"]]) {
       const result = cli.run(args);
       expect(result.status).toBe(0);
       expect(result.stdout).toContain("Usage:");

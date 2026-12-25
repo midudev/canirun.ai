@@ -1,8 +1,12 @@
 import * as p from "@clack/prompts";
 import { basename } from "node:path";
+import { parseArgs } from "node:util";
+import { portNumber } from "../args";
+import { runningRuntime, runtimeChatSession, runtimeClient } from "../runtime-client";
+import { ensureDaemon } from "./daemon";
 import {
   createPersistentChatSession,
-  isModelLoaded,
+  getLoadedModelPath,
   unloadModel,
   type PersistentChatSession,
 } from "../llamacpp";
@@ -14,7 +18,7 @@ import {
   createChatStreamState,
   finalizeChatStream,
 } from "../chat-stream";
-import { RUNAI_DEFAULT_MAX_TOKENS } from "../config";
+import { RUNAI_CONTEXT_SIZE, RUNAI_DEFAULT_MAX_TOKENS } from "../config";
 import {
   countGeneratedTokens,
   resolveChatModel,
@@ -34,6 +38,8 @@ interface StreamedReply {
 async function streamReply(
   chatSession: PersistentChatSession,
   prompt: string,
+  signal: AbortSignal,
+  fast: boolean,
   onUpdate: (state: { thinking: string; answer: string; thoughtOpen: boolean }) => void,
 ): Promise<StreamedReply> {
   let state = createChatStreamState();
@@ -42,13 +48,14 @@ async function streamReply(
 
   const result = await chatSession.prompt(
     prompt,
-    { temperature: 0.7, maxTokens: RUNAI_DEFAULT_MAX_TOKENS },
+    { temperature: 0.7, maxTokens: Math.min(RUNAI_CONTEXT_SIZE, RUNAI_DEFAULT_MAX_TOKENS), noThink: fast },
     (chunk) => {
       state = accumulateChatChunk(state, chunk);
       if (state.thinking && !thinkStartedAt) thinkStartedAt = Date.now();
       if (!state.thoughtOpen && state.thinking && !thinkEndedAt) thinkEndedAt = Date.now();
       onUpdate(state);
     },
+    signal,
   );
 
   const finalized = finalizeChatStream(state, result.text);
@@ -69,8 +76,9 @@ async function streamReply(
 async function runFullscreenChat(
   chatSession: PersistentChatSession,
   modelName: string,
+  fast: boolean,
 ): Promise<"back" | "exit"> {
-  const screen = new ChatScreen(modelName);
+  const screen = new ChatScreen(modelName, fast);
   pausePromptFooter();
   screen.enter();
   try {
@@ -84,13 +92,34 @@ async function runFullscreenChat(
         continue;
       }
       if (prompt === "/exit" || prompt === "/quit") return "exit";
+      if (prompt === "/clear") {
+        chatSession.clear();
+        screen.set({ turns: [], scroll: 0 }, true);
+        continue;
+      }
+      if (prompt === "/fast") {
+        screen.set({ fast: !screen.state.fast }, true);
+        continue;
+      }
+      if (prompt === "/help") {
+        screen.finishTurn({ role: "assistant", text: [
+          "/clear   Start a fresh conversation",
+          "/fast    Toggle zero thought budget on supported models",
+          "/think   Show or hide live thoughts (Ctrl+T)",
+          "/exit    Quit runai",
+          "Esc stops a reply or returns to the previous screen.",
+          "Use ↑/↓ for prompts, PgUp/PgDn to scroll and Ctrl+U to clear the line.",
+        ].join("\n") });
+        continue;
+      }
 
       screen.set({ turns: [...screen.state.turns, { role: "user", text: prompt }], input: "" }, true);
       screen.startLive();
-      const stopHotkeys = screen.watchHotkeys();
+      const controller = new AbortController();
+      const stopHotkeys = screen.watchHotkeys(() => controller.abort());
       const startedAt = Date.now();
       try {
-        const reply = await streamReply(chatSession, prompt, (live) => {
+        const reply = await streamReply(chatSession, prompt, controller.signal, !!screen.state.fast, (live) => {
           screen.updateLive({
             status: live.thoughtOpen && !live.answer ? "thinking" : live.answer ? "replying" : "thinking",
             thinking: live.thinking,
@@ -116,7 +145,7 @@ async function runFullscreenChat(
       } catch (error) {
         screen.finishTurn({
           role: "assistant",
-          text: error instanceof Error ? error.message : "Inference failed",
+          text: controller.signal.aborted ? "Stopped. Press ↑ to edit and retry." : error instanceof Error ? error.message : "Inference failed",
         });
       } finally {
         stopHotkeys();
@@ -129,72 +158,39 @@ async function runFullscreenChat(
   }
 }
 
-async function runPlainChat(chatSession: PersistentChatSession): Promise<ChatOutcome> {
-  while (true) {
-    const userInput = await p.text({ message: "You" });
-    if (p.isCancel(userInput)) return "back";
-    const prompt = userInput.trim();
-    if (!prompt) continue;
-    if (prompt === "/exit" || prompt === "/quit") return "exit";
-    p.log.step("Thinking...");
-    try {
-      const reply = await streamReply(chatSession, prompt, () => {});
-      p.log.message(reply.answer, { symbol: "🤖" });
-    } catch (error) {
-      p.log.error(error instanceof Error ? error.message : "Inference failed");
-    }
-  }
-}
-
 export async function handleChat(
   args: string[],
   options: PromptNavigationOptions = {},
 ): Promise<ChatOutcome> {
-  let modelPath: string;
-  try {
-    const resolvedModelPath = await resolveChatModel(args);
-    if (!resolvedModelPath) return "back";
-    modelPath = resolvedModelPath;
-  } catch (error) {
-    p.log.error(error instanceof Error ? error.message : "Unable to start chat.");
-    return "back";
-  }
-
-  if (!options.allowBackOnCancel) {
-    const { autoStartApi } = await import("./daemon");
-    await autoStartApi(modelPath);
-  }
-  if (!isModelLoaded()) {
+  const { values, positionals } = parseArgs({
+    args, allowPositionals: true, options: {
+      model: { type: "string", short: "m" }, port: { type: "string" },
+      "no-think": { type: "boolean" }, standalone: { type: "boolean" },
+    },
+  });
+  const port = portNumber(values.port);
+  if (values.model && positionals.length) throw new Error("Specify a single model for chat.");
+  const modelPath = await resolveChatModel(values.model ? ["--model", values.model] : positionals);
+  if (!modelPath) return "back";
+  let runtime = values.standalone ? null : await runningRuntime(port);
+  if (!runtime && !values.standalone && !options.allowBackOnCancel && process.env.RUNAI_AUTO_SERVE !== "0") {
     try {
-      await loadModelWithProgress(modelPath);
-    } catch {
-      return "back";
+      runtime = runtimeClient(port, await ensureDaemon(modelPath, port));
+    } catch (error) {
+      p.log.warn(error instanceof Error ? error.message : "Local API unavailable. Using standalone chat.");
     }
   }
 
-  let chatSession: PersistentChatSession;
+  let chatSession: PersistentChatSession | undefined;
   try {
-    chatSession = await createPersistentChatSession(modelPath);
-  } catch (error) {
-    p.log.error(error instanceof Error ? error.message : "Failed to start chat session.");
-    return "back";
-  }
-
-  const useFullscreen = Boolean(process.stdout.isTTY && process.stdin.isTTY);
-  let outcome: ChatOutcome = "back";
-  try {
-    outcome = useFullscreen
-      ? await runFullscreenChat(chatSession, stripGguf(basename(modelPath)))
-      : await runPlainChat(chatSession);
-    if (outcome === "exit" && !options.allowBackOnCancel) {
-      p.outro("Chat ended.");
-    }
-    return outcome;
+    const status = await runtime?.status();
+    const loaded = status ? status.path : getLoadedModelPath();
+    if (loaded !== modelPath) await loadModelWithProgress(modelPath, runtime);
+    chatSession = runtime ? runtimeChatSession(runtime, modelPath, status?.maxTokens) : await createPersistentChatSession(modelPath);
+    return await runFullscreenChat(chatSession, stripGguf(basename(modelPath)), !!values["no-think"]);
   } finally {
-    await chatSession.dispose();
-    if (outcome === "exit" || !options.allowBackOnCancel) {
-      await unloadModel();
-    }
+    await chatSession?.dispose();
+    if (!runtime) await unloadModel();
     setPromptFooter("");
   }
 }

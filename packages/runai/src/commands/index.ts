@@ -1,4 +1,5 @@
 export { handleChat } from "./chat";
+export { handleAsk } from "./ask";
 export { handleDoctor } from "./doctor";
 export { handleRecommend } from "./recommend-install";
 export { handleHome } from "./home";

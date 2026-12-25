@@ -1,4 +1,5 @@
 import { protectLocalApi } from "./api-origin";
+import { startRuntimeSocket } from "./runtime-server";
 import { requestError, inferenceFailure } from "./api-limits";
 import { basename } from "node:path";
 import { RUNAI_CONTEXT_SIZE, RUNAI_REQUEST_TIMEOUT_MS, RUNAI_DEFAULT_MAX_TOKENS, RUNAI_DEFAULT_MODEL, RUNAI_DEFAULT_PORT } from "./config";
@@ -544,9 +545,17 @@ export function startServer(options: ServeOptions): void {
     },
   });
 
+  let runtime: ReturnType<typeof startRuntimeSocket> | undefined;
+  try {
+    runtime = startRuntimeSocket(port, modelPath, key);
+  } catch (error) {
+    // Keep the HTTP API available on filesystems without Unix sockets.
+    console.warn("Local CLI integration unavailable.", error instanceof Error ? error.message : "");
+  }
+
   const gracefulShutdown = async (signal: string) => {
     console.log(`\n${signal} received. Shutting down gracefully...`);
-    server.stop();
+    await Promise.all([server.stop(true), runtime?.stop(true)]);
     await unloadModel();
     closeDb();
     process.exit(0);
