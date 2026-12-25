@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { recommendationModels } from "@/data/recommendations"
+import { alternatives, recommendationModels } from "@/data/recommendations"
 import { companySymbols } from "./company-logos"
 import { vendorSymbols } from "./vendor-logos"
 
@@ -20,4 +20,5 @@ export const catalogAssets = {
   companies: asset("companies", "svg", sprite(companySymbols())),
   vendors: asset("vendors", "svg", sprite(vendorSymbols())),
   recommendations: asset("recommendations", "json", JSON.stringify(recommendationModels)),
+  alternatives: asset("alternatives", "json", JSON.stringify(alternatives)),
 }

@@ -1,7 +1,7 @@
-import { evaluateModelComplete, type Grade, type HardwareInfo, type ModelStatus } from "./hardware"
+import { evaluateModelComplete, type Grade, type HardwareInfo, type MemoryProfile, type ModelStatus } from "./hardware"
 import { matchesUseCategory } from "./use-categories"
 
-export const REC_CAT_KEYS = ["text", "image", "video", "small"] as const
+export const REC_CAT_KEYS = ["text", "code", "image", "video", "small"] as const
 export type RecCat = (typeof REC_CAT_KEYS)[number]
 
 // Curated picks, best first. Only IDs present in the catalog are used.
@@ -13,6 +13,7 @@ const EDITORIAL: Record<RecCat, string[]> = {
     "deepseek-r1-14b", "phi-4-14b", "qwen3-14b", "qwen3-8b", "qwen3.5-9b",
     "qwen2.5-coder-7b", "deepseek-r1-32b",
   ],
+  code: [],
   image: [
     "qwen-image-2.1", "flux2-dev", "minimax-h3-image", "krea-2-turbo", "ideogram-4", "qwen-image-2512",
     "hunyuan-image-3-instruct", "z-image-turbo", "ernie-image-turbo", "flux2-klein-9b",
@@ -42,7 +43,7 @@ export interface RecRawModel {
   uses: string[]
   params: number
   activeParams: number
-  memoryProfile: "autoregressive" | "diffusion"
+  memoryProfile: MemoryProfile
   provider: string
   release: string
   downloads: number
@@ -104,7 +105,7 @@ export type Recommendations = Record<RecCat, RecModel[]>
 export function getRecommendations(models: RecRawModel[], hardware: HardwareInfo): Recommendations {
   const cards = collectRecModels(models, hardware)
   const usage: Record<string, number> = {}
-  const groups: Recommendations = { text: [], image: [], video: [], small: [] }
+  const groups: Recommendations = { text: [], code: [], image: [], video: [], small: [] }
 
   for (const key of REC_CAT_KEYS) {
     const pool = cards.filter((m) => {

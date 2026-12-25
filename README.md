@@ -80,6 +80,8 @@ for implementation details, reproduction steps, and benchmark follow-up.
 - **Three view modes** — compact grid, detailed grid, and list
 - **Tier list** — shareable S–F tier list you can export as an image
 - **Model detail pages** — per-quant compatibility table, one-click Ollama / LM Studio / llama.cpp install commands
+- **Context simulator** — compare the estimated cost of a longer context at each precision, try a lower precision or open a similar model that fits. Share setup copies the hardware, quantization and context without changing the recipient's saved hardware.
+- **[Release history](https://canirun.ai/releases)** — browse the catalog by release month, including earlier versions.
 - **OG images** — dynamically generated social preview images for every model
 - **SEO** — Schema.org structured data, sitemap, semantic HTML
 - **View Transitions** — smooth page animations via Astro Client Router
@@ -125,7 +127,10 @@ name and we enrich VRAM/bandwidth from the internal database, or pass explicit v
 ```
 
 Apple Silicon (`"gpu": { "name": "Apple M3 Max" }`) is detected automatically and
-treated as unified memory. Omit `gpu` for a CPU / integrated-GPU profile.
+treated as unified memory. Omit `gpu` for a CPU profile. For identical discrete cards,
+set `gpu.count` to 1, 2, 3, 4, 6 or 8. VRAM and bandwidth are per card.
+`estimated.memoryHeadroomGb` measures capacity before CPU offload, after reserving
+memory for the OS on systems with shared RAM.
 
 ### `POST /api/compatibility`
 
@@ -156,7 +161,9 @@ curl -X POST https://canirun.ai/api/compatibility \
 }
 ```
 
-`quantization` is optional — when omitted, the best-fitting quant is used.
+`quantization` is optional. When omitted, the API evaluates the best fit. If no quantization fits, it reports the smallest memory requirement with `recommendedQuantization: null`. A configuration that cannot run has `tokensPerSecond: null`.
+
+For language models, optionally pass `contextTokens` as an integer from 4096 to the model's `contextLength`. The catalog uses 4096 as its baseline. The result includes `estimated.extraCacheGb` for one FP16 session and `estimated.genericCacheEstimate` when the simulator used its generic 128 KiB/token scenario. See [context memory](https://canirun.ai/why#context-memory) for assumptions and limitations.
 
 ### `POST /api/recommend`
 

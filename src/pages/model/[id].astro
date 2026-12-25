@@ -2,7 +2,7 @@
 import Layout from "@/layouts/Layout.astro"
 import "@/styles/model-readme.css"
 import NavHeader from "@/components/NavHeader.astro"
-import { models, getRunaiSource, getActiveParamsBillions, isDiffusionModel, isCommercialLicense, getLicenseTier, getLineageSuccessor } from "@/data/models"
+import { models, getRunaiSource, isDiffusionModel, isCommercialLicense, getLicenseTier, getLineageSuccessor } from "@/data/models"
 import { getLicenseSlug, LICENSE_BY_ID } from "@/data/licenses"
 import ollamaReadmes from "@/data/ollama-readmes.json"
 import Footer from "@/components/Footer.astro"
@@ -28,6 +28,10 @@ import IconLmStudio from "@/icons/logo-lmstudio.svg"
 import IconLicense from "@/icons/license.svg"
 import CompanyLogo from "@/components/CompanyLogo.astro"
 import { catalogAssets } from "@/lib/catalog-assets"
+import { simulationModel } from "@/data/recommendations"
+import { contextProfile } from "@/data/context"
+import { contextLabel, contextOptions } from "@/lib/model-simulation"
+import ShareSetup from "@/components/ShareSetup.astro"
 import { getModelDevices } from "@/lib/device-preview"
 import { formatMemory } from "@/lib/devices"
 import { getCompanyByProvider, getCompanyHref } from "@/data/companies"
@@ -46,6 +50,7 @@ export function getStaticPaths() {
 const { model } = Astro.props
 const isDiffusion = isDiffusionModel(model)
 const isDecision = model.useCase.includes("decision")
+const showContextSimulator = !isDiffusion && !isDecision
 const ollamaSlug = model.ollamaId?.split(":")[0]
 const ollamaHref = ollamaSlug
   ? ollamaSlug.includes("/")
@@ -83,6 +88,7 @@ const licenseHint = licenseTier === "open"
 
 const q4 = model.quants.find((quant) => quant.name === "Q4_K_M")
 const defaultQuant = q4 ?? model.quants[0]
+const contexts = contextOptions(model.contextLength)
 const exampleDevices = getModelDevices(defaultQuant.vramGB)
 const licenseInfo = model.license
   ? LICENSE_BY_ID.get(getLicenseSlug(model.license))
@@ -391,20 +397,16 @@ const modelFaqs = [
         >
           {
             model.releaseDate && (
-              <span class="inline-flex items-center gap-1.5">
+              <a href={`/releases#${model.releaseDate}`} class="inline-flex items-center gap-1.5 hover:text-accent">
                 <IconCalendar class="h-3.5 w-3.5 text-muted" />
                 {model.releaseDate}
-              </span>
+              </a>
             )
           }
-          <span class="inline-flex items-center gap-1.5">
+          {!isDiffusion && <span class="inline-flex items-center gap-1.5">
             <IconCpu class="h-3.5 w-3.5 text-muted" />
-            {
-              model.contextLength >= 1024
-                ? `${Math.round(model.contextLength / 1024)}K`
-                : model.contextLength
-            } context
-          </span>
+            {contextLabel(model.contextLength)} context
+          </span>}
         </div>
 
         <!-- MoE details -->
@@ -435,8 +437,8 @@ const modelFaqs = [
         }
 
         <!-- Quantizations table -->
-        <section class="mb-8">
-          <div class="mb-3 flex items-center gap-2">
+        <section id="simulation" class="mb-8" data-model={JSON.stringify(simulationModel(model))} data-alternatives={catalogAssets.alternatives.url}>
+          <div class="mb-3 flex flex-wrap items-center gap-2">
             <h2 class="font-pixel text-sm text-muted">Quantization Options</h2>
             <a
               href="/docs#quantization"
@@ -445,18 +447,47 @@ const modelFaqs = [
             >
               <IconHelp class="h-3.5 w-3.5" />
             </a>
+            <div class="ml-auto"><ShareSetup /></div>
+          </div>
+          <div class="mb-3 rounded-xl border border-edge bg-surface-card p-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <a href="#hardware" id="simulation-device" class="max-w-full truncate text-sm font-medium text-secondary hover:text-accent">Hardware settings</a>
+              {showContextSimulator && (
+                <label class="inline-flex items-center gap-2 text-sm text-secondary">
+                  Context
+                  <select id="context-tokens" class="cursor-pointer rounded-lg border border-edge bg-surface px-2.5 py-2 font-mono text-sm text-primary" disabled>
+                    {contexts.map(tokens => <option value={tokens}>{contextLabel(tokens)}</option>)}
+                  </select>
+                </label>
+              )}
+            </div>
+            <p id="simulation-result" class="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 font-mono text-sm text-secondary" aria-live="polite">
+              <strong class="text-lg text-primary" data-total>{defaultQuant.vramGB} GB</strong>
+              <span data-selection>{defaultQuant.name}</span>
+              <span data-verdict></span>
+            </p>
+            {showContextSimulator && (
+              <p class="mt-1 text-xs leading-relaxed text-muted">
+                <span data-cache>4K baseline</span> · {contextProfile(model).generic ? "Generic FP16 cache estimate (128 KiB/token)" : "Estimated FP16 KV cache for one session"}.
+                {" "}<a href="/why#context-memory" class="underline underline-offset-2 hover:text-primary">How it works</a>
+              </p>
+            )}
+            <div id="simulation-help" hidden class="mt-3 space-y-1.5 border-t border-edge pt-3 text-sm text-secondary" aria-live="polite">
+              <button type="button" data-lower-quant hidden class="cursor-pointer text-left text-accent hover:underline"></button>
+              <p data-alternative></p>
+            </div>
           </div>
           <div class="overflow-x-auto rounded-lg border border-edge">
-            <table class="w-full text-[13px]">
+            <table aria-label="Compatibility by quantization" class="w-full text-xs sm:text-[13px]">
               <thead>
                 <tr
                   class="border-b border-edge bg-surface-card text-left text-xs uppercase tracking-wider text-muted"
                 >
-                  <th scope="col" class="px-4 py-2.5">Quant</th>
-                  <th scope="col" class="px-4 py-2.5">Bits</th>
-                  <th scope="col" class="px-4 py-2.5">VRAM</th>
-                  <th scope="col" class="px-4 py-2.5">Quality</th>
-                  <th scope="col" class="px-4 py-2.5 sm:w-[38%] sm:min-w-[13rem]">Status</th>
+                  <th scope="col" class="px-2 py-2.5 sm:px-4">Quant</th>
+                  <th scope="col" class="hidden px-4 py-2.5 sm:table-cell">Bits</th>
+                  <th scope="col" class="px-2 py-2.5 sm:px-4">Memory</th>
+                  <th scope="col" class="hidden px-4 py-2.5 sm:table-cell">Quality</th>
+                  <th scope="col" class="px-2 py-2.5 sm:w-[38%] sm:min-w-[13rem] sm:px-4">Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -465,24 +496,28 @@ const modelFaqs = [
                     <tr
                       data-quant-row
                       data-quant-name={q.name}
-                      data-quant-bits={q.bits}
                       data-vram={q.vramGB}
-                      class={`border-b border-edge/50 ${i % 2 === 0 ? "bg-surface-card/50" : ""}`}
+                      class={`border-b border-edge/50 has-checked:bg-accent/10 ${i % 2 === 0 ? "bg-surface-card/50" : ""}`}
                     >
-                      <td class="px-4 py-2 font-mono text-primary">{q.name}</td>
-                      <td class="px-4 py-2 font-mono text-secondary">
+                      <td class="px-2 py-2 font-mono text-primary sm:px-4">
+                        <label class="inline-flex min-h-8 cursor-pointer items-center gap-1.5 sm:gap-2">
+                          <input type="radio" name="quant" value={q.name} checked={q.name === defaultQuant.name} class="accent-accent" disabled />
+                          <span>{q.name}<span class="block text-[10px] capitalize text-muted sm:hidden">{q.bits}b · {q.quality}</span></span>
+                        </label>
+                      </td>
+                      <td class="hidden px-4 py-2 font-mono text-secondary sm:table-cell">
                         {q.bits}
                       </td>
-                      <td class="px-4 py-2 font-mono text-secondary">
+                      <td data-quant-memory class="whitespace-nowrap px-2 py-2 font-mono text-secondary sm:px-4">
                         {q.vramGB} GB
                       </td>
-                      <td class="px-4 py-2 capitalize text-secondary">
+                      <td class="hidden px-4 py-2 capitalize text-secondary sm:table-cell">
                         {q.quality}
                       </td>
-                      <td class="px-4 py-2">
+                      <td class="px-2 py-2 sm:px-4">
                         <span
                           data-quant-status
-                          class="font-mono text-xs font-medium uppercase tracking-wider text-muted"
+                          class="font-mono text-[11px] font-medium text-muted sm:text-xs sm:uppercase sm:tracking-wider"
                         >
                           —
                         </span>
@@ -510,20 +545,17 @@ const modelFaqs = [
       <!-- RIGHT COLUMN — Install & compatibility -->
       <aside class="w-full shrink-0 lg:w-80">
         <!-- Compatibility -->
-        <div class="pb-8 mb-8 border-b border-edge/20">
+        <div id="hardware" class="mb-8 scroll-mt-24 border-b border-edge/20 pb-8">
           <h2
             class="mb-3 inline-flex items-center gap-1.5 font-pixel text-sm text-accent"
           >
             <IconCpu class="h-3.5 w-3.5" />
-            Your Hardware
+            Hardware settings
           </h2>
           <div
             id="hw-compat"
             data-vendor-sprite={catalogAssets.vendors.url}
             class="min-h-[164px] space-y-2 font-mono text-[13px]"
-            data-params={model.paramsBillions}
-            data-active-params={getActiveParamsBillions(model)}
-            data-memory-profile={model.memoryProfile ?? "autoregressive"}
           >
             <p class="text-muted italic">Detecting...</p>
           </div>
@@ -685,16 +717,10 @@ const modelFaqs = [
                 {model.thinking ? "Supported" : "No"}
               </dd>
             </div>
-            <div class="flex justify-between">
+            {!isDiffusion && <div class="flex justify-between">
               <dt class="text-muted">Context</dt>
-              <dd class="text-primary">
-                {
-                  model.contextLength >= 1024
-                    ? `${Math.round(model.contextLength / 1024)}K`
-                    : model.contextLength
-                } tokens
-              </dd>
-            </div>
+              <dd class="text-primary">{contextLabel(model.contextLength)} tokens</dd>
+            </div>}
             <div class="flex justify-between">
               <dt class="text-muted">Min RAM</dt>
               <dd class="text-primary">{model.minRamGB} GB</dd>
@@ -892,8 +918,6 @@ const modelFaqs = [
 <script>
   import {
     getBrowserHardware,
-    evaluateModelComplete,
-    cleanGPUName,
     getDisplayName,
     getHardwareOverrides,
     saveHardwareOverrides,
@@ -905,13 +929,12 @@ const modelFaqs = [
     GPU_COUNT_OPTIONS,
     RAM_OPTIONS,
     BW_OPTIONS,
-    GPU_DB,
-    APPLE_DB,
-    GRADES,
   } from "@/lib/hardware"
   import type { HardwareInfo, HardwareOverrides } from "@/lib/hardware"
   import { fitSelectWidth, buildGroupedDeviceOptions, setSelectEnabled, openCustomNumberInput, CUSTOM_SELECT_VALUE } from "@/lib/hardware-ui"
   import { enhanceDeviceSelect } from "@/lib/device-picker"
+  import { setupModelSimulation } from "@/lib/simulation-ui"
+  import { customOverrides, readHardwareParams, hardwareFromLink } from "@/lib/hardware-url"
   import { DEVICE_CATEGORY_ORDER } from "@/lib/hardware"
 
   document.addEventListener('astro:page-load', () => {
@@ -940,10 +963,10 @@ const modelFaqs = [
     const container = document.getElementById("hw-compat")!
     if (!container) return
 
-    const paramsBillions = parseFloat(container.dataset.params || "0")
-    const activeParamsBillions = parseFloat(container.dataset.activeParams || "0")
-    const memoryProfile = container.dataset.memoryProfile === "diffusion" ? "diffusion" as const : "autoregressive" as const
-    const evaluationOptions = { activeParamsBillions, memoryProfile }
+    const search = new URLSearchParams(location.search)
+    const shared = readHardwareParams(search)
+    let overrides = shared ?? getHardwareOverrides()
+    let updateSimulation: ReturnType<typeof setupModelSimulation>
     let detectedHW: HardwareInfo
     let currentHW: HardwareInfo
 
@@ -975,28 +998,6 @@ const modelFaqs = [
       return html
     }
 
-    const quants = Array.from(document.querySelectorAll<HTMLElement>("[data-quant-row]"), (row) => ({
-      name: row.dataset.quantName || "",
-      bits: Number(row.dataset.quantBits),
-      vram: Number(row.dataset.vram),
-      statusEl: row.querySelector<HTMLElement>("[data-quant-status]")!,
-    }))
-
-    // Score each quant once per hardware change. The table, recommendation
-    // and sidebar must all reflect the same evaluation.
-    function updateQuantRows(hw: HardwareInfo) {
-      const evaluated = quants.map((quant) => {
-        const result = evaluateModelComplete(quant.vram, hw, paramsBillions, evaluationOptions)
-        const info = GRADES[result.grade]
-        const speed = result.toksPerSec ? ` · ~${result.toksPerSec} t/s` : ""
-        quant.statusEl.textContent = info.label + speed
-        quant.statusEl.style.color = info.color
-        return { ...quant, ...result }
-      })
-      const defaultQuant = evaluated.find((q) => q.name === "Q4_K_M") ?? evaluated[0]
-      return defaultQuant
-    }
-
     function buildDeviceSelectHTML(detectedName: string, storedDevice: string | undefined): string {
       let html = `<select id="hw-device-select" class="hw-editable-select text-primary max-w-[180px]">`
       html += `<option value="auto">${detectedName} ✱</option>`
@@ -1017,12 +1018,16 @@ const modelFaqs = [
       return html
     }
 
-    function renderSidebar(hw: HardwareInfo) {
-      const overrides = getHardwareOverrides()
+    function updateHardware(next: HardwareOverrides) {
+      overrides = next
+      if (!shared) saveHardwareOverrides(next)
+      currentHW = shared && next.device
+        ? hardwareFromLink(next, search)
+        : applyOverrides(detectedHW, next)
+      renderSidebar(currentHW, true)
+    }
 
-      const { name: defaultQuantName, grade, toksPerSec: toks } = updateQuantRows(hw)
-      const info = GRADES[grade]
-
+    function renderSidebar(hw: HardwareInfo, updateAddress = false) {
       const deviceSelect = buildDeviceSelectHTML(
         detectedHW.gpuSanitized
           ? detectedHW.gpuEstimated
@@ -1082,13 +1087,12 @@ const modelFaqs = [
         ${sysramRow}
         ${bwRow}
         <div class="mt-2 flex items-center justify-between border-t border-edge pt-2">
-          <span class="text-muted">${defaultQuantName}</span>
-          <span class="inline-flex items-center gap-1.5 font-mono text-xs font-medium uppercase tracking-wider" style="color:${info.color}">
-            ${info.label}
-            ${toks ? `<span class="text-muted normal-case">· ~${toks} t/s</span>` : ""}
-          </span>
+          <span class="text-muted" data-selected-name></span>
+          <span class="font-mono text-xs font-medium uppercase tracking-wider" data-selected-status></span>
         </div>
       `
+
+      updateSimulation(hw, overrides.device, updateAddress)
 
       const deviceEl = document.getElementById("hw-device-select") as HTMLSelectElement
       const ramEl = document.getElementById("hw-ram-select") as HTMLSelectElement
@@ -1107,22 +1111,12 @@ const modelFaqs = [
 
       deviceEl?.addEventListener("change", () => {
         const key = deviceEl.value
-        if (key === "auto") {
-          saveHardwareOverrides({})
-          currentHW = { ...detectedHW }
-        } else if (key === "custom") {
-          const prev = getHardwareOverrides()
-          prev.device = "custom"
-          saveHardwareOverrides(prev)
-          fitSelectWidth(deviceEl)
-          return
-        } else {
-          const devOverrides = getDeviceOverrides(key)
-          if (!devOverrides) return
-          saveHardwareOverrides(devOverrides)
-          currentHW = applyOverrides(detectedHW, devOverrides)
+        if (key === "auto") updateHardware({})
+        else if (key === "custom") updateHardware(customOverrides(currentHW))
+        else {
+          const selected = getDeviceOverrides(key)
+          if (selected) updateHardware(selected)
         }
-        renderSidebar(currentHW)
       })
 
       function readSelectNumber(select: HTMLSelectElement | null): number | null {
@@ -1132,7 +1126,7 @@ const modelFaqs = [
       }
 
       function handleFieldChange() {
-        const newOverrides = getHardwareOverrides()
+        const newOverrides = overrides.device ? { ...overrides } : customOverrides(currentHW)
         const memoryGB = readSelectNumber(ramEl)
         if (memoryGB) {
           newOverrides.ramGB = memoryGB
@@ -1147,12 +1141,7 @@ const modelFaqs = [
           if (gpuCount > 1) newOverrides.gpuCount = gpuCount
           else delete newOverrides.gpuCount
         }
-        if (!newOverrides.device || newOverrides.device === "auto") {
-          newOverrides.device = "custom"
-        }
-        saveHardwareOverrides(newOverrides)
-        currentHW = applyOverrides(detectedHW, newOverrides)
-        renderSidebar(currentHW)
+        updateHardware(newOverrides)
       }
 
       function bindNumericSelect(
@@ -1184,7 +1173,8 @@ const modelFaqs = [
     async function init() {
       detectedHW = await getBrowserHardware()
       if (!container.isConnected) return
-      currentHW = applyOverrides(detectedHW)
+      updateSimulation = setupModelSimulation(document.getElementById("simulation")!)
+      currentHW = shared ? hardwareFromLink(shared, search) : applyOverrides(detectedHW, overrides)
       renderSidebar(currentHW)
     }
 

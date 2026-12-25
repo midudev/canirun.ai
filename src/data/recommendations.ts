@@ -1,8 +1,10 @@
-import { getActiveParamsBillions, getLineageCurrent, models, type AIModel } from "./models"
+import { getActiveParamsBillions, getMemoryProfile, getLineageCurrent, models, type AIModel } from "./models"
 import { getCompanyByProvider } from "./companies"
 import { formatBenchmarkScore, getAaBenchmark } from "./aa-benchmarks"
 import hfStats from "./hf-stats.json"
 import type { RecRawModel } from "@/lib/recommendations"
+import type { SimulationModel } from "@/lib/model-simulation"
+import { contextProfile } from "./context"
 
 // Keep the full catalog, download counts and benchmark tables on the build side.
 const current = getLineageCurrent(models)
@@ -11,6 +13,22 @@ const stats: Record<string, { downloads: number }> = hfStats
 export function defaultQuantIndex(model: AIModel) {
   return Math.max(0, model.quants.findIndex((q) => q.name === "Q4_K_M"))
 }
+
+export function simulationModel(model: AIModel): SimulationModel {
+  return {
+    id: model.id, family: model.family, uses: model.useCase,
+    params: model.paramsBillions, activeParams: getActiveParamsBillions(model),
+    memoryProfile: getMemoryProfile(model),
+    context: model.contextLength, cacheBytes: contextProfile(model).bytes,
+  }
+}
+
+export const alternatives = models
+  .filter(m => !m.lineage || current.get(m.lineage)?.id === m.id)
+  .map(model => {
+    const quant = model.quants[defaultQuantIndex(model)]
+    return { ...simulationModel(model), name: model.name, quant: quant.name, vramGB: quant.vramGB }
+  })
 
 export const companyCounts: Record<string, number> = {}
 for (const model of models) {
@@ -30,7 +48,7 @@ export const recommendationModels: RecRawModel[] = models
       uses: m.useCase,
       params: m.paramsBillions,
       activeParams: getActiveParamsBillions(m),
-      memoryProfile: m.memoryProfile ?? "autoregressive",
+      memoryProfile: getMemoryProfile(m),
       provider: m.provider,
       release: m.releaseDate ?? "",
       downloads: stats[m.id]?.downloads ?? 0,
