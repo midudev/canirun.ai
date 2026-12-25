@@ -324,6 +324,22 @@ const codeHF = `<span class="text-muted">// Fetch model stats from HuggingFace A
             set:html={codeQuants}
           />
         </div>
+        <h3 id="context-memory" class="mt-6 scroll-mt-6 font-pixel text-sm text-primary">Context and KV cache</h3>
+        <p class="mt-3 text-base leading-relaxed text-secondary">
+          The simulator treats the catalog estimate as a 4K reference. Longer prompts and responses
+          require extra memory to store attention keys and values. For one session with an FP16 cache,
+          each additional token uses about four bytes times the number of attention layers,
+          key/value heads and dimensions per head. Changing weight precision leaves this cache unchanged.
+        </p>
+        <p class="mt-3 text-base leading-relaxed text-secondary">
+          We use the publisher’s model configuration when available. We count growing attention layers
+          and use compressed dimensions for supported latent caches. The generic scenario assumes
+          32 layers with 8 KV heads of 128 dimensions each (128 KiB per token).
+          Runtime settings, cache compression, sparse attention indexes, batching and image inputs can change actual usage.
+          Single-pass decision models and diffusion models have no text generation loop, so we skip
+          the cache simulation and tokens per second for them.
+          <a class="text-accent hover:underline" href="https://huggingface.co/blog/kv-cache-quantization">Read about KV cache sizing</a>.
+        </p>
       </section>
 
       <!-- Scoring -->

@@ -7,6 +7,7 @@
 
 import {
   getEvaluationOptions,
+  getMemoryProfile,
   getLineageSuccessor,
   isCurrentInLineage,
   models,
@@ -16,13 +17,19 @@ import {
 import {
   type HardwareInfo,
   type ModelStatus,
+  evaluateModel,
   evaluateModelComplete,
+  GPU_COUNT_OPTIONS,
+  nativeMemoryBudgetGB,
+  usesUnifiedMemory,
   matchGPU,
   matchApple,
   matchJetsonAGXOrin,
   isAppleSiliconCheck,
 } from "./hardware";
 import { getAaBenchmark } from "../data/aa-benchmarks";
+import { contextProfile } from "../data/context";
+import { BASE_CONTEXT, extraCacheGB } from "./model-simulation";
 
 // ── Input shapes ───────────────────────────────────────────
 
@@ -32,6 +39,7 @@ export interface HardwareInput {
   ram?: number | null; // alias for ramGb
   gpu?: {
     name?: string | null;
+    count?: number | null;
     vramGb?: number | null;
     memoryBandwidthGbps?: number | null;
   } | null;
@@ -76,6 +84,7 @@ export interface ResolvedHardware {
   detected: {
     kind: "apple-silicon" | "gpu" | "cpu";
     device: string | null;
+    gpuCount?: number;
     vramGb: number | null;
     ramGb: number | null;
     memoryBandwidthGbps: number | null;
@@ -112,9 +121,15 @@ export function resolveHardware(
   if (!input || typeof input !== "object") {
     return { ok: false, error: "missing_hardware" };
   }
+  if (input.gpu != null && (typeof input.gpu !== "object" || Array.isArray(input.gpu) ||
+      (input.gpu.name != null && typeof input.gpu.name !== "string"))) {
+    return { ok: false, error: "invalid_gpu" };
+  }
 
   const ramGb = toPositiveNumber(input.ramGb ?? input.ram);
   const gpuName = input.gpu?.name?.trim() || null;
+  const count = input.gpu?.count ?? 1;
+  if (!GPU_COUNT_OPTIONS.includes(count)) return { ok: false, error: "invalid_gpu_count" };
   let vram = toPositiveNumber(input.gpu?.vramGb);
   let bw = toPositiveNumber(input.gpu?.memoryBandwidthGbps);
 
@@ -125,6 +140,11 @@ export function resolveHardware(
     (input.appleSilicon !== false &&
       !!gpuName &&
       (isAppleSiliconCheck(gpuName) || !!appleMatch));
+  const jetsonMatch = gpuName ? matchJetsonAGXOrin(gpuName) : null;
+  const gpuMatch = gpuName ? matchGPU(gpuName) : null;
+  if (count > 1 && (isApple || jetsonMatch || input.mobile || gpuMatch?.vram === 0 || !(vram ?? gpuMatch?.vram))) {
+    return { ok: false, error: "gpu_count_requires_dedicated_vram" };
+  }
 
   if (isApple) {
     if (bw == null) bw = appleMatch?.bw ?? null;
@@ -157,7 +177,6 @@ export function resolveHardware(
   }
 
   // Enrich from the GPU database when the caller only supplies a name.
-  const jetsonMatch = gpuName ? matchJetsonAGXOrin(gpuName) : null;
   if (jetsonMatch) {
     const totalRAM = ramGb ?? vram ?? jetsonMatch.ram;
     if (totalRAM == null) {
@@ -192,7 +211,6 @@ export function resolveHardware(
     };
   }
 
-  const gpuMatch = gpuName ? matchGPU(gpuName) : null;
   if (gpuMatch) {
     if (vram == null) vram = gpuMatch.vram || null;
     if (bw == null) bw = gpuMatch.bw || null;
@@ -202,6 +220,7 @@ export function resolveHardware(
   if (vram != null && vram > 0) {
     const hw = baseHardware(input, {
       isAppleSilicon: false,
+      gpuCount: count,
       estimatedVRAM: vram,
       totalUsableRAM: vram,
       ramGB: vram,
@@ -215,6 +234,7 @@ export function resolveHardware(
         detected: {
           kind: "gpu",
           device: gpuName,
+          ...(count > 1 && { gpuCount: count }),
           vramGb: vram,
           ramGb: ramGb,
           memoryBandwidthGbps: bw,
@@ -223,16 +243,17 @@ export function resolveHardware(
     };
   }
 
-  // CPU / integrated GPU — inference runs out of system RAM.
+  // Use the same shared-memory reserve as the device page for integrated GPUs.
   if (ramGb == null) {
     return { ok: false, error: "missing_ram_or_vram" };
   }
   const hw = baseHardware(input, {
     isAppleSilicon: false,
+    isUnifiedMemory: gpuMatch?.vram === 0,
     estimatedVRAM: null,
     totalUsableRAM: ramGb,
     ramGB: ramGb,
-    systemRAM: ramGb,
+    systemRAM: gpuMatch?.vram === 0 ? null : ramGb,
     // Assume DDR5 dual-channel when no bandwidth is provided.
     memoryBandwidth: bw ?? 50,
   });
@@ -241,7 +262,7 @@ export function resolveHardware(
     value: {
       hw,
       detected: {
-        kind: "cpu",
+        kind: gpuMatch?.vram === 0 ? "gpu" : "cpu",
         device: gpuName,
         vramGb: null,
         ramGb,
@@ -269,23 +290,17 @@ function findQuant(model: AIModel, quantName: string): Quantization | null {
   return model.quants.find((q) => normalizeId(q.name) === norm) ?? null;
 }
 
-// Highest-quality quantization that still runs comfortably, falling back to the
-// smallest quant when nothing fits.
-function pickBestFitQuant(model: AIModel, hw: HardwareInfo): Quantization {
-  const byQuality = [...model.quants].sort((a, b) => b.bits - a.bits);
-  let firstComfortable: Quantization | null = null;
-  let firstTight: Quantization | null = null;
-  for (const quant of byQuality) {
-    const ev = evaluateModelComplete(
-      quant.vramGB,
-      hw,
-      model.paramsBillions,
-      getEvaluationOptions(model),
-    );
-    if (ev.status === "can-run" && !firstComfortable) firstComfortable = quant;
-    if ((ev.status === "tight" || ev.status === "can-run-slow") && !firstTight) firstTight = quant;
+// Prefer a native fit over CPU offloading, then the best precision in that tier.
+function pickBestFitQuant(model: AIModel, hw: HardwareInfo, cacheGB: number): Quantization | null {
+  let tight: Quantization | null = null;
+  let offload: Quantization | null = null;
+  for (const quant of [...model.quants].sort((a, b) => b.bits - a.bits)) {
+    const status = evaluateModel(quant.vramGB + cacheGB, hw);
+    if (status === "can-run") return quant;
+    if (status === "tight") tight ??= quant;
+    if (status === "can-run-slow") offload ??= quant;
   }
-  return firstComfortable ?? firstTight ?? byQuality[byQuality.length - 1]!;
+  return tight ?? offload;
 }
 
 // ── Compatibility evaluation ───────────────────────────────
@@ -298,20 +313,18 @@ export interface CompatibilityResult {
   modelId: string;
   modelName: string;
   quantization: string;
-  recommendedQuantization: string;
+  recommendedQuantization: string | null;
   estimated: {
     tokensPerSecond: number | null;
     modelSizeGb: number;
     vramRequiredGb: number;
     ramRequiredGb: number;
     memoryHeadroomGb: number | null;
+    contextTokens?: number;
+    extraCacheGb?: number;
+    genericCacheEstimate?: boolean;
   };
   notes: string[];
-}
-
-function availableMemoryGb(hw: HardwareInfo): number | null {
-  if (hw.isAppleSilicon || hw.isMobile) return hw.totalUsableRAM;
-  return hw.estimatedVRAM ?? hw.totalUsableRAM;
 }
 
 function buildNotes(
@@ -320,30 +333,37 @@ function buildNotes(
   status: ModelStatus,
   headroom: number | null,
   toks: number | null,
-  recommended: Quantization,
-  isApple: boolean,
+  recommended: Quantization | null,
+  hw: HardwareInfo,
 ): string[] {
   const notes: string[] = [];
-  const where = isApple ? "unified memory" : "GPU memory";
+  const where = usesUnifiedMemory(hw) ? "unified memory" : hw.estimatedVRAM ? "GPU memory" : "system RAM";
+  const profile = getMemoryProfile(model);
 
   if (status === "can-run") {
     notes.push(`The model should fit comfortably in ${where}.`);
   } else if (status === "tight") {
-    notes.push(`The model fits but leaves little headroom — reduce context length if you hit out-of-memory errors.`);
+    notes.push(profile === "diffusion"
+      ? "The model fits but leaves little headroom. Try a lower resolution if you run out of memory."
+      : "The model fits but leaves little headroom. Reduce context length if you hit out-of-memory errors.");
   } else if (status === "can-run-slow") {
     notes.push(`The model exceeds available ${where} and will offload layers to system RAM, reducing speed.`);
   } else if (status === "cannot-run") {
     notes.push(`The model does not fit in available memory at ${quant.name}.`);
   }
 
-  if (recommended.name !== quant.name) {
+  if (!recommended) {
+    notes.push(status === "unknown"
+      ? "Provide the available memory to check compatibility."
+      : "No available quantization fits this hardware. Try a smaller model.");
+  } else if (recommended.name !== quant.name) {
     notes.push(`${recommended.name} is the recommended quantization for this hardware.`);
-  } else {
+  } else if (status === "can-run") {
     notes.push(`${quant.name} is a good balance of quality and size for this hardware.`);
   }
 
   if (headroom != null && headroom > 0 && status !== "cannot-run") {
-    notes.push(`About ${round1(headroom)} GB of memory headroom remains for context and KV cache.`);
+    notes.push(`About ${round1(headroom)} GB of memory headroom remains.`);
   }
 
   if (toks != null) {
@@ -357,12 +377,22 @@ export function evaluateCompatibility(
   hw: HardwareInfo,
   model: AIModel,
   quantName?: string | null,
+  contextTokens?: number,
 ):
   | { ok: true; value: CompatibilityResult }
   | { ok: false; error: string; available?: string[] } {
+  if (contextTokens !== undefined && (
+    !Number.isInteger(contextTokens) || contextTokens < BASE_CONTEXT ||
+    contextTokens > model.contextLength || getMemoryProfile(model) !== "autoregressive"
+  )) {
+    return { ok: false, error: "invalid_context_length" };
+  }
+  const profile = contextProfile(model);
+  const cacheGB = extraCacheGB(profile.bytes, contextTokens ?? BASE_CONTEXT);
+  const recommended = pickBestFitQuant(model, hw, cacheGB);
   let quant: Quantization;
-  if (quantName) {
-    const found = findQuant(model, quantName);
+  if (quantName != null) {
+    const found = typeof quantName === "string" && findQuant(model, quantName);
     if (!found) {
       return {
         ok: false,
@@ -372,18 +402,19 @@ export function evaluateCompatibility(
     }
     quant = found;
   } else {
-    quant = pickBestFitQuant(model, hw);
+    // Still report the minimum requirement when nothing fits.
+    quant = recommended ?? model.quants.reduce((a, b) => a.vramGB <= b.vramGB ? a : b);
   }
 
-  const recommended = pickBestFitQuant(model, hw);
+  const requiredGB = quant.vramGB + cacheGB;
   const ev = evaluateModelComplete(
-    quant.vramGB,
+    requiredGB,
     hw,
     model.paramsBillions,
-    getEvaluationOptions(model),
+    { ...getEvaluationOptions(model), cacheGB },
   );
-  const available = availableMemoryGb(hw);
-  const headroom = available != null ? round1(available - quant.vramGB) : null;
+  const available = nativeMemoryBudgetGB(hw);
+  const headroom = available != null ? round1(available - requiredGB) : null;
   const compatible = ev.status !== "cannot-run" && ev.status !== "unknown";
 
   return {
@@ -396,15 +427,20 @@ export function evaluateCompatibility(
       modelId: model.id,
       modelName: model.name,
       quantization: quant.name,
-      recommendedQuantization: recommended.name,
+      recommendedQuantization: recommended?.name ?? null,
       estimated: {
         tokensPerSecond: ev.toksPerSec,
         modelSizeGb: quant.diskGB,
-        vramRequiredGb: quant.vramGB,
-        ramRequiredGb: model.recommendedRamGB,
+        vramRequiredGb: round1(requiredGB),
+        ramRequiredGb: round1(model.recommendedRamGB + cacheGB),
         memoryHeadroomGb: headroom,
+        ...(contextTokens !== undefined && {
+          contextTokens,
+          extraCacheGb: Math.round(cacheGB * 1000) / 1000,
+          genericCacheEstimate: profile.generic,
+        }),
       },
-      notes: buildNotes(model, quant, ev.status, headroom, ev.toksPerSec, recommended, hw.isAppleSilicon),
+      notes: buildNotes(model, quant, ev.status, headroom, ev.toksPerSec, recommended, hw),
     },
   };
 }

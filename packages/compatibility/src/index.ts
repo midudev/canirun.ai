@@ -1434,41 +1434,28 @@ function scaledBandwidth(hw: HardwareInfo): number | null {
   return hw.memoryBandwidth * acceleratorCount(hw);
 }
 
+/** Capacity before offloading, including identical cards and reserving RAM for the OS. */
+export function nativeMemoryBudgetGB(hw: HardwareInfo): number | null {
+  const ram = hw.totalUsableRAM;
+  if (ram && hw.isMobile && !hw.isAppleSilicon) return ram * (hw.platform === "iOS" ? 0.50 : 0.55);
+  if (ram && (hw.isAppleSilicon || hw.isUnifiedMemory)) return ram * 0.75;
+  return dedicatedVramGB(hw) || (ram ? ram * 0.7 : null);
+}
+
 export function evaluateModel(vramNeeded: number, hw: HardwareInfo): ModelStatus {
-  // Mobile (non-Apple-Silicon): OS reserves 45-50% of RAM
-  if (hw.isMobile && !hw.isAppleSilicon && hw.totalUsableRAM) {
-    const factor = hw.platform === "iOS" ? 0.50 : 0.55;
-    const usable = hw.totalUsableRAM * factor;
+  const usable = nativeMemoryBudgetGB(hw);
+  if (usable === null) return "unknown";
+  if (!hw.estimatedVRAM || (usesUnifiedMemory(hw) && hw.totalUsableRAM)) {
     if (vramNeeded <= usable * 0.7) return "can-run";
     if (vramNeeded <= usable) return "tight";
     return "cannot-run";
   }
-  // Apple Silicon, integrated GPUs, and SBCs share one memory pool.
-  if ((hw.isAppleSilicon || hw.isUnifiedMemory) && hw.totalUsableRAM) {
-    const usable = hw.totalUsableRAM * 0.75;
-    if (vramNeeded <= usable * 0.7) return "can-run";
-    if (vramNeeded <= usable) return "tight";
-    return "cannot-run";
+  if (vramNeeded <= usable * 0.85) return "can-run";
+  if (vramNeeded <= usable * 1.1) return "tight";
+  if (hw.systemRAM && hw.systemRAM > usable && vramNeeded <= usable + hw.systemRAM * 0.7) {
+    return "can-run-slow";
   }
-  const vram = dedicatedVramGB(hw);
-  if (vram) {
-    if (vramNeeded <= vram * 0.85) return "can-run";
-    if (vramNeeded <= vram * 1.1) return "tight";
-    // Doesn't fit in VRAM — check CPU offloading via system RAM
-    if (hw.systemRAM && hw.systemRAM > vram) {
-      const usableRAM = hw.systemRAM * 0.70;
-      const totalOffload = vram + usableRAM;
-      if (vramNeeded <= totalOffload) return "can-run-slow";
-    }
-    return "cannot-run";
-  }
-  if (hw.totalUsableRAM) {
-    const usable = hw.totalUsableRAM * 0.7;
-    if (vramNeeded <= usable * 0.7) return "can-run";
-    if (vramNeeded <= usable) return "tight";
-    return "cannot-run";
-  }
-  return "unknown";
+  return "cannot-run";
 }
 
 const SYSTEM_RAM_BW_GBS = 50; // DDR5 dual-channel ~50 GB/s
@@ -1608,16 +1595,16 @@ export interface ModelEvaluation {
 }
 
 /** Mirrors `MemoryProfile` in @canirun/models. Kept local to avoid a package cycle. */
-export type MemoryProfile = "autoregressive" | "diffusion";
+export type MemoryProfile = "autoregressive" | "diffusion" | "decision";
 
 export interface ModelEvaluationOptions {
   /** Parameters active per token. Fit and memory usage still use total VRAM. */
   activeParamsBillions?: number;
+  /** Additional KV cache already included in vramGB. Unlike experts it is always active. */
+  cacheGB?: number;
   /**
-   * Defaults to `autoregressive`. `diffusion` suppresses the tokens/s estimate:
-   * image and video generators do not emit tokens, and their runtime is bound by
-   * the denoising loop rather than by memory bandwidth, so the bandwidth roofline
-   * below does not describe them.
+   * Defaults to `autoregressive`. Diffusion and single-pass decision models
+   * have no text decode loop, so a tokens/s estimate would be misleading.
    */
   memoryProfile?: MemoryProfile;
 }
@@ -1632,13 +1619,15 @@ export function evaluateModelComplete(
   const activeParams = requestedActiveParams && requestedActiveParams > 0
     ? Math.min(requestedActiveParams, paramsBillions)
     : paramsBillions;
+  const cacheGB = Math.min(vramGB, Math.max(0, options.cacheGB ?? 0));
   const speedWorkingSetGB = paramsBillions > 0 && activeParams < paramsBillions
-    ? Math.max(0.5, vramGB * (activeParams / paramsBillions))
+    ? Math.max(0.5, (vramGB - cacheGB) * (activeParams / paramsBillions)) + cacheGB
     : vramGB;
   const status = evaluateModel(vramGB, hw);
   // `computeScore` falls back to a neutral speed term when this is null, so the
   // grade rests on fit and memory headroom — the parts that do transfer.
-  const toksPerSec = options.memoryProfile === "diffusion"
+  const decode = (options.memoryProfile ?? "autoregressive") === "autoregressive";
+  const toksPerSec = status === "cannot-run" || status === "unknown" || !decode
     ? null
     : estimateTokensPerSecond(speedWorkingSetGB, hw, { residentModelGB: vramGB });
   const memPct = memoryPercentage(vramGB, hw);

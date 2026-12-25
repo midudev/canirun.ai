@@ -15,8 +15,9 @@ export interface Quantization {
  * - `diffusion`: image and video generators. The denoiser is only one of several
  *   always-resident components, and peak memory is dominated by activations, not
  *   weights. There are no tokens, so tokens/s is meaningless.
+ * - `decision`: a single forward pass scores the input without a decode loop.
  */
-export type MemoryProfile = "autoregressive" | "diffusion";
+export type MemoryProfile = "autoregressive" | "diffusion" | "decision";
 
 export interface AIModel {
   id: string;
@@ -40,7 +41,7 @@ export interface AIModel {
   minRamGB: number;
   recommendedRamGB: number;
   quants: Quantization[];
-  /** Defaults to `autoregressive` when omitted. */
+  /** Defaults to `decision` for decision tasks and `autoregressive` otherwise. */
   memoryProfile?: MemoryProfile;
   /**
    * Diffusion only. Text encoder + VAE, in GB, at the precision they are normally
@@ -135,16 +136,20 @@ export function isDiffusionModel(model: Pick<AIModel, "memoryProfile">): boolean
   return model.memoryProfile === "diffusion";
 }
 
+export function getMemoryProfile(model: Pick<AIModel, "memoryProfile"> & { useCase?: readonly string[] }): MemoryProfile {
+  return model.memoryProfile ?? (model.useCase?.includes("decision") ? "decision" : "autoregressive");
+}
+
 /**
  * Everything `evaluateModelComplete` needs to know about a model. Prefer this
  * over hand-building the options object so a new field reaches every call site.
  */
 export function getEvaluationOptions(
-  model: Pick<AIModel, "paramsBillions" | "architecture" | "activeParams" | "moe" | "memoryProfile">,
+  model: Pick<AIModel, "paramsBillions" | "architecture" | "activeParams" | "moe" | "memoryProfile"> & { useCase?: readonly string[] },
 ): { activeParamsBillions: number; memoryProfile: MemoryProfile } {
   return {
     activeParamsBillions: getActiveParamsBillions(model),
-    memoryProfile: model.memoryProfile ?? "autoregressive",
+    memoryProfile: getMemoryProfile(model),
   };
 }
 

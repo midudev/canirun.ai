@@ -5,7 +5,7 @@ import Footer from "@/components/Footer.astro";
 import CarbonAd from "@/components/CarbonAd.astro";
 import Breadcrumbs from "@/components/Breadcrumbs.astro";
 import { catalogAssets } from "@/lib/catalog-assets";
-import { getActiveParamsBillions, models } from "@/data/models";
+import { getActiveParamsBillions, getMemoryProfile, models } from "@/data/models";
 import IconDownload from "@/icons/download.svg";
 import IconCopy from "@/icons/copy.svg";
 
@@ -140,7 +140,7 @@ const description = "See which open models your machine can run, ranked S to F. 
         params: m.params,
         paramsBillions: m.paramsBillions,
         activeParamsBillions: getActiveParamsBillions(m),
-        memoryProfile: m.memoryProfile ?? "autoregressive",
+        memoryProfile: getMemoryProfile(m),
         architecture: m.architecture,
         vramQ4: m.quants.find(q => q.name === "Q4_K_M")?.vramGB || m.quants[0].vramGB,
         featured: m.featured || false,
@@ -211,7 +211,7 @@ const description = "See which open models your machine can run, ranked S to F. 
 
 <script>
   import { getBrowserHardware, evaluateModelComplete, cleanGPUName, getDisplayName, getHardwareOverrides, saveHardwareOverrides, applyOverrides, getDeviceOverrides, bandwidthIsLocked, usesUnifiedMemory, RAM_OPTIONS, BW_OPTIONS, GRADES } from "@/lib/hardware";
-  import type { HardwareInfo, HardwareOverrides } from "@/lib/hardware";
+  import type { HardwareInfo, HardwareOverrides, MemoryProfile } from "@/lib/hardware";
   import { fitSelectWidth, populateSelect, populateCountSelect, appendDeviceOptgroups, setSelectEnabled, openCustomNumberInput, CUSTOM_SELECT_VALUE } from "@/lib/hardware-ui";
   import { enhanceDeviceSelect } from "@/lib/device-picker";
 
@@ -222,7 +222,7 @@ const description = "See which open models your machine can run, ranked S to F. 
     params: string;
     paramsBillions: number;
     activeParamsBillions: number;
-    memoryProfile: "autoregressive" | "diffusion";
+    memoryProfile: MemoryProfile;
     architecture: string;
     vramQ4: number;
     featured: boolean;

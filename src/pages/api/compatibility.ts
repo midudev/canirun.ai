@@ -19,6 +19,7 @@ export const POST: APIRoute = async ({ request }) => {
     hardware?: HardwareInput;
     modelId?: string;
     quantization?: string;
+    contextTokens?: number;
   } | null;
 
   if (!payload || typeof payload !== "object") {
@@ -39,7 +40,7 @@ export const POST: APIRoute = async ({ request }) => {
     return json({ error: "model_not_found", modelId: payload.modelId }, 404);
   }
 
-  const result = evaluateCompatibility(resolved.value.hw, model, payload.quantization);
+  const result = evaluateCompatibility(resolved.value.hw, model, payload.quantization, payload.contextTokens);
   if (!result.ok) {
     return json({ error: result.error, availableQuantizations: result.available }, 400);
   }
