@@ -3,6 +3,7 @@ import Layout from "@/layouts/Layout.astro";
 import "@/styles/playground.css";
 import NavHeader from "@/components/NavHeader.astro";
 import CarbonAd from "@/components/CarbonAd.astro";
+import { MODELS } from "@/data/playground-models";
 
 export const prerender = true;
 
@@ -159,7 +160,7 @@ const description = "Run open AI models directly in your browser with WebGPU acc
 
         <!-- Messages / Welcome -->
         <div id="pg-messages" class="flex-1 overflow-y-auto">
-          <div id="pg-welcome" class="flex flex-col items-center justify-center min-h-full px-4 py-10 text-center">
+          <div id="pg-welcome" class="flex min-h-full flex-col items-center px-4 pt-[clamp(2rem,6dvh,6rem)] pb-10 text-center">
             <div class="w-full max-w-md space-y-6">
               <div class="space-y-2.5">
                 <h1 class="font-pixel text-lg text-accent">AI Playground</h1>
@@ -169,7 +170,7 @@ const description = "Run open AI models directly in your browser with WebGPU acc
                 <div class="pt-0.5">
                   <span id="pg-webgpu-status" class="inline-flex items-center gap-1.5 rounded-full border border-edge/40 bg-surface-card px-3 py-1 text-[11px] text-secondary">
                     <span class="pg-webgpu-dot size-1.5 rounded-full"></span>
-                    <span class="pg-webgpu-text"></span>
+                    <span class="pg-webgpu-text">Checking WebGPU…</span>
                   </span>
                 </div>
               </div>
@@ -179,7 +180,24 @@ const description = "Run open AI models directly in your browser with WebGPU acc
                   Pick a model to start
                 </p>
                 <div id="pg-welcome-models" class="grid gap-2.5">
-                  <!-- Rendered by JS -->
+                  {MODELS.map(model => (
+                    <button
+                      type="button" disabled data-model-id={model.id}
+                      class="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-edge/50 bg-surface-card px-4 py-3.5 text-left transition-colors hover:border-accent/40 hover:bg-surface-hover/50 aria-disabled:opacity-60 data-[active=true]:border-accent/40 data-[active=true]:bg-accent/5"
+                    >
+                      <span class="min-w-0 space-y-1">
+                        <span class="block text-sm font-semibold text-primary group-data-[active=true]:text-accent">{model.label}</span>
+                        <span class="block text-xs text-secondary">{model.description}</span>
+                      </span>
+                      <span class="flex w-22 shrink-0 flex-col items-end gap-1">
+                        <span class="inline-flex items-center gap-2 font-mono text-[11px] text-muted">
+                          {model.sizeHint}
+                          <svg class="size-4 text-muted/60 transition-transform group-hover:translate-x-0.5 group-aria-disabled:invisible" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+                        </span>
+                        <span hidden data-state-label class="rounded-full bg-warning/15 px-2 py-0.5 text-[10px] font-medium text-warning group-data-[active=true]:bg-accent/15 group-data-[active=true]:text-accent"></span>
+                      </span>
+                    </button>
+                  ))}
                 </div>
                 <p class="pt-1 text-center text-[11px] text-muted/70">
                   Saved in your browser for offline use.

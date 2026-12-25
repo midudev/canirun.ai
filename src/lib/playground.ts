@@ -1,4 +1,5 @@
 import * as Comlink from "comlink";
+import { MODELS, type ModelCapabilities, type PlaygroundModel } from "../data/playground-models";
 import type {
   GenerationResult,
   LoadProgress,
@@ -9,30 +10,6 @@ import type {
 } from "./playground-worker-types";
 
 // ── Types ──────────────────────────────────────────────────
-
-interface ModelCapabilities {
-  vision: boolean;
-  audio: boolean;
-  thinking: boolean;
-  thinkingFormat?: "qwen" | "gpt-oss";
-}
-
-interface PlaygroundModel {
-  id: string;
-  /** Plain-language label anyone can understand (shown first). */
-  label: string;
-  /** Technical model name (shown secondarily). */
-  name: string;
-  params: string;
-  sizeHint: string;
-  description: string;
-  provider: string;
-  capabilities: ModelCapabilities;
-  maxNewTokens: number;
-  contextWindow: number;
-  /** Too large for the 4 GiB WASM heap: only loads with WebGPU. */
-  requiresWebGPU?: boolean;
-}
 
 interface Message {
   role: "system" | "user" | "assistant";
@@ -93,34 +70,6 @@ interface QueuedMessage {
 }
 
 // ── Constants ──────────────────────────────────────────────
-
-const MODELS: PlaygroundModel[] = [
-  {
-    id: "onnx-community/gemma-4-E4B-it-ONNX",
-    label: "Smart & Multimodal",
-    name: "Gemma 4 E4B IT",
-    params: "8B",
-    sizeHint: "~4.5 GB",
-    description: "Smarter answers, plus images & voice.",
-    provider: "Google",
-    capabilities: { vision: true, audio: true, thinking: false },
-    maxNewTokens: 4096,
-    contextWindow: 128_000,
-    requiresWebGPU: true,
-  },
-  {
-    id: "LiquidAI/LFM2.5-1.2B-Instruct-ONNX",
-    label: "Fast & Lightweight",
-    name: "LFM2.5 1.2B Instruct",
-    params: "1.2B",
-    sizeHint: "~0.8 GB",
-    description: "Quick download, fast text chat on any device.",
-    provider: "Liquid AI",
-    capabilities: { vision: false, audio: false, thinking: false },
-    maxNewTokens: 2048,
-    contextWindow: 32_768,
-  },
-];
 
 const STORAGE_CONVERSATIONS = "pg_conversations";
 const STORAGE_SETTINGS = "pg_settings";
@@ -1139,53 +1088,19 @@ function renderWelcomeModels() {
   }
   if (!container) return;
 
-  container.innerHTML = MODELS.map((m) => {
-    const isLoaded = m.id === currentModelId && modelReady;
-    const isCached = !isLoaded && cachedModelIds.has(m.id);
-    const isAvailable = isModelAvailable(m);
-
-    let cardClass: string;
-    let titleClass: string;
-    let badge = "";
-
-    if (!isAvailable) {
-      cardClass = "border-edge/30 bg-surface-card/60 opacity-60";
-      titleClass = "text-muted";
-      badge = `<span class="rounded-full bg-warning/15 px-2 py-0.5 text-[10px] font-medium text-warning">Needs WebGPU</span>`;
-    } else if (isLoaded) {
-      cardClass = "border-accent/40 bg-accent/5";
-      titleClass = "text-accent";
-      badge = `<span class="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-medium text-accent">Active</span>`;
-    } else if (isCached) {
-      cardClass = "border-edge/50 bg-surface-card hover:border-accent/40 hover:bg-surface-hover/50";
-      titleClass = "text-primary";
-      badge = `<span class="rounded-full bg-warning/15 px-2 py-0.5 text-[10px] font-medium text-warning">Saved</span>`;
-    } else {
-      cardClass = "border-edge/50 bg-surface-card hover:border-accent/40 hover:bg-surface-hover/50";
-      titleClass = "text-primary";
-    }
-
-    return `
-      <button
-        type="button"
-        class="group flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3.5 text-left transition-colors cursor-pointer ${cardClass}"
-        data-model-id="${m.id}"
-        aria-disabled="${!isAvailable}"
-      >
-        <div class="min-w-0 space-y-1">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="text-sm font-semibold ${titleClass}">${escapeHtml(m.label)}</span>
-            ${badge}
-          </div>
-          <p class="text-xs text-secondary">${escapeHtml(m.description)}</p>
-        </div>
-        <div class="flex shrink-0 items-center gap-2">
-          <span class="font-mono text-[11px] text-muted">${m.sizeHint}</span>
-          ${isAvailable ? `<svg class="size-4 text-muted/60 transition-transform group-hover:translate-x-0.5 group-hover:text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>` : ""}
-        </div>
-      </button>
-    `;
-  }).join("");
+  const buttons = container.querySelectorAll<HTMLButtonElement>("[data-model-id]");
+  buttons.forEach((button, index) => {
+    const model = MODELS[index];
+    const available = isModelAvailable(model);
+    const loaded = model.id === currentModelId && modelReady;
+    const cached = cachedModelIds.has(model.id);
+    button.disabled = false;
+    button.setAttribute("aria-disabled", String(!available));
+    button.dataset.active = String(loaded);
+    const badge = button.querySelector<HTMLElement>("[data-state-label]")!;
+    badge.textContent = !available ? "Needs WebGPU" : loaded ? "Active" : cached ? "Saved" : "";
+    badge.hidden = !badge.textContent;
+  });
 }
 
 function updateModelTriggerLabel() {
