@@ -113,6 +113,14 @@ custom assistants. All endpoints are CORS-enabled and return `application/json`.
 | `POST` | `/api/compatibility` | Check one hardware profile against one model. |
 | `POST` | `/api/recommend` | Rank the best compatible models for a hardware profile. |
 
+Catalog and recommendation entries include `releaseDate` (`YYYY-MM`), `intelligenceIndex`,
+`intelligenceIndexVersion` and `intelligenceIndexUrl`. Missing values are `null`.
+Compare [Artificial Analysis](https://artificialanalysis.ai/models/releases) scores within the
+same edition. They describe the evaluated model. Local quantization can affect quality.
+The hardware grade still describes how well a model runs on the specified device.
+The model detail endpoint separates `publishedGguf` (known file size and estimated
+runtime memory) from the calculator's `quants` table of simulated precisions.
+
 **Hardware profile** — all `POST` endpoints accept a `hardware` object. Provide a GPU
 name and we enrich VRAM/bandwidth from the internal database, or pass explicit values:
 
@@ -210,6 +218,7 @@ Open [localhost:4321](http://localhost:4321) to see the site.
 | `pnpm db:migrate:local` | Apply D1 migrations to the local database |
 | `pnpm cf-typegen` | Regenerate `.cloudflare/types/index.d.ts` after changing `cloudflare.config.ts` |
 | `pnpm scrape` | Fetch model stats from HuggingFace |
+| `bun scripts/update-intelligence.ts` | Preview changes to curated Artificial Analysis release mappings. Review the sources, then use `--write` to refresh the snapshot. |
 
 ## Project Structure
 

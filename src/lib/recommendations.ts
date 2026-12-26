@@ -48,9 +48,11 @@ export interface RecRawModel {
   release: string
   downloads: number
   featured: boolean
+  quality: number
   vramGB: number
   quant: string
   aaLabel: string
+  aaVersion?: string
 }
 
 function collectRecModels(models: RecRawModel[], hardware: HardwareInfo): RecModel[] {
@@ -79,10 +81,12 @@ function monthsSince(release: string): number {
 function qualityScore(m: RecModel, cat: RecCat): number {
   const idx = EDITORIAL[cat].indexOf(m.id)
   const editorial = idx === -1 ? 0 : Math.max(6, 30 - idx * 3)
-  const params = Math.min(20, Math.log2(m.params + 1) * 3.2)
-  const recency = Math.max(0, 15 - monthsSince(m.release) * 0.4)
   const pop = Math.max(0, Math.min(10, (Math.log10(m.downloads + 1) - 3) * 3))
   const feat = m.featured ? 8 : 0
+  // Keep the existing modality-specific ranking for image and video generation.
+  if (cat !== "image" && cat !== "video") return m.quality + (editorial + pop + feat) * 0.15
+  const params = Math.min(20, Math.log2(m.params + 1) * 3.2)
+  const recency = Math.max(0, 15 - monthsSince(m.release) * 0.4)
   return editorial + params + recency + pop + feat
 }
 

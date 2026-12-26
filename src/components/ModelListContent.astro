@@ -3440,11 +3440,30 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
     font-family: var(--font-mono);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
-    color: var(--color-muted);
+    color: var(--color-secondary);
+  }
+
+  .rec-list :global(.rec-aa small),
+  .rec-list :global(.rec-meta small) {
+    font-size: 0.6875rem;
   }
 
   .rec-list :global(.rec-provider) {
     color: var(--color-secondary);
+  }
+
+  .rec-list :global(.rec-meta) {
+    display: none;
+  }
+
+  .rec-list :global(.rec-provider time),
+  .rec-list :global(.rec-meta) {
+    font: 400 0.75rem/1.35 var(--font-mono);
+    color: var(--color-secondary);
+  }
+
+  .rec-list :global(.rec-provider time) {
+    display: block;
   }
 
   .rec-list :global(.rec-speed) {
@@ -3478,6 +3497,11 @@ const providers = [...new Set(models.map((m) => m.provider))].sort()
     .rec-list :global(.rec-name-text) {
       white-space: normal;
       overflow-wrap: anywhere;
+    }
+
+    .rec-list :global(.rec-meta) {
+      display: block;
+      margin-top: 0.15rem;
     }
   }
 

@@ -39,26 +39,3 @@ export const RUNAI_NPM_LATEST_URL = process.env.RUNAI_NPM_LATEST_URL
 export const RUNAI_GITHUB_RELEASES_URL = process.env.RUNAI_GITHUB_RELEASES_URL
   || "https://api.github.com/repos/midudev/canirun.ai/releases/latest";
 export const OLLAMA_MODEL_DIR = process.env.OLLAMA_MODELS || join(homedir(), ".ollama", "models");
-
-export const CHIP_BW_GBS: Record<string, number> = {
-  "m1": 68,
-  "m1 pro": 200,
-  "m1 max": 400,
-  "m1 ultra": 800,
-  "m2": 100,
-  "m2 pro": 200,
-  "m2 max": 400,
-  "m2 ultra": 800,
-  "m3": 100,
-  "m3 pro": 150,
-  "m3 max": 400,
-  "m3 ultra": 819,
-  "m4": 120,
-  "m4 pro": 273,
-  "m4 max": 546,
-  "m5": 153,
-  "m5 pro": 307,
-  "m5 max": 614,
-  "m5 ultra": 1200,
-  "m6": 170,
-};

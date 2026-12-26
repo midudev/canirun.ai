@@ -8,7 +8,7 @@ import { installCatalogModel } from "../install";
 import { catalogOptionLabel, printRecommendations } from "../output";
 import { parseCatalogOptions } from "../catalog-options";
 import { confirmUnfitInstall, installModelInteractively, installRequestedModel } from "../model-request";
-import { searchCatalog } from "../recommend";
+import { searchCatalog, unavailableModel } from "../recommend";
 import { sendBrowseTelemetry } from "../telemetry";
 import { afterInstall } from "./model-actions";
 import { startServer } from "../serve";
@@ -29,10 +29,17 @@ export async function handleBrowse(args: string[]): Promise<void> {
   const { query, limit, filters, json } = parseCatalogOptions("browse", args);
   const hw = await rankingHardware();
   const matches = searchCatalog(query, hw, limit, filters);
+  const unavailable = !matches.length ? unavailableModel(query, hw) : undefined;
   sendBrowseTelemetry(query, matches.length);
 
   if (json) {
-    console.log(JSON.stringify({ query, matches }, null, 2));
+    console.log(JSON.stringify({ query, matches, unavailable }, null, 2));
+    return;
+  }
+
+  if (unavailable) {
+    console.log(catalogOptionLabel(unavailable, 0));
+    console.log(`   Unavailable · ${unavailable.reason}`);
     return;
   }
 

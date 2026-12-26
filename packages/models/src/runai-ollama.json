@@ -12,6 +12,7 @@
   "glm4:9b": {"quant": "Q4_0", "bytes": 5455319040, "sha256": "b506a070d1152798d435ec4e7687336567ae653b3106f73b7b4ac7be1cbc4449"},
   "gpt-oss:120b": {"quant": "MXFP4", "bytes": 65369800832, "sha256": "a5b03e4c678e1671191c0115861445b61529f518e751ce38a2bb6030cca9b1d0"},
   "gpt-oss:20b": {"quant": "MXFP4", "bytes": 13793422816, "sha256": "8ecb5d4ad6172c63f9cbf1a07a04e525985a8a11a6e516da02b674c4010de716"},
+  "inkling-2-mini:26b-a5b-iq4_NL": {"quant": "IQ4_NL", "bytes": 17627940768, "sha256": "cbdf3fa9dc50a4124977980f37da4f1fa764b0cfe800d275cd43d26ce2a81af4"},
   "lfm2:24b": {"quant": "Q4_K_M", "bytes": 14415731328, "sha256": "d55ab0bfb1b80102465eef8a17f05d201fb17dbe27a62f153f0db6c446aed077"},
   "llama3.1:8b": {"quant": "Q4_K_M", "bytes": 4920738944, "sha256": "667b0c1932bc6ffc593ed1d03f895bf2dc8dc6df21db3042284a6f4416b06a29"},
   "llama3.2:1b": {"quant": "Q8_0", "bytes": 1321082688, "sha256": "74701a8c35f6c8d9a4b91f3f3497643001d63e0c7a84e085bed452548fa88d45"},

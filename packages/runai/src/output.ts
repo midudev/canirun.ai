@@ -1,4 +1,5 @@
 import type { CliHardwareInfo, RecommendedModel } from "./types";
+import { INTELLIGENCE_INDEX_VERSION, type ModelEvidence } from "@canirun/models";
 import { nativeMemoryBudgetGB } from "@canirun/compatibility";
 import { ANSI, paint, truncateAnsi } from "./terminal";
 
@@ -17,11 +18,22 @@ function speedLabel(item: RecommendedModel): string {
   return item.expectedTokensPerSec == null ? "" : ` · ~${item.expectedTokensPerSec} tok/s`;
 }
 
+export function indexLabel(item: ModelEvidence, compact = false): string {
+  const { intelligenceIndex: score, intelligenceIndexVersion: version } = item;
+  if (score == null || !version) return compact ? "—" : "AA —";
+  const previous = version !== INTELLIGENCE_INDEX_VERSION;
+  return compact ? `${score}${previous ? "*" : ""}` : `AA ${score} · ${version}${previous ? " (historical)" : ""}`;
+}
+
+export function evidenceLabel(item: ModelEvidence): string {
+  return `${indexLabel(item)} · Released ${item.releaseDate ?? "—"}`;
+}
+
 export function catalogOptionLabel(item: RecommendedModel, index: number): string {
   const installed = item.downloaded ? paint(" · installed", ANSI.green) : "";
   const title = `${index + 1}. ${paint(item.name, ANSI.bold)} ${paint(`[${item.quant}]`, ANSI.gray)}${installed}`;
   const stats = `${statusLabel(item)} · ${item.diskNeededGB} GiB disk · ~${item.memoryNeededGB} GB memory${speedLabel(item)}`;
-  return `${title}\n   ${stats}\n   ${paint(item.id, ANSI.cyan)}`;
+  return `${title}\n   ${stats}\n   ${paint(item.id, ANSI.cyan)} · ${evidenceLabel(item)}`;
 }
 
 export function catalogSearchOption(item: RecommendedModel) {
@@ -30,7 +42,7 @@ export function catalogSearchOption(item: RecommendedModel) {
   return {
     value: item.id,
     label,
-    hint: `${item.downloaded ? "installed · " : ""}${item.diskNeededGB} GiB${speedLabel(item)}`,
+    hint: `${item.downloaded ? "installed · " : ""}${item.diskNeededGB} GiB${speedLabel(item)} · ${evidenceLabel(item)}`,
   };
 }
 

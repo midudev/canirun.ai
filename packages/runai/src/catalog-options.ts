@@ -26,7 +26,9 @@ export function parseCatalogOptions(command: "recommend" | "browse", args: strin
   const task = values.task?.toLowerCase();
   if (task !== undefined && !catalogTasks.includes(task)) throw new Error(`--task must be one of ${catalogTasks.join(", ")}.`);
   const sort = values.sort ?? "best";
-  if (sort !== "best" && sort !== "size" && sort !== "speed") throw new Error("--sort must be best, speed or size.");
+  if (sort !== "best" && sort !== "size" && sort !== "speed" && sort !== "intelligence" && sort !== "newest") {
+    throw new Error("--sort must be best, speed, size, intelligence or newest.");
+  }
   const maxSize = values["max-size"] === undefined ? undefined : Number(values["max-size"]);
   if (maxSize !== undefined && (!Number.isFinite(maxSize) || maxSize <= 0)) {
     throw new Error("--max-size must be a positive number of GiB.");

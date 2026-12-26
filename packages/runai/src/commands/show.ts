@@ -1,4 +1,6 @@
 import * as p from "@clack/prompts";
+import { getModelEvidence, models } from "@canirun/models";
+import { indexLabel } from "../output";
 import { stat } from "node:fs/promises";
 import { basename } from "node:path";
 import { listInstalledModels } from "../db";
@@ -15,9 +17,11 @@ export async function handleShow(args: string[]): Promise<void> {
   const fileStats = await stat(modelPath);
   const fileSizeGB = Math.round((fileStats.size / (1024 ** 3)) * 100) / 100;
   const info = await getModelInfo(modelPath);
+  const evidence = getModelEvidence(models.find(model => model.id === modelId));
 
   const data = {
     id: modelId,
+    ...evidence,
     path: modelPath,
     architecture: info.architecture,
     contextLength: info.contextLength,
@@ -37,6 +41,8 @@ export async function handleShow(args: string[]): Promise<void> {
   p.intro(`runai show — ${modelId}`);
   p.log.message([
     `${paint("Name", ANSI.gray, true)}          ${info.name || modelId}`,
+    evidence.releaseDate ? `${paint("Released", ANSI.gray, true)}      ${evidence.releaseDate}` : "",
+    evidence.intelligenceIndexUrl ? `${paint("Intelligence", ANSI.gray, true)}  ${indexLabel(evidence)} · ${evidence.intelligenceIndexUrl}` : "",
     `${paint("Architecture", ANSI.gray, true)}  ${info.architecture || "unknown"}`,
     `${paint("Quantization", ANSI.gray, true)}  ${info.quantization || "unknown"}`,
     `${paint("Context", ANSI.gray, true)}       ${info.contextLength ? `${info.contextLength.toLocaleString()} tokens` : "unknown"}`,

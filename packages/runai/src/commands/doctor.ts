@@ -185,7 +185,7 @@ export async function handleDoctor(args: string[]): Promise<void> {
     }
     const llama = await module.getLlama();
     runtimeSpinner?.stop("node-llama-cpp is ready");
-    checks.push({ name: "node-llama-cpp", status: "ok", detail: "native bindings loaded successfully" });
+    checks.push({ name: "node-llama-cpp", status: "ok", detail: `llama.cpp ${llama.llamaCppRelease.release} · native bindings loaded successfully` });
 
     if (hardware) {
       const backend = getBackendDetail(llama, hardware);

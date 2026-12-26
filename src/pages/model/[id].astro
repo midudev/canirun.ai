@@ -2,7 +2,7 @@
 import Layout from "@/layouts/Layout.astro"
 import "@/styles/model-readme.css"
 import NavHeader from "@/components/NavHeader.astro"
-import { models, getRunaiSource, isDiffusionModel, isCommercialLicense, getLicenseTier, getLineageSuccessor } from "@/data/models"
+import { models, getRunaiSource, requiresLlama12, publishedQuant, isDiffusionModel, isCommercialLicense, getLicenseTier, getLineageSuccessor } from "@/data/models"
 import { getLicenseSlug, LICENSE_BY_ID } from "@/data/licenses"
 import ollamaReadmes from "@/data/ollama-readmes.json"
 import Footer from "@/components/Footer.astro"
@@ -73,6 +73,7 @@ const readme = rawReadme
 const company = getCompanyByProvider(model.provider)
 const companyHref = getCompanyHref(model.provider)
 const runaiSource = getRunaiSource(model)
+const download = publishedQuant(model)
 const runaiCommand = `runai run ${model.id}`
 
 const licenseTier = getLicenseTier(model.license)
@@ -88,7 +89,7 @@ const licenseHint = licenseTier === "open"
     : `${model.license} — Restrictive license`
 
 const q4 = model.quants.find((quant) => quant.name === "Q4_K_M")
-const defaultQuant = q4 ?? model.quants[0]
+const defaultQuant = model.quants.find(q => q.name === download?.name) ?? q4 ?? model.quants[0]
 const cache = contextProfile(model)
 const exampleDevices = getModelDevices(defaultQuant.vramGB)
 const licenseInfo = model.license
@@ -450,6 +451,13 @@ const modelFaqs = [
             </a>
             <div class="ml-auto"><ShareSetup /></div>
           </div>
+          {download && (
+            <p class="mb-3 text-xs leading-relaxed text-secondary">
+              <strong class="font-medium text-primary">Published GGUF · {download.name}</strong>
+              {" "}· {download.diskGB} GiB download · ~{download.vramGB} GB memory at 4K.
+              {download.vramGB !== defaultQuant.vramGB && " The simulator uses a generic estimate for this precision."}
+            </p>
+          )}
           <div class="mb-3 rounded-xl border border-edge bg-surface-card p-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <a href="#hardware" id="simulation-device" class="max-w-full truncate text-sm font-medium text-secondary hover:text-accent">Hardware settings</a>
@@ -573,13 +581,14 @@ const modelFaqs = [
                   runai
                 </a>
                 <span class="rounded-full border border-accent/25 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-accent">
-                  Recommended
+                  {requiresLlama12(model.id) ? "Homebrew · Apple silicon" : "Recommended"}
                 </span>
               </div>
               <p class="mb-2 text-xs leading-relaxed text-secondary">
                 {runaiSource.kind === "ollama"
                   ? `Downloads the ${runaiSource.quant} GGUF (${(runaiSource.bytes / 1024 ** 3).toFixed(1)} GiB) from the Ollama library and starts a local chat. No Ollama installation required.`
                   : "Downloads a GGUF from the publisher on Hugging Face and starts a local chat."}
+                {requiresLlama12(model.id) && " Requires the Apple silicon Homebrew build of runai 0.3.0 or later."}
               </p>
               <div class="flex items-center gap-2 rounded-md border border-edge bg-surface px-3 py-1.5">
                 <code class="min-w-0 flex-1 truncate font-mono text-[13px] text-primary">

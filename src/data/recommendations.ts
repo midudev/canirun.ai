@@ -1,4 +1,4 @@
-import { getActiveParamsBillions, getMemoryProfile, getLineageCurrent, models, type AIModel } from "./models"
+import { getActiveParamsBillions, getMemoryProfile, getLineageCurrent, getIntelligenceIndex, modelQuality, models, publishedQuant, type AIModel } from "./models"
 import { getCompanyByProvider } from "./companies"
 import { formatBenchmarkScore, getAaBenchmark } from "./aa-benchmarks"
 import hfStats from "./hf-stats.json"
@@ -40,8 +40,9 @@ export const recommendationModels: RecRawModel[] = models
   .filter((m) => !m.lineage || current.get(m.lineage)?.id === m.id)
   .sort((a, b) => a.paramsBillions - b.paramsBillions)
   .map((m) => {
-    const quant = m.quants[defaultQuantIndex(m)]
+    const quant = publishedQuant(m) ?? m.quants[defaultQuantIndex(m)]
     const benchmark = getAaBenchmark(m.id)
+    const index = getIntelligenceIndex(m.id)
     return {
       id: m.id,
       name: m.name,
@@ -53,8 +54,10 @@ export const recommendationModels: RecRawModel[] = models
       release: m.releaseDate ?? "",
       downloads: stats[m.id]?.downloads ?? 0,
       featured: Boolean(m.featured),
+      quality: Math.round(modelQuality(m) * 10) / 10,
       vramGB: quant.vramGB,
       quant: quant.name,
-      aaLabel: benchmark ? `${formatBenchmarkScore(benchmark)} ${benchmark.badge}` : "",
+      aaLabel: index ? `AA ${index.score}` : benchmark ? `${formatBenchmarkScore(benchmark)} ${benchmark.badge}` : "",
+      aaVersion: index?.version,
     }
   })

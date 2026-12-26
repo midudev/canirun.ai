@@ -10,6 +10,19 @@ import type { CliHardwareInfo } from "../src/types";
 const hw = { totalUsableRAM: 36, ramGB: 36, isAppleSilicon: true, memoryBandwidth: 273 } as CliHardwareInfo;
 
 describe("catalog filters and safe installation plans", () => {
+  test("supports intelligence and release ordering in command output", () => {
+    using cli = cliFixture();
+    const results = cli.run(["recommend", "--sort", "newest", "--top", "10", "--json"]);
+    expect(results.status).toBe(0);
+    const dates = JSON.parse(results.stdout).recommendations.map((m: { releaseDate: string | null }) => m.releaseDate ?? "");
+    expect(dates).toEqual([...dates].sort().reverse());
+    const unavailable = cli.run(["browse", "Mistral 5 Nano", "--sort", "intelligence", "--json"]);
+    expect(JSON.parse(unavailable.stdout)).toMatchObject({
+      matches: [], unavailable: { id: "mistral-5-nano-preview", intelligenceIndex: 33.5 },
+    });
+    expect(readdirSync(cli.models)).toEqual([]);
+  });
+
   test("ranks matching models before limiting results", () => {
     const results = recommendTopModels(hw, 3, { task: "code", sort: "size", fit: true, maxSize: 10 });
     expect(results).toHaveLength(3);

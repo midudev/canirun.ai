@@ -1,5 +1,5 @@
 import type { InstalledModelOption } from "./cli-utils";
-import { explorerCatalog } from "./recommend";
+import { compareEvidence, explorerCatalog } from "./recommend";
 import type { CliHardwareInfo, RecommendedModel } from "./types";
 import { plainText } from "./terminal";
 
@@ -18,7 +18,7 @@ export interface ExplorerRow {
   measuredSpeed?: number;
 }
 
-export type Sort = "Best" | "Speed" | "Size";
+export type Sort = "Best" | "Speed" | "Size" | "Intelligence" | "Newest";
 export type FitFilter = "Runnable" | "Fits" | "All";
 export interface ExplorerState {
   query: string;
@@ -41,7 +41,7 @@ export function buildExplorerRows(hw: CliHardwareInfo, installed: InstalledModel
   const local = new Map(installed.map(file => [file.id, file]));
   const rows: ExplorerRow[] = explorerCatalog(hw, installed).map(({ match, model, current, file }) => {
     local.delete(match.id);
-    const terms = [match.id, model.name, model.provider, model.family, ...model.useCase,
+    const terms = [match.id, model.name, model.provider, model.family, match.releaseDate, ...model.useCase,
       model.useCase.includes("code") && "coding programming",
       model.ollamaId, model.license, match.quant, model.tools && "tools", model.thinking && "thinking",
     ].filter(Boolean).map(term => compact(String(term))).join(" ");
@@ -79,13 +79,16 @@ export function visibleModels(rows: ExplorerRow[], state: ExplorerState, loadedP
   }).sort((a, b) => {
     if (state.sort === "Speed") return (speed(b) ?? -1) - (speed(a) ?? -1);
     if (state.sort === "Size") return a.diskGB - b.diskGB;
+    if (state.sort === "Intelligence") return compareEvidence(a.match, b.match, "intelligence");
+    if (state.sort === "Newest") return compareEvidence(a.match, b.match, "newest");
     if (query) {
       const exact = Number(b.id === query) - Number(a.id === query);
       if (exact) return exact;
     }
-    const priority = (row: ExplorerRow) => row.file
-      ? (row.file.path === loadedPath ? 0 : 1)
-      : row.match?.status === "can-run" ? 2 : row.match?.status === "cannot-run" ? 4 : 3;
+    // Keep an active chat easy to resume. Otherwise preserve the catalog's
+    // recommendation order, even when an older model is already installed.
+    const priority = (row: ExplorerRow) => row.file && row.file.path === loadedPath
+      ? 0 : row.current && row.match?.status === "can-run" ? 1 : row.file ? 2 : 3;
     return priority(a) - priority(b);
   });
 }
@@ -133,7 +136,7 @@ export function filterKey(state: ExplorerState, key: string, count: number, page
     case "\x1b[H": case "\x1b[1~": state.index = 0; break;
     case "\x1b[F": case "\x1b[4~": state.index = count - 1; break;
     case "\x1b[D": case "\x1b[C":
-      state.sort = cycle<Sort>(["Best", "Speed", "Size"], state.sort, key.endsWith("C") ? 1 : -1);
+      state.sort = cycle<Sort>(["Best", "Speed", "Intelligence", "Newest", "Size"], state.sort, key.endsWith("C") ? 1 : -1);
       state.index = 0;
       break;
     case "\t": state.installed = !state.installed; state.index = 0; break;

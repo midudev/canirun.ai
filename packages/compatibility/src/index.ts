@@ -416,7 +416,7 @@ export const APPLE_DB: Record<string, { ram: number; bw: number; cpuCores: numbe
   "m5 max": { ram: 36, bw: 614, cpuCores: 18, gpuCores: 40 }, // corregido
   "m5 pro": { ram: 24, bw: 307, cpuCores: 18, gpuCores: 20 }, // corregido
   "m5": { ram: 16, bw: 153, cpuCores: 10, gpuCores: 10 }, // corregido bw
-  "m4 max": { ram: 36, bw: 546, cpuCores: 16, gpuCores: 40 }, // corregido
+  "m4 max": { ram: 36, bw: 410, cpuCores: 14, gpuCores: 32 },
   "m4 pro": { ram: 24, bw: 273, cpuCores: 14, gpuCores: 20 }, // corregido
   "m4": { ram: 16, bw: 120, cpuCores: 10, gpuCores: 10 },
   "m3 ultra": { ram: 96, bw: 819, cpuCores: 32, gpuCores: 80 }, // corregido
@@ -432,6 +432,23 @@ export const APPLE_DB: Record<string, { ram: number; bw: number; cpuCores: numbe
   "m1 pro": { ram: 16, bw: 200, cpuCores: 10, gpuCores: 16 }, // corregido
   "m1": { ram: 8, bw: 68, cpuCores: 8, gpuCores: 8 }, // corregido a top bin
 };
+
+interface AppleConfiguration {
+  cpuCores?: number | null;
+  gpuCores?: number | null;
+  ram?: number | null;
+}
+
+// The 36 GB M4 Max has a narrower memory bus. CPU count is available even
+// during the CLI's fast probe. https://support.apple.com/en-ie/121553
+export function appleChipProfile(chip: string, config: AppleConfiguration = {}) {
+  if (chip === "m4 max") {
+    const full = config.gpuCores ? config.gpuCores === 40
+      : config.cpuCores ? config.cpuCores === 16 : (config.ram ?? 0) >= 48;
+    if (full) return { ram: 48, bw: 546, cpuCores: 16, gpuCores: 40 };
+  }
+  return APPLE_DB[chip];
+}
 
 // ── Mobile GPU Database (Android) ──────────────────────────
 //
@@ -599,7 +616,8 @@ function identifyAppleChip(signals: {
   let bestChip: string | null = null;
   let bestScore = -1;
 
-  for (const [chip, data] of Object.entries(APPLE_DB)) {
+  for (const chip of Object.keys(APPLE_DB)) {
+    const data = appleChipProfile(chip, { cpuCores, ram: estimatedRAM })!;
     let score = 0;
 
     // Bandwidth — strongest when from WebGPU (accurate), nearly useless from WebGL
@@ -750,10 +768,10 @@ export function parseVRAMFromName(renderer: string): number | null {
   return null;
 }
 
-export function matchApple(renderer: string): { ram: number; bw: number; cpuCores: number; gpuCores: number } | null {
+export function matchApple(renderer: string, config: AppleConfiguration = {}) {
   const lower = renderer.toLowerCase();
-  for (const [chip, data] of Object.entries(APPLE_DB)) {
-    if (lower.includes(chip)) return data;
+  for (const chip of Object.keys(APPLE_DB)) {
+    if (lower.includes(chip)) return appleChipProfile(chip, config) ?? null;
   }
   if (lower.includes("apple")) return APPLE_DB["m1"] ?? null;
   return null;
@@ -1219,7 +1237,7 @@ export async function detectHardware(
   let isApple = renderer ? isAppleSiliconCheck(renderer) : false;
   const gpuMatch = (renderer ? matchGPU(renderer) : null)
     ?? (webgpuInfo.device ? matchGPU(webgpuInfo.device) : null);
-  let appleMatch = renderer ? matchApple(renderer) : null;
+  const appleMatch = renderer ? matchApple(renderer, { cpuCores: navigator.hardwareConcurrency }) : null;
   const parsedVRAM = renderer ? parseVRAMFromName(renderer) : null;
   const jetsonMatch = matchJetsonAGXOrin(renderer ?? "")
     ?? matchJetsonAGXOrin(webgpuInfo.device ?? "");
@@ -1359,7 +1377,7 @@ export async function detectHardware(
     });
 
     if (chipName && APPLE_DB[chipName]) {
-      const data = APPLE_DB[chipName];
+      const data = appleChipProfile(chipName, { cpuCores: navigator.hardwareConcurrency, ram: ramSignal })!;
       totalUsableRAM = data.ram;
       memoryBandwidth = data.bw;
       gpuCores = data.gpuCores;
@@ -1594,6 +1612,16 @@ export interface ModelEvaluation {
   grade: Grade;
 }
 
+/** Rank viable downloads without changing the hardware-only compatibility grade. */
+export function recommendationScore(evaluation: ModelEvaluation, quality: number, bits: number): number {
+  const { status, score, toksPerSec } = evaluation;
+  const fit = status === "can-run" ? 12 : status === "tight" ? 4 : status === "can-run-slow" ? -16 : -30;
+  const slow = toksPerSec === null ? 0 : Math.min(25, Math.max(0, 16 - toksPerSec) * 2.2);
+  // Diminishing benefit past 8 bits. Very low precisions can materially change quality.
+  const precision = Math.min(bits, 8) - Math.max(0, 4 - bits) * 3;
+  return Math.round(quality + score * 0.25 + fit + precision - slow);
+}
+
 /** Mirrors `MemoryProfile` in @canirun/models. Kept local to avoid a package cycle. */
 export type MemoryProfile = "autoregressive" | "diffusion" | "decision";
 
@@ -1816,7 +1844,7 @@ export function getDeviceOverrides(deviceKey: string): HardwareOverrides | null 
 export const RAM_OPTIONS = [2, 4, 6, 8, 10, 12, 16, 18, 20, 24, 32, 36, 40, 48, 64, 80, 96, 128, 192, 256, 384, 512, 768, 1024];
 export const GPU_COUNT_OPTIONS = [1, 2, 3, 4, 6, 8];
 export const SYSTEM_RAM_OPTIONS = [4, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512, 768, 1024];
-export const BW_OPTIONS = [50, 68, 100, 120, 150, 153, 170, 200, 224, 256, 273, 288, 300, 307, 346, 360, 408, 432, 448, 456, 504, 546, 608, 614, 672, 768, 819, 960, 1008, 1024, 1200, 1792, 2039, 3350, 4000];
+export const BW_OPTIONS = [50, 68, 100, 120, 150, 153, 170, 200, 224, 256, 273, 288, 300, 307, 346, 360, 408, 410, 432, 448, 456, 504, 546, 608, 614, 672, 768, 819, 960, 1008, 1024, 1200, 1792, 2039, 3350, 4000];
 export function buildSelectOptions(presets: number[], detected: number | null): number[] {
   const set = new Set(presets);
   if (detected !== null && detected > 0) set.add(detected);

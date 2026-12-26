@@ -42,6 +42,10 @@ export function recommendationCards(picks: RecModel[], sprite: string): string {
     const href = getCompanyHref(m.provider)
     const link = href ? `data-company-link="${escapeHtml(href)}"` : ""
     const provider = escapeHtml(m.provider)
+    const release = m.release ? `<time datetime="${escapeHtml(m.release)}" title="Release month">${escapeHtml(m.release)}</time>` : ""
+    const benchmark = m.aaVersion
+      ? `<span title="Artificial Analysis Intelligence Index ${escapeHtml(m.aaVersion)} for the full model">${escapeHtml(m.aaLabel)} <small>${escapeHtml(m.aaVersion)}</small></span>`
+      : escapeHtml(m.aaLabel)
     const logo = company
       ? `<span ${link} data-company-preview="${provider}" class="rec-logo">${companyLogoMark(company, sprite)}</span>`
       : ""
@@ -50,11 +54,11 @@ export function recommendationCards(picks: RecModel[], sprite: string): string {
       : '<span class="rec-speed text-muted" title="No token speed estimate available">—</span>'
     return `<a href="/model/${encodeURIComponent(m.id)}" class="rec-card">
       <span class="rec-grade" style="color:${grade.color}" title="${grade.label}">${grade.letter}</span>
-      <span class="rec-name">${logo}<span class="rec-name-text">${escapeHtml(m.name)}</span></span>
-      <span class="rec-provider"><span ${link}>${provider}</span></span>
+      <span class="rec-name">${logo}<span class="rec-name-text">${escapeHtml(m.name)}<span class="rec-meta">${[benchmark, release].filter(Boolean).join(" · ")}</span></span></span>
+      <span class="rec-provider"><span ${link}>${provider}</span>${release}</span>
       <span class="rec-params">${m.params}B</span>
       <span class="rec-vram" title="${escapeHtml(m.quant)}">${m.vramGB.toFixed(1)} GB</span>
-      <span class="rec-aa">${escapeHtml(m.aaLabel)}</span>
+      <span class="rec-aa">${benchmark}</span>
       ${speed}
     </a>`
   }).join("")

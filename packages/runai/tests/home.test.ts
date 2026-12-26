@@ -9,7 +9,7 @@ import { cliFixture } from "./cli-fixture";
 
 const hardware = {
   gpuRenderer: "Apple M4 Max", totalUsableRAM: 36, ramGB: 36,
-  isAppleSilicon: true, memoryBandwidth: 546, computeBackend: "metal",
+  isAppleSilicon: true, memoryBandwidth: 410, computeBackend: "metal",
 } as CliHardwareInfo;
 const local = { id: "my-custom", name: "Custom GGUF", path: "/models/custom.gguf", sizeBytes: 123 };
 const catalog = buildExplorerRows(hardware, [local]);
@@ -17,12 +17,43 @@ const catalog = buildExplorerRows(hardware, [local]);
 function createScreen(): ExplorerScreen {
   const state = initialExplorer();
   return {
-    api: "active", installedCount: 1, hardware, state, rows: visibleModels(catalog, state),
+    api: "active", installedCount: 1, hardware, state, rows: visibleModels(catalog, state, local.path),
     loadedPath: local.path, mode: "list", actionIndex: 0,
   };
 }
 
 describe("runai explorer", () => {
+  test("ranks fits ahead of idle local files and supports release and AA filters", () => {
+    const screen = createScreen();
+    expect(visibleModels(catalog, screen.state)[0]?.file).toBeUndefined();
+    expect(screen.rows[0]?.file).toEqual(local);
+    for (const sort of ["Speed", "Intelligence", "Newest"]) {
+      explorerKey(screen, "\x1b[C", false, 24);
+      expect(screen.state.sort).toBe(sort);
+    }
+    screen.state.query = "2026-03";
+    screen.rows = visibleModels(catalog, screen.state);
+    expect(screen.rows.length).toBeGreaterThan(0);
+    expect(screen.rows.every(row => row.match?.releaseDate === "2026-03")).toBe(true);
+    const frame = stripAnsi(renderExplorer(screen, 80, 18).join("\n"));
+    expect(frame).toContain("Released");
+    expect(frame).toContain("AA");
+    expect(frame).toContain(screen.rows[0]!.match!.quant);
+  });
+
+  test("only compares AA scores from the same edition", () => {
+    const screen = createScreen();
+    const first = catalog.find(row => row.id === "qwen3.5-9b")!;
+    const second = catalog.find(row => row.id === "qwen3.5-4b")!;
+    screen.rows = [first];
+    screen.pinned = second;
+    const frame = () => stripAnsi(renderExplorer(screen, 112, 24).join("\n"));
+    expect(frame()).toContain("+2 AA");
+    screen.pinned = { ...second, match: { ...second.match!, intelligenceIndexVersion: "v1.0" } };
+    expect(frame()).not.toContain("+2 AA");
+    expect(frame()).toContain("GB memory");
+  });
+
   test("opens on the catalog even on the first run, with an explicit download review", () => {
     const screen = createScreen();
     screen.installedCount = 0;

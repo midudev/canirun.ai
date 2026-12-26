@@ -10,7 +10,7 @@ import {
   parseNvidiaSmi,
   selectVramForPci,
 } from "../src/hardware-linux";
-import { parseAppleGpuRegistry, parseAppleChip, parseMacGpuProfile } from "../src/hardware-macos";
+import { appleMemoryBandwidth, parseAppleGpuRegistry, parseAppleChip, parseMacGpuProfile } from "../src/hardware-macos";
 
 describe("Linux and WSL hardware parsing", () => {
   test("uses PCI discovery only when the NVIDIA probe has no GPU", async () => {
@@ -188,6 +188,14 @@ describe("macOS hardware parsing", () => {
   });
 });
 
+
+test("the fast and detailed probes agree on both M4 Max memory buses", () => {
+  expect(appleMemoryBandwidth("m4 max", 14, null)).toBe(410);
+  expect(appleMemoryBandwidth("m4 max", 14, 32)).toBe(410);
+  expect(appleMemoryBandwidth("m4 max", 16, 40)).toBe(546);
+  expect(appleMemoryBandwidth("m4 max", 16, null)).toBe(546);
+  expect(appleMemoryBandwidth("m4 pro", 14, null)).toBe(273);
+});
 
 test("reads the actual Apple GPU core count and falls back on incomplete profiles", () => {
   expect(parseAppleGpuRegistry('"model" = "Apple M4 Max"\n"gpu-core-count" = 32')).toMatchObject({

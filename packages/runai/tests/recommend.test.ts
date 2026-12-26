@@ -1,13 +1,18 @@
 import { describe, expect, test } from "bun:test";
-import { getRunaiSource, models } from "@canirun/models";
+import { getModelEvidence, getRunaiSource, models } from "@canirun/models";
 import { resolveCatalogDownload } from "../src/install";
+import { runtimeRestriction } from "../src/model-support";
+import { indexLabel } from "../src/output";
+import { cliFixture } from "./cli-fixture";
 import {
+  compareEvidence,
   findCatalogMatches,
   findModelByName,
   inferenceParamsBillions,
   quantChoices,
   recommendTopModels,
   searchCatalog,
+  unavailableModel,
 } from "../src/recommend";
 import type { CliHardwareInfo } from "../src/types";
 
@@ -32,6 +37,49 @@ const hw: CliHardwareInfo = {
 };
 
 describe("recommendTopModels", () => {
+  test("sorts versions numerically before scores, with unscored models last", () => {
+    const empty = getModelEvidence();
+    const older = { ...empty, intelligenceIndex: 50, intelligenceIndexVersion: "v4.9", releaseDate: "2026-03" };
+    const newer = { ...older, intelligenceIndex: 0, intelligenceIndexVersion: "v4.10", releaseDate: "2026-11" };
+    const higher = { ...newer, intelligenceIndex: 12, releaseDate: "2026-10" };
+    const results = [empty, older, newer, higher];
+    expect(results.toSorted((a, b) => compareEvidence(a, b, "intelligence"))).toEqual([higher, newer, older, empty]);
+    expect(results.toSorted((a, b) => compareEvidence(a, b, "newest"))).toEqual([newer, higher, older, empty]);
+    expect(indexLabel(empty, true)).toBe("—");
+    expect(indexLabel(newer, true)).toBe("0*");
+    expect(indexLabel(older)).toContain("v4.9 (historical)");
+  });
+
+  test("checks the Apple silicon build's ranking without GPU initialization or downloads", () => {
+    using cli = cliFixture();
+    const profile = { ...hw, ramGB: 36, totalUsableRAM: 36, gpuRenderer: "Apple M4 Max", memoryBandwidth: 410 };
+    const program = `import { recommendTopModels } from "./recommend.ts";
+      console.log(JSON.stringify(recommendTopModels(${JSON.stringify(profile)}, 2)));`;
+    const result = Bun.spawnSync([process.execPath, "--define", "RUNAI_LLAMA_12=true", "-e", program], {
+      cwd: import.meta.dir + "/../src", env: cli.env,
+    });
+    expect(result.exitCode).toBe(0);
+    expect(JSON.parse(result.stdout.toString())).toMatchObject([
+      { id: "muse-glimmer-1.5-30b", quant: "Q4_K", memoryNeededGB: 16.6, releaseDate: "2026-12", intelligenceIndex: 31 },
+      { id: "inkling-2-mini", quant: "IQ4_NL", memoryNeededGB: 18.6, releaseDate: "2026-11", intelligenceIndex: 19 },
+    ]);
+  });
+
+  test("explains unsupported models but never offers them as downloads", async () => {
+    for (const id of ["muse-glimmer-1.5-30b", "inkling-2-mini", "qwen4-35b-a3b"]) {
+      expect(runtimeRestriction(id, true)).toBeNull();
+      expect(runtimeRestriction(id, false)).toContain("llama.cpp");
+    }
+    expect(runtimeRestriction("mistral-5-nano-preview", true)).toContain("NemoChonk");
+    expect(unavailableModel("qwen", hw)).toBeUndefined();
+    expect(unavailableModel("Mistral 5 Nano", hw)).toMatchObject({
+      status: "cannot-run", quant: "Q4_K_M", diskNeededGB: 49.4, memoryNeededGB: 54.9,
+    });
+    const target = findModelByName("mistral-5-nano-preview", hw)!;
+    expect(searchCatalog(target.id, hw)).toHaveLength(0);
+    await expect(resolveCatalogDownload(target)).rejects.toThrow("NemoChonk");
+  });
+
   test("resolves Qwen 3.6 by ID and Ollama alias to the pinned GGUF, even on high-memory hardware", async () => {
     for (const name of ["qwen3.6-35b-a3b", "qwen3.6:35b-a3b"]) {
       const match = findModelByName(name, { ...hw, ramGB: 128, totalUsableRAM: 128 });

@@ -1,5 +1,5 @@
 import { arch as osArch, cpus, totalmem } from "node:os";
-import { CHIP_BW_GBS } from "./config";
+import { APPLE_DB, appleChipProfile } from "@canirun/compatibility";
 import type { CliHardwareInfo } from "./types";
 
 async function runAsync(command: string, args: string[]): Promise<string> {
@@ -15,7 +15,7 @@ async function runAsync(command: string, args: string[]): Promise<string> {
 
 export function parseAppleChip(value: string): string | null {
   const lower = value.toLowerCase();
-  const candidates = Object.keys(CHIP_BW_GBS).sort((a, b) => b.length - a.length);
+  const candidates = Object.keys(APPLE_DB).sort((a, b) => b.length - a.length);
   return candidates.find((chip) => lower.includes(chip)) ?? null;
 }
 
@@ -50,6 +50,10 @@ export function parseAppleGpuRegistry(registry: string) {
   return name && cores > 0 ? { name, cores, vendor: "Apple", vramGB: null } : null;
 }
 
+export function appleMemoryBandwidth(chip: string | null, cpuCores: number | null, gpuCores: number | null) {
+  return chip ? appleChipProfile(chip, { cpuCores, gpuCores })?.bw ?? null : null;
+}
+
 export async function detectMacHardware(options: { rankingOnly?: boolean } = {}): Promise<CliHardwareInfo> {
   const cpuList = cpus();
   const cpuBrand = cpuList[0]?.model?.trim() || await runAsync("sysctl", ["-n", "machdep.cpu.brand_string"]) || null;
@@ -69,7 +73,7 @@ export async function detectMacHardware(options: { rankingOnly?: boolean } = {})
   const appleDeviceName = chip ? `Apple ${chip.toUpperCase()}` : "Apple Silicon";
   const gpuName = gpu.name ?? (isAppleSilicon ? appleDeviceName : null);
   const gpuVendor = gpu.vendor ?? (isAppleSilicon ? "Apple" : null);
-  const bandwidth = chip ? CHIP_BW_GBS[chip] ?? null : null;
+  const bandwidth = appleMemoryBandwidth(chip, cpuCores, gpu.cores);
 
   return {
     gpuRenderer: gpuName,

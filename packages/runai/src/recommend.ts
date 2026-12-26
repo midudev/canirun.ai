@@ -2,32 +2,27 @@ import { readdirSync } from "node:fs";
 import {
   getActiveParamsBillions,
   getLineageCurrent,
+  getModelEvidence,
   getRunaiSource,
+  measuredQuant,
+  modelQuality,
   models,
   type AIModel,
+  type ModelEvidence,
 } from "@canirun/models";
-import { evaluateModel, evaluateModelComplete } from "@canirun/compatibility";
+import { evaluateModel, evaluateModelComplete, recommendationScore } from "@canirun/compatibility";
 import type { RecommendedModel, CliHardwareInfo } from "./types";
 import { RUNAI_MODEL_DIR } from "./config";
 import { publishedFiles } from "./published-gguf";
+import { runtimeRestriction } from "./model-support";
 import type { InstalledModelOption } from "./cli-utils";
 
 export interface CatalogFilters {
   task?: string;
-  sort?: "best" | "speed" | "size";
+  sort?: "best" | "speed" | "size" | "intelligence" | "newest";
   maxSize?: number;
   fit?: boolean;
   quant?: string;
-}
-
-function measuredQuant(name: string, bytes: number) {
-  const gib = bytes / 1024 ** 3;
-  const bits = Number(name.match(/\d+/)?.[0] ?? 4);
-  return {
-    name, bits, quality: bits >= 8 ? "excellent" : "good", bytes,
-    diskGB: Math.round(gib * 10) / 10,
-    vramGB: Math.ceil((gib * 1.1 + 0.5) * 10) / 10,
-  };
 }
 
 function getInstalledFileSet(): Set<string> {
@@ -42,81 +37,32 @@ function getInstalledFileSet(): Set<string> {
 const catalogModels: AIModel[] = models.filter((model) => model.quants.length > 0);
 type CatalogModel = AIModel;
 
-function parseReleaseDate(value: string | null): number | null {
-  if (!value) return null;
-  const parsed = Date.parse(`${value}-01`);
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
-const releaseTimeline = catalogModels
-  .map((model) => parseReleaseDate(model.releaseDate))
-  .filter((value): value is number => value !== null);
-const minReleaseTs = releaseTimeline.length ? Math.min(...releaseTimeline) : 0;
-const maxReleaseTs = releaseTimeline.length ? Math.max(...releaseTimeline) : 1;
-
-function recencyScore(ts: number | null): number {
-  if (ts === null || maxReleaseTs <= minReleaseTs) return 0;
-  const normalized = (ts - minReleaseTs) / (maxReleaseTs - minReleaseTs);
-  return normalized * 20;
-}
-
-function memorySweetSpotScore(memPct: number | null): number {
-  if (memPct === null) return 0;
-  const distance = Math.abs(memPct - 65);
-  return Math.max(0, 20 - distance * 0.5);
-}
-
-function paramsQualityScore(paramsBillions: number): number {
-  return Math.min(56, Math.log2(paramsBillions + 1) * 10);
-}
-
-function statusPreference(status: RecommendedModel["status"]): number {
-  if (status === "can-run") return 12;
-  if (status === "tight") return 4;
-  if (status === "can-run-slow") return -16;
-  return -30;
-}
-
-function speedPenalty(toksPerSec: number | null): number {
-  if (toksPerSec === null) return 0;
-  if (toksPerSec >= 16) return 0;
-  return -Math.min(25, (16 - toksPerSec) * 2.2);
-}
-
-function modelCapabilityBonus(model: CatalogModel): number {
-  let bonus = 0;
-  if (model.tools) bonus += 2;
-  if (model.thinking) bonus += 2;
-  if (model.featured) bonus += 1.5;
-  return bonus;
-}
-
 export function inferenceParamsBillions(model: CatalogModel): number {
   return getActiveParamsBillions(model);
 }
 
-function computeRankingScore(
-  entry: CatalogEntry,
-  quantBits: number,
-  evalScore: number,
-  status: RecommendedModel["status"],
-  toksPerSec: number | null,
-  memPct: number | null,
-): number {
-  const score =
-    evalScore * 0.45
-    + entry.quality
-    + entry.sizeBonus
-    + entry.recency
-    + memorySweetSpotScore(memPct)
-    + statusPreference(status)
-    + entry.capability
-    + (quantBits * 1.1)
-    + speedPenalty(toksPerSec);
-  return Math.round(score);
+let versionOrder: Intl.Collator | undefined;
+
+// AA changes the evaluation suite between editions. Sort editions first so
+// a higher number from an older test cannot outrank newer evidence.
+export function compareEvidence(a: ModelEvidence | undefined, b: ModelEvidence | undefined, sort: "intelligence" | "newest") {
+  if (sort === "intelligence") {
+    if (a?.intelligenceIndexVersion !== b?.intelligenceIndexVersion) {
+      versionOrder ??= new Intl.Collator("en", { numeric: true });
+      const version = versionOrder.compare(b?.intelligenceIndexVersion ?? "", a?.intelligenceIndexVersion ?? "");
+      if (version) return version;
+    }
+    const score = (b?.intelligenceIndex ?? -1) - (a?.intelligenceIndex ?? -1);
+    if (score) return score;
+  }
+  return (b?.releaseDate ?? "").localeCompare(a?.releaseDate ?? "");
 }
 
 function compareRecommendations(a: RecommendedModel, b: RecommendedModel, sort?: CatalogFilters["sort"]): number {
+  if (sort === "intelligence" || sort === "newest") {
+    const order = compareEvidence(a, b, sort);
+    if (order) return order;
+  }
   if (sort === "size" && a.diskNeededGB !== b.diskNeededGB) return a.diskNeededGB - b.diskNeededGB;
   if (sort === "speed" && a.expectedTokensPerSec !== b.expectedTokensPerSec) {
     return (b.expectedTokensPerSec ?? -1) - (a.expectedTokensPerSec ?? -1);
@@ -124,6 +70,7 @@ function compareRecommendations(a: RecommendedModel, b: RecommendedModel, sort?:
   const fit = Number(b.status === "can-run") - Number(a.status === "can-run");
   if (fit) return fit;
   if (b.score !== a.score) return b.score - a.score;
+  if (a.releaseDate !== b.releaseDate) return compareEvidence(a, b, "newest");
   if (b.paramsBillions !== a.paramsBillions) return b.paramsBillions - a.paramsBillions;
   if (a.memoryNeededGB !== b.memoryNeededGB) return b.memoryNeededGB - a.memoryNeededGB;
   return a.name.localeCompare(b.name);
@@ -150,17 +97,20 @@ function pickBestQuant(
       continue;
     }
     const result = evaluateModelComplete(quant.vramGB, hw, model.paramsBillions, evaluation);
-    const score = computeRankingScore(entry, quant.bits, result.score, result.status, result.toksPerSec, result.memPct);
-    if (!best || score > best.score) best = { quant, result, score };
+    const score = recommendationScore(result, entry.quality, quant.bits);
+    if (!best || score > best.score || (score === best.score && quant.diskGB < best.quant.diskGB)) {
+      best = { quant, result, score };
+    }
   }
   const quant = best?.quant ?? fallback;
   if (!quant) return null;
   const result = best?.result ?? evaluateModelComplete(quant.vramGB, hw, model.paramsBillions, evaluation);
   return {
     id: model.id, name: model.name, provider: model.provider,
+    ...entry.evidence,
     ollamaId: model.ollamaId, sourceUrl: model.url, ggufRepo: entry.source?.kind === "huggingface" ? entry.source.repo : undefined,
     quant: quant.name,
-    score: best?.score ?? computeRankingScore(entry, quant.bits, result.score, result.status, result.toksPerSec, result.memPct),
+    score: best?.score ?? recommendationScore(result, entry.quality, quant.bits),
     grade: result.grade, status: result.status, expectedTokensPerSec: result.toksPerSec,
     memoryNeededGB: quant.vramGB, diskNeededGB: quant.diskGB,
     paramsBillions: model.paramsBillions, activeParamsBillions: evaluation.activeParamsBillions,
@@ -241,7 +191,7 @@ const searchIndex = catalogModels.filter(model => !isGenerationOnly(model)).map(
   const ggufRepo = model.ggufRepo?.toLowerCase() ?? "";
   const source = getRunaiSource(model);
   let quants: Array<AIModel["quants"][number] & { bytes?: number }>;
-  const files = publishedFiles(model, source);
+  const files = !source && model.ggufDownload ? [model.ggufDownload] : publishedFiles(model, source);
   if (files.length) {
     quants = files.map(file => measuredQuant(file.quant, file.bytes)).sort((a, b) => b.bits - a.bits);
   } else {
@@ -252,20 +202,18 @@ const searchIndex = catalogModels.filter(model => !isGenerationOnly(model)).map(
     model, id, name, ollama, ollamaFamily, compactId, compactOllama, compactName, repo, ggufRepo,
     filename: id.endsWith(".gguf") ? id : `${id}.gguf`,
     current: !model.lineage || lineages.get(model.lineage) === model,
-    quants, source,
+    quants, source, restriction: runtimeRestriction(id),
     evaluation: { activeParamsBillions: inferenceParamsBillions(model), memoryProfile: model.memoryProfile },
-    quality: paramsQualityScore(model.paramsBillions),
-    sizeBonus: Math.min(24, model.paramsBillions * 0.45),
-    recency: recencyScore(parseReleaseDate(model.releaseDate)),
-    capability: modelCapabilityBonus(model),
+    quality: modelQuality(model),
+    evidence: getModelEvidence(model),
     url: model.url.toLowerCase().replace(/\/$/, ""),
     terms: [model.family, model.provider, ...model.useCase].map(term => term.toLowerCase()),
     haystack: [name, model.provider, model.family, id, ollama, ...model.useCase].join(" ").toLowerCase(),
   };
 });
 type CatalogEntry = typeof searchIndex[number];
-const currentCatalog = searchIndex.filter(entry => entry.current && entry.source);
-export const catalogTasks = [...new Set(searchIndex.filter(entry => entry.source).flatMap(entry => entry.model.useCase))].sort();
+const currentCatalog = searchIndex.filter(entry => entry.current && entry.source && !entry.restriction);
+export const catalogTasks = [...new Set(currentCatalog.flatMap(entry => entry.model.useCase))].sort();
 
 // Evaluate each downloadable model once. Searching, sorting and scrolling stay
 // entirely in memory. An installed file takes precedence over catalog estimates.
@@ -275,10 +223,10 @@ export function explorerCatalog(hw: CliHardwareInfo, installed: InstalledModelOp
   const rows = [];
   for (const entry of searchIndex) {
     const file = files.get(entry.id);
-    if (!entry.source && !file) continue;
+    if ((!entry.source || entry.restriction) && !file) continue;
     let candidate = entry;
     if (file) {
-      const quant = (file.sourceFile ?? file.path).match(/(?:^|[-_.])(I?Q\d[\w_]*|B?F(?:16|32)|MXFP4)(?=[.-]|$)/i)?.[1];
+      const quant = (file.sourceFile ?? file.path).match(/(?:^|[-_.])(I?Q\d[\w_]*|B?F(?:16|32)|MXFP[48]|NVFP4)(?=[.-]|$)/i)?.[1];
       candidate = { ...entry, quants: [measuredQuant(quant?.toUpperCase() ?? "GGUF", file.sizeBytes)] };
     }
     const match = pickBestQuant(candidate, hw, names, {}, true);
@@ -289,7 +237,7 @@ export function explorerCatalog(hw: CliHardwareInfo, installed: InstalledModelOp
 
 export function quantChoices(id: string, hw: CliHardwareInfo): RecommendedModel[] {
   const entry = searchIndex.find(item => item.id === id);
-  if (!entry?.source) return [];
+  if (!entry?.source || entry.restriction) return [];
   const installed = new Set<string>();
   return entry.quants.flatMap(quant => pickBestQuant(entry, hw, installed, { quant: quant.name }, true) ?? []);
 }
@@ -366,7 +314,7 @@ export function findCatalogMatches(
       continue;
     }
     const includeUnfit = match.kind === "exact" || match.kind === "alias";
-    if (!entry.source && !(includeUnlistedExact && includeUnfit)) continue;
+    if ((!entry.source || entry.restriction) && !(includeUnlistedExact && includeUnfit)) continue;
     const recommended = pickBestQuant(entry, hw, installed, filters, includeUnfit);
     if (!recommended) continue;
     scored.push({ model: recommended, kind: match.kind, matchScore: match.score });
@@ -385,6 +333,21 @@ export function searchCatalog(query: string, hw: CliHardwareInfo, limit = 25, fi
   const q = query.toLowerCase().trim();
   if (!q) return recommendTopModels(hw, limit, filters);
   return findCatalogMatches(query, hw, limit, false, filters).map((item) => item.model);
+}
+
+// Explain a named model's absence without putting it in the install list.
+export function unavailableModel(query: string, hw: CliHardwareInfo) {
+  const token = compactToken(query);
+  if (token.length < 3) return;
+  // A generic search with restrictive filters (e.g. "qwen --max-size 1")
+  // must not blame a single unsupported model for the empty result.
+  const matches = searchIndex.filter(item => item.compactId.includes(token)
+    || item.compactName.includes(token) || item.compactOllama === token);
+  const entry = matches.length === 1 ? matches[0] : matches.find(item =>
+    item.compactId === token || item.compactName === token || item.compactOllama === token);
+  if (!entry?.restriction) return;
+  const match = pickBestQuant(entry, hw, new Set(), {}, true);
+  if (match) return { ...match, reason: entry.restriction };
 }
 
 export function findModelByName(name: string, hw: CliHardwareInfo): RecommendedModel | null {

@@ -2,7 +2,17 @@
 
 Run `runai` to see which language models fit your computer, compare downloads and chat locally. The explorer uses your CPU, GPU and memory to rank models with verified download sources.
 
-This guide covers the current source tree. To try it before the next packaged release, follow [Development setup](#development-setup) or use the [web installer](https://canirun.ai/runai).
+This guide covers the current source tree. Packaged versions may differ. See [Development setup](#development-setup) or use the [web installer](https://canirun.ai/runai).
+
+## Install with Homebrew
+
+```bash
+brew install midudev/tap/runai
+runai doctor
+runai
+```
+
+Use `brew upgrade midudev/tap/runai` to update. On Apple silicon, Homebrew builds a Metal binding with llama.cpp v1.2.0 for Muse Glimmer 1.5, Inkling 2 Mini and Qwen4. The prebuilt runtime skips models it cannot load. Search by model name to see a known compatibility issue and the file size. The catalog offers verified GGUFs. MLX and safetensors downloads in the same model family may need a different runtime.
 
 ## Install from the npm registry
 
@@ -25,10 +35,10 @@ Open `runai` in a terminal. The catalog appears on the first run, even with no d
 | Key | Action |
 | --- | --- |
 | ↑ ↓, PgUp / PgDn | Move through the results |
-| ← → | Order by best fit, estimated or measured speed, or download size |
+| ← → | Order by best fit, speed, intelligence, newest release or download size |
 | Tab | Switch between the catalog and installed models |
 | Ctrl+F | Cycle runnable models, comfortable fits and all sizes |
-| Ctrl+P | Pin a model and move to see differences in speed, memory and disk |
+| Ctrl+P | Pin a model and move to compare intelligence, speed, memory and disk |
 | Enter | Open chat for a local model, or review the available GGUF files and confirm a download |
 | Ctrl+K | Show model actions, including metadata and removal |
 | Ctrl+A | Show the local API and a curl example for the selected installation |
@@ -36,6 +46,8 @@ Open `runai` in a terminal. The catalog appears on the first run, even with no d
 | Ctrl+L | Load or unload a model |
 | Ctrl+R | Refresh hardware and files |
 | ? / Esc | Show shortcuts / clear search, go back or quit |
+
+**Best** favors comfortable fits, then balances the [Artificial Analysis Intelligence Index](https://artificialanalysis.ai/models/releases), release month, precision and estimated speed. **AA** describes the evaluated model. Local quantization can affect quality. `*` marks an earlier index edition and `—` means no score. Older results contribute a smaller bonus based on peers tested in the same edition. **Intelligence** groups scores by edition, newest first. Comparisons show a point difference only within one edition. The catalog is bundled and works offline.
 
 A checkmark beside a name means installed, and a dot means loaded. In the speed column, `~` marks estimates and `✓` marks a local measurement. Benchmarks generating at least 64 tokens save their average in the local database. Replacing the file or changing the hardware or context invalidates the measurement. The model's maximum context can exceed the runtime context configured with `RUNAI_CONTEXT_SIZE`.
 
@@ -71,6 +83,8 @@ pnpm --filter @canirun/runai dev
 
 ```bash
 runai recommend --task code --fit --max-size 8 --top 3
+runai recommend --sort intelligence --fit
+runai browse --sort newest --limit 5
 runai browse qwen --sort speed --limit 5
 runai browse --sort size --quant Q4_K_M --json
 runai recommend --top 3 --install all --dry-run

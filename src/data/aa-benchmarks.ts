@@ -1,3 +1,4 @@
+import { getIntelligenceIndex } from "@canirun/models";
 import data from "./aa-benchmarks.json";
 
 export type BenchmarkModality = "text" | "image" | "video" | "decision";
@@ -13,10 +14,8 @@ export interface SecondaryBenchmark {
 export interface AaBenchmarkEntry {
   /** Primary reference score for this model's modality (GPQA Diamond %, Image Arena Elo, VBench %, Decision Index). */
   score: number;
-  /** Normalized 0-100 score within its modality for cross-modality sorting. */
-  normalizedScore: number;
-  /** Backward-compatible alias for `score`. */
-  intelligence: number;
+  /** No normalization is available for an Intelligence Index-only entry. */
+  normalizedScore: number | null;
   modality: BenchmarkModality;
   /** Short badge label shown on cards ("GPQA", "Elo", "VBench", "DI", etc.). */
   badge: string;
@@ -51,7 +50,19 @@ export interface AaBenchmarkCatalog {
 export const AA_BENCHMARKS = data as AaBenchmarkCatalog;
 
 export function getAaBenchmark(id: string): AaBenchmarkEntry | undefined {
-  return AA_BENCHMARKS.models[id];
+  const primary = AA_BENCHMARKS.models[id];
+  const index = getIntelligenceIndex(id);
+  if (!index) return primary;
+  const { score, version, url } = index;
+  const name = `Artificial Analysis Intelligence Index ${version}`;
+  const source = "Artificial Analysis";
+  if (primary) {
+    return { ...primary, secondary: { score, index: name, source, url } };
+  }
+  return {
+    score, normalizedScore: null, modality: "text", badge: "AA",
+    benchmarkName: name, source, aaName: id, aaUrl: url,
+  };
 }
 
 export function formatBenchmarkScore(entry: Pick<AaBenchmarkEntry, "score" | "badge">): string {

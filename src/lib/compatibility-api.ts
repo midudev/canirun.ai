@@ -7,11 +7,15 @@
 
 import {
   getEvaluationOptions,
+  getModelEvidence,
   getMemoryProfile,
   getLineageSuccessor,
   isCurrentInLineage,
+  modelQuality,
   models,
+  publishedQuant,
   type AIModel,
+  type ModelEvidence,
   type Quantization,
 } from "../data/models";
 import {
@@ -19,6 +23,7 @@ import {
   type ModelStatus,
   evaluateModel,
   evaluateModelComplete,
+  recommendationScore,
   GPU_COUNT_OPTIONS,
   nativeMemoryBudgetGB,
   usesUnifiedMemory,
@@ -134,7 +139,7 @@ export function resolveHardware(
   let bw = toPositiveNumber(input.gpu?.memoryBandwidthGbps);
 
   // Apple Silicon uses unified memory — treat separately from discrete GPUs.
-  const appleMatch = gpuName ? matchApple(gpuName) : null;
+  const appleMatch = gpuName ? matchApple(gpuName, { ram: ramGb }) : null;
   const isApple =
     input.appleSilicon === true ||
     (input.appleSilicon !== false &&
@@ -447,7 +452,7 @@ export function evaluateCompatibility(
 
 // ── Recommendations ────────────────────────────────────────
 
-export interface RecommendedEntry {
+export interface RecommendedEntry extends ModelEvidence {
   modelId: string;
   name: string;
   provider: string;
@@ -464,41 +469,13 @@ export interface RecommendedEntry {
   useCase: string[];
 }
 
-const RELEASE_TS = models
-  .map((m) => (m.releaseDate ? Date.parse(`${m.releaseDate}-01`) : NaN))
-  .filter((n) => Number.isFinite(n));
-const MIN_RELEASE = RELEASE_TS.length ? Math.min(...RELEASE_TS) : 0;
-const MAX_RELEASE = RELEASE_TS.length ? Math.max(...RELEASE_TS) : 1;
-
-function recencyScore(releaseDate: string | null): number {
-  if (!releaseDate) return 0;
-  const ts = Date.parse(`${releaseDate}-01`);
-  if (!Number.isFinite(ts) || MAX_RELEASE <= MIN_RELEASE) return 0;
-  return ((ts - MIN_RELEASE) / (MAX_RELEASE - MIN_RELEASE)) * 20;
-}
-
-function memorySweetSpotScore(memPct: number | null): number {
-  if (memPct === null) return 0;
-  return Math.max(0, 20 - Math.abs(memPct - 65) * 0.5);
-}
-
-function statusPreference(status: ModelStatus): number {
-  if (status === "can-run") return 12;
-  if (status === "tight") return 4;
-  if (status === "can-run-slow") return -16;
-  return -30;
-}
-
-function speedPenalty(toks: number | null): number {
-  if (toks === null) return 0;
-  if (toks >= 16) return 0;
-  return -Math.min(25, (16 - toks) * 2.2);
-}
-
 // Picks the best quant for a model and returns it alongside the cross-model
 // ranking score used to order recommendations (higher = better pick overall).
 function rankModel(model: AIModel, hw: HardwareInfo): { entry: RecommendedEntry; rank: number } | null {
-  const byQuality = [...model.quants].sort((a, b) => b.bits - a.bits);
+  const quality = modelQuality(model);
+  const evidence = getModelEvidence(model);
+  const file = publishedQuant(model);
+  const byQuality = file ? [file] : [...model.quants].sort((a, b) => b.bits - a.bits);
   let best: { entry: RecommendedEntry; rank: number } | null = null;
 
   for (const quant of byQuality) {
@@ -510,23 +487,13 @@ function rankModel(model: AIModel, hw: HardwareInfo): { entry: RecommendedEntry;
     );
     if (ev.status === "cannot-run" || ev.status === "unknown") continue;
 
-    const rank =
-      ev.score * 0.45 +
-      Math.min(56, Math.log2(model.paramsBillions + 1) * 10) +
-      Math.min(24, model.paramsBillions * 0.45) +
-      recencyScore(model.releaseDate) +
-      memorySweetSpotScore(ev.memPct) +
-      statusPreference(ev.status) +
-      (model.tools ? 2 : 0) +
-      (model.thinking ? 2 : 0) +
-      (model.featured ? 1.5 : 0) +
-      quant.bits * 1.1 +
-      speedPenalty(ev.toksPerSec);
+    const rank = recommendationScore(ev, quality, quant.bits);
 
-    if (!best || rank > best.rank) {
+    if (!best || rank > best.rank || (rank === best.rank && quant.diskGB < best.entry.diskSizeGb)) {
       best = {
         rank,
         entry: {
+          ...evidence,
           modelId: model.id,
           name: model.name,
           provider: model.provider,
@@ -571,7 +538,12 @@ export function recommendModels(hw: HardwareInfo, options: RecommendOptions = {}
 
   return ranked
     .sort((a, b) => {
+      const fit = Number(b.entry.status === STATUS_MAP["can-run"]) - Number(a.entry.status === STATUS_MAP["can-run"]);
+      if (fit) return fit;
       if (b.rank !== a.rank) return b.rank - a.rank;
+      if (a.entry.releaseDate !== b.entry.releaseDate) {
+        return (b.entry.releaseDate ?? "").localeCompare(a.entry.releaseDate ?? "");
+      }
       if (b.entry.paramsBillions !== a.entry.paramsBillions) return b.entry.paramsBillions - a.entry.paramsBillions;
       return a.entry.name.localeCompare(b.entry.name);
     })
@@ -591,7 +563,7 @@ export function serializeModel(model: AIModel) {
     paramsBillions: model.paramsBillions,
     activeParams: model.activeParams ?? null,
     architecture: model.architecture,
-    releaseDate: model.releaseDate,
+    ...getModelEvidence(model),
     contextLength: model.contextLength,
     useCase: model.useCase,
     description: model.description,
@@ -605,7 +577,6 @@ export function serializeModel(model: AIModel) {
     lmStudioId: model.lmStudioId ?? null,
     lineage: model.lineage ?? null,
     supersededBy: getLineageSuccessor(model, models)?.id ?? null,
-    intelligenceIndex: getAaBenchmark(model.id)?.intelligence ?? null,
     benchmark: (() => {
       const b = getAaBenchmark(model.id);
       if (!b) return null;
@@ -621,6 +592,7 @@ export function serializeModel(model: AIModel) {
         ...(b.secondary ? { secondary: b.secondary } : {}),
       };
     })(),
+    publishedGguf: publishedQuant(model) ?? null,
     quants: model.quants,
   };
 }
@@ -634,7 +606,7 @@ export function serializeModelSummary(model: AIModel) {
     params: model.params,
     paramsBillions: model.paramsBillions,
     architecture: model.architecture,
-    releaseDate: model.releaseDate,
+    ...getModelEvidence(model),
     contextLength: model.contextLength,
     useCase: model.useCase,
     url: model.url,

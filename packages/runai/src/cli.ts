@@ -41,7 +41,8 @@ Discover:
   runai recommend [--top N] [--json]     Hardware-aware recommendations
   runai browse [query] [--limit N]       Search model catalog
     --task code|chat|reasoning|edge|multilingual|vision|rag
-    --sort best|size|speed   --max-size GiB   --fit   --quant Q4_K_M
+    --sort best|intelligence|newest|size|speed   --max-size GiB   --fit   --quant Q4_K_M
+    AA = Artificial Analysis Intelligence Index, grouped by edition. * = earlier edition.
   runai recommend --install 1,2|all|id [--dry-run]   Preview or install your selection
 
 Advanced:

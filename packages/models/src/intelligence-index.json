@@ -1,0 +1,327 @@
+{
+  "version": "v5.1.1",
+  "retrievedAt": "2026-12-26",
+  "sourceUrl": "https://artificialanalysis.ai/models/releases",
+  "models": {
+    "deepseek-v3.2": {
+      "slug": "deepseek-v3-2",
+      "version": "v4.0",
+      "score": 42,
+      "article": "gemma-4-everything-you-need-to-know"
+    },
+    "deepseek-v4-flash": {
+      "slug": "deepseek-v4-flash-0420",
+      "version": "v4.1",
+      "score": 40,
+      "article": "deepseek-v4-flash-0731-scores-50-on-the-artificial-analysis-intelligence-index-10-points-above-previous-deepseek-v4-flash"
+    },
+    "deepseek-v4-pro": {
+      "slug": "deepseek-v4-pro",
+      "version": "v5.0.2",
+      "score": 23.1
+    },
+    "deepseek-v4.1-flash": {
+      "slug": "deepseek-v4-1-flash-1017",
+      "version": "v5.1.1",
+      "score": 31.4
+    },
+    "deepseek-v4.1-flash-1214": {
+      "slug": "deepseek-v4-1-flash",
+      "version": "v5.1.1",
+      "score": 39.6
+    },
+    "diffusiongemma-26b-a4b-it": {
+      "slug": "diffusiongemma-26b-a4b",
+      "version": "v4.1.1",
+      "score": 13
+    },
+    "gemma4-12b-it": {
+      "slug": "gemma-4-12b",
+      "version": "v4.1.1",
+      "score": 22
+    },
+    "gemma4-26b-a4b-it": {
+      "slug": "gemma-4-26b-a4b",
+      "version": "v5.0.2",
+      "score": 4
+    },
+    "gemma4-31b-it": {
+      "slug": "gemma-4-31b",
+      "version": "v5.0.2",
+      "score": 4.4
+    },
+    "gemma4-e2b-it": {
+      "slug": "gemma-4-e2b",
+      "version": "v4.1.1",
+      "score": 10
+    },
+    "gemma4-e4b-it": {
+      "slug": "gemma-4-e4b",
+      "version": "v5.0.2",
+      "score": 4.8
+    },
+    "glm-5": {
+      "slug": "glm-5",
+      "version": "v4.0",
+      "score": 50,
+      "article": "glm-5-everything-you-need-to-know"
+    },
+    "glm-5.1": {
+      "slug": "glm-5-1",
+      "version": "v4.0",
+      "score": 51,
+      "article": "sub-32b-open-weights"
+    },
+    "glm-5.2": {
+      "slug": "glm-5-2",
+      "version": "v4.1.1",
+      "score": 53
+    },
+    "glm-5.3": {
+      "slug": "glm-5-3",
+      "version": "v5.0.2",
+      "score": 31.6
+    },
+    "glm-5.3-flash": {
+      "slug": "glm-5-3-flash",
+      "version": "v5.1.1",
+      "score": 25.9
+    },
+    "glm-5.4": {
+      "slug": "glm-5-4",
+      "version": "v5.1.1",
+      "score": 37.2
+    },
+    "gpt-oss-120b": {
+      "slug": "gpt-oss-120b",
+      "version": "v5.0.2",
+      "score": 3.8
+    },
+    "gpt-oss-20b": {
+      "slug": "gpt-oss-20b",
+      "version": "v4.1.1",
+      "score": 15
+    },
+    "hy3": {
+      "slug": "hy3",
+      "version": "v4.1.1",
+      "score": 42
+    },
+    "inkling-2-mini": {
+      "slug": "inkling-2-mini",
+      "version": "v5.1.1",
+      "score": 19
+    },
+    "kimi-k2.6": {
+      "slug": "kimi-k2-6",
+      "version": "v4.1",
+      "score": 43,
+      "article": "glm-5-2-is-the-new-leading-open-weights-model-on-the-artificial-analysis-intelligence-index"
+    },
+    "kimi-k3": {
+      "slug": "kimi-k3",
+      "version": "v4.3",
+      "score": 43.8,
+      "article": "artificial-analysis-intelligence-index-v4-3"
+    },
+    "kimi-k3.1-pro": {
+      "slug": "kimi-k3-1-pro",
+      "version": "v5.1.1",
+      "score": 43.2
+    },
+    "lfm2-24b": {
+      "slug": "lfm2-24b-a2b",
+      "version": "v4.1.1",
+      "score": 5
+    },
+    "lfm3-1.7b": {
+      "slug": "lfm3-1-7b",
+      "version": "v5.0.2",
+      "score": 6
+    },
+    "llama3.3-70b": {
+      "slug": "llama-3-3-instruct-70b",
+      "version": "v4.1.1",
+      "score": 9
+    },
+    "llama4-maverick-17b-128e": {
+      "slug": "llama-4-maverick",
+      "version": "v4.1.1",
+      "score": 14
+    },
+    "llama4-scout-17b": {
+      "slug": "llama-4-scout",
+      "version": "v4.1.1",
+      "score": 10
+    },
+    "longcat-2.0": {
+      "slug": "longcat-2-0",
+      "version": "v4.1.1",
+      "score": 34
+    },
+    "mimo-v2.6-flash": {
+      "slug": "mimo-v2-6-flash",
+      "version": "v5.0.2",
+      "score": 26.8
+    },
+    "minimax-m3": {
+      "slug": "minimax-m3",
+      "version": "v5.0.2",
+      "score": 19
+    },
+    "minimax-m3.1-flash": {
+      "slug": "minimax-m3-1-flash",
+      "version": "v5.0.2",
+      "score": 29.1
+    },
+    "ministral-3-14b": {
+      "slug": "ministral-3-14b",
+      "version": "v4.1.1",
+      "score": 11
+    },
+    "ministral-3-3b": {
+      "slug": "ministral-3-3b",
+      "version": "v4.1.1",
+      "score": 7
+    },
+    "mistral-5-flash-preview": {
+      "slug": "mistral-5-0-flash",
+      "version": "v5.1.1",
+      "score": 36.7
+    },
+    "mistral-5-nano-preview": {
+      "slug": "mistral-5-0-nano",
+      "version": "v5.1.1",
+      "score": 33.5
+    },
+    "mistral-large-4": {
+      "slug": "mistral-large-4",
+      "version": "v5.1.1",
+      "score": 24.4
+    },
+    "mistral-small-4-119b": {
+      "slug": "mistral-small-4",
+      "version": "v5.0.2",
+      "score": 4.3
+    },
+    "muse-glimmer-1.5-30b": {
+      "slug": "muse-glimmer-1-5",
+      "version": "v5.1.1",
+      "score": 31
+    },
+    "muse-glimmer-30b": {
+      "slug": "muse-glimmer",
+      "version": "v5.1.1",
+      "score": 6.1
+    },
+    "muse-spark-open": {
+      "slug": "muse-spark-open",
+      "version": "v5.0.2",
+      "score": 24.9
+    },
+    "nemotron-3.5-bolt-74b-a9b": {
+      "slug": "nemotron-3-5-bolt-74b-a9b",
+      "version": "v4.3.2",
+      "score": 21,
+      "article": "nemotron-3-5-super-and-bolt"
+    },
+    "nemotron-3.5-lightning-30b-a3b": {
+      "slug": "nemotron-3-5-lightning",
+      "version": "v5.0.2",
+      "score": 5.5
+    },
+    "nemotron-nano-30b": {
+      "slug": "nvidia-nemotron-3-nano-30b-a3b",
+      "version": "v4.1.1",
+      "score": 15
+    },
+    "nemotron-nano-9b": {
+      "slug": "nvidia-nemotron-nano-9b-v2",
+      "version": "v4.1.1",
+      "score": 9
+    },
+    "north-mini-code-1.0": {
+      "slug": "north-mini-code",
+      "version": "v5.1.1",
+      "score": 3.3
+    },
+    "phi-4-14b": {
+      "slug": "phi-4",
+      "version": "v4.1.1",
+      "score": 5
+    },
+    "qwen3.5-0.8b": {
+      "slug": "qwen3-5-0-8b",
+      "version": "v4.1.1",
+      "score": 5
+    },
+    "qwen3.5-122b-a10b": {
+      "slug": "qwen3-5-122b-a10b",
+      "version": "v4.1.1",
+      "score": 33
+    },
+    "qwen3.5-27b": {
+      "slug": "qwen3-5-27b",
+      "version": "v4.0",
+      "score": 42,
+      "article": "sub-32b-open-weights"
+    },
+    "qwen3.5-2b": {
+      "slug": "qwen3-5-2b",
+      "version": "v4.1.1",
+      "score": 7
+    },
+    "qwen3.5-35b-a3b": {
+      "slug": "qwen3-5-35b-a3b",
+      "version": "v4.0",
+      "score": 37,
+      "article": "sub-32b-open-weights"
+    },
+    "qwen3.5-397b-a17b": {
+      "slug": "qwen3-5-397b-a17b",
+      "version": "v4.1.1",
+      "score": 34
+    },
+    "qwen3.5-4b": {
+      "slug": "qwen3-5-4b",
+      "version": "v4.1.1",
+      "score": 20
+    },
+    "qwen3.5-9b": {
+      "slug": "qwen3-5-9b",
+      "version": "v4.1.1",
+      "score": 22
+    },
+    "qwen3.6-27b": {
+      "slug": "qwen3-6-27b",
+      "version": "v4.1.1",
+      "score": 38
+    },
+    "qwen3.6-35b-a3b": {
+      "slug": "qwen3-6-35b-a3b",
+      "version": "v4.1.1",
+      "score": 32
+    },
+    "qwen3.8-2.4t-a95b": {
+      "slug": "qwen3-8-2-4t-a95b",
+      "version": "v4.3",
+      "score": 40,
+      "article": "artificial-analysis-intelligence-index-v4-3"
+    },
+    "qwen3.8-27b": {
+      "slug": "qwen3-8-27b",
+      "version": "v5.0.2",
+      "score": 20.1
+    },
+    "qwen3.8-flash-next": {
+      "slug": "qwen3-8-flash-next",
+      "version": "v5.0.2",
+      "score": 28.5
+    },
+    "qwen4-35b-a3b": {
+      "slug": "qwen4-35b-a3b",
+      "version": "v5.1.1",
+      "score": 24
+    }
+  }
+}

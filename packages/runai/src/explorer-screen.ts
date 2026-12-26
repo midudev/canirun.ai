@@ -1,6 +1,8 @@
 import { nativeMemoryBudgetGB } from "@canirun/compatibility";
 import { RUNAI_CONTEXT_SIZE, RUNAI_DEFAULT_PORT, RUNAI_VERSION } from "./config";
 import { actionsFor, speed, type ExplorerRow, type ExplorerState } from "./explorer";
+import { evidenceLabel, indexLabel } from "./output";
+import { unavailableModel } from "./recommend";
 import { ANSI, displayWidth, gradientBrand, padAnsi, paint, plainText, strong, truncateAnsi } from "./terminal";
 import type { CliHardwareInfo, RecommendedModel } from "./types";
 
@@ -59,9 +61,11 @@ function tableLine(width: number, row?: ExplorerRow, active = false, loaded = fa
   const value = row && speed(row);
   const fit = match ? { "can-run": "Fits", "can-run-slow": "Slow", tight: "Tight", "cannot-run": "Large", unknown: "?" }[match.status] : "Local";
   const fields: [string, string, number, number][] = [
-    ["Context", row?.context ? contextLabel(row.context) : "—", 8, variants ? Infinity : 103],
-    ["Quant", match?.quant ?? "GGUF", 9, variants ? Infinity : 69],
-    ["Disk GiB", row ? size(row.diskGB) : "", 9, 59],
+    ["AA", match ? indexLabel(match, true) : "—", 6, variants ? Infinity : 46],
+    ["Released", match?.releaseDate ?? "—", 9, variants ? Infinity : 57],
+    ["Context", row?.context ? contextLabel(row.context) : "—", 8, variants ? Infinity : 114],
+    ["Quant", match?.quant ?? "GGUF", 9, variants ? Infinity : 82],
+    ["Disk GiB", row ? size(row.diskGB) : "", 9, variants ? 59 : 69],
     ["Mem GB", match ? size(match.memoryNeededGB) : "—", 8, 43],
     ["tok/s", value == null ? "—" : (row?.measuredSpeed ? "✓" : "~") + Math.round(value), 7, 34],
     ["Fit", fit, 6, 26],
@@ -76,7 +80,7 @@ function tableLine(width: number, row?: ExplorerRow, active = false, loaded = fa
   }).join(" ");
   const marker = row?.file ? loaded ? "●" : "✓" : " ";
   const prefix = row?.file ? " " + (active ? marker : accent(marker)) + " " : active ? " › " : "   ";
-  const provider = !variants && width >= 85 ? padAnsi(row ? clean(row.provider) : "Publisher", 15) : "";
+  const provider = !variants && width >= 101 ? padAnsi(row ? clean(row.provider) : "Publisher", 15) : "";
   const name = padAnsi(row ? clean(row.name) : variants ? "Quantization" : "Model", width - displayWidth(metrics) - displayWidth(provider) - 4);
   const line = prefix + name + " " + (active || !row ? provider : muted(provider)) + metrics;
   return active ? selected(line) : row ? line : muted(line);
@@ -90,7 +94,7 @@ function details(row: ExplorerRow, screen: ExplorerScreen, width: number): strin
   const context = screen.runtimeContext ?? RUNAI_CONTEXT_SIZE;
   const max = row.context && `${contextLabel(row.context)} max`;
   const contextInfo = width >= 76 && max ? `${contextLabel(context)} context (${max})` : max && `${max} context`;
-  const title = [accent(clean(row.id)), (row.file || width < 85) && clean(status), row.tasks.join(", "), contextInfo].filter(Boolean).join(" · ");
+  const title = [accent(clean(row.id)), (row.file || width < 101) && clean(status), contextInfo, row.tasks.join(", ")].filter(Boolean).join(" · ");
   const lines = [sides(title, muted(`${state.index + 1}/${rows.length}`), width)];
   if (total && memory) {
     const bars = width >= 56 ? 12 : 6;
@@ -114,8 +118,14 @@ function comparison(row: ExplorerRow, pinned: ExplorerRow) {
   };
   const currentSpeed = speed(row);
   const baseSpeed = speed(pinned);
+  const current = row.match;
+  const base = pinned.match;
+  const indexDelta = current?.intelligenceIndex != null && base?.intelligenceIndex != null
+    && current.intelligenceIndexVersion && current.intelligenceIndexVersion === base.intelligenceIndexVersion
+    && delta(current.intelligenceIndex, base.intelligenceIndex, "AA");
   return [
     `vs ${name}`,
+    indexDelta,
     currentSpeed && baseSpeed && delta(currentSpeed, baseSpeed, "tok/s"),
     row.match && pinned.match && delta(row.match.memoryNeededGB, pinned.match.memoryNeededGB, "GB memory", true),
     delta(row.diskGB, pinned.diskGB, "GiB disk", true),
@@ -138,12 +148,15 @@ export function explorerPageSize(height: number): number {
 const help = [
   ["Type", "Find models by name, publisher, task or quant. Try qwen code"],
   ["↑ ↓", "Move through models · PgUp / PgDn jump one page"],
-  ["← →", "Sort by best fit, speed or smallest download"],
+  ["← →", "Sort by best fit, speed, intelligence, newest or size"],
+  ["Best", "Balances fit, current AA score, release date and speed"],
+  ["AA", "Artificial Analysis Intelligence Index for the full model"],
+  ["* / —", "Earlier edition / unscored. Only compare the same edition"],
   ["Tab", "Switch between the catalog and installed models"],
   ["Ctrl+F", "Cycle runnable, comfortable fits and all sizes"],
   ["Enter", "Chat locally or review a download"],
   ["Ctrl+K", "Model actions, including details and removal"],
-  ["Ctrl+P", "Pin a model to compare speed, memory and disk"],
+  ["Ctrl+P", "Compare AA, speed, memory and disk with a pinned model"],
   ["Ctrl+A", "Local API and a curl example"],
   ["Ctrl+L", "Load or unload the selected model"],
   ["Ctrl+B", "Benchmark an installed model"],
@@ -164,7 +177,7 @@ export function renderExplorer(screen: ExplorerScreen, cols: number, height: num
   if (height >= 18) lines.push("");
   if (screen.mode === "variants" && row && screen.variants?.length) {
     lines.push(strong(clean(row.name)) + muted(` · ${row.provider}`));
-    if (height >= 14) lines.push(clean(row.description), "");
+    if (height >= 14) lines.push(clean(row.description), muted(evidenceLabel(row.match!)), "");
     lines.push(tableLine(width, undefined, false, false, true), rule);
     const space = Math.max(1, height - lines.length - 2);
     const start = Math.max(0, screen.actionIndex - space + 1);
@@ -204,8 +217,15 @@ export function renderExplorer(screen: ExplorerScreen, cols: number, height: num
       lines.push(tableLine(width, item, offset + i === screen.state.index, !!item.file && item.file.path === screen.loadedPath));
     }
     if (!rows.length) {
-      lines.push(screen.state.installed && !screen.installedCount ? "No installed models. Tab to browse downloads." :
-        "No matches. Esc clears the search · Ctrl+F shows more sizes.");
+      const missing = !screen.state.installed && unavailableModel(screen.state.query, screen.hardware);
+      if (missing && height >= 12) {
+        lines.push(strong(missing.name) + " · " + evidenceLabel(missing),
+          `${missing.quant} · ${missing.diskNeededGB} GiB disk · ~${missing.memoryNeededGB} GB memory`,
+          paint(missing.reason, ANSI.yellow));
+      } else {
+        lines.push(screen.state.installed && !screen.installedCount ? "No installed models. Tab to browse downloads." :
+          "No matches. Esc clears the search · Ctrl+F shows more sizes.");
+      }
     }
     const detailCount = height >= 12 ? 2 : 0;
     const extra = height >= 21;
@@ -213,11 +233,16 @@ export function renderExplorer(screen: ExplorerScreen, cols: number, height: num
     lines.push(rule);
     if (detailCount) {
       const info = row ? details(row, screen, width) : ["", ""];
+      const evidence = row?.match
+        ? [evidenceLabel(row.match), width < 82 && row.match.quant].filter(Boolean).join(" · ") : "";
+      if (!extra && row?.match) {
+        info[0] = width < 58 ? evidence : sides(accent(clean(row.id)), evidence, width);
+      }
       if (screen.notice) info[1] = paint(clean(screen.notice), ANSI.yellow);
       else if (row && screen.pinned && !extra) info[1] = comparison(row, screen.pinned);
       else if (screen.update) info[1] = sides(info[1]!, accent(`v${screen.update} available`), width);
       lines.push(...info);
-      if (extra) lines.push(row && screen.pinned ? comparison(row, screen.pinned) : "");
+      if (extra) lines.push(row && screen.pinned ? comparison(row, screen.pinned) : muted(evidence));
     }
     const footer: [string, string][] = [];
     if (row) footer.push(["Enter", row.file ? "Chat" : "Download"]);

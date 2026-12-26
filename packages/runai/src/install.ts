@@ -1,5 +1,6 @@
 import { pullModel } from "./pull";
 import { getRunaiSource, models } from "@canirun/models";
+import { runtimeRestriction } from "./model-support";
 import { log } from "@clack/prompts";
 import { publishedFiles } from "./published-gguf";
 import type { RecommendedModel } from "./types";
@@ -173,6 +174,8 @@ export async function resolveCatalogDownload(model: DownloadableModel) {
   // Explicit Hub URLs never inherit a registry pin from a matching filename.
   const entry = models.find(item => item.id === model.id
     && item.ollamaId === model.ollamaId && item.url === model.sourceUrl);
+  const reason = entry && runtimeRestriction(entry.id);
+  if (reason) throw new Error(`${model.name} · ${reason}`);
   const source = entry ? getRunaiSource(entry) : null;
   if (!source || !entry) return resolveHfGGUFDownload(model);
   const files = publishedFiles(entry, source);

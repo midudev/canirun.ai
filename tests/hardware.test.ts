@@ -537,6 +537,13 @@ describe("isAppleSiliconCheck", () => {
 });
 
 describe("matchApple", () => {
+  it("uses the M4 Max memory bus that goes with each configuration", () => {
+    expect(matchApple("Apple M4 Max")).toEqual({ ram: 36, bw: 410, cpuCores: 14, gpuCores: 32 });
+    expect(matchApple("Apple M4 Max", { ram: 36 })?.bw).toBe(410);
+    expect(matchApple("Apple M4 Max", { ram: 64 })?.bw).toBe(546);
+    expect(matchApple("Apple M4 Max", { cpuCores: 16 })?.gpuCores).toBe(40);
+  });
+
   it("matches M3 Max with correct base RAM", () => {
     const result = matchApple("Apple M3 Max");
     expect(result).not.toBeNull();

@@ -1,3 +1,5 @@
+import type { ModelEvidence } from "@canirun/models";
+
 export type RunStatus = "can-run" | "tight" | "can-run-slow" | "cannot-run" | "unknown";
 
 export interface CliHardwareInfo {
@@ -28,7 +30,7 @@ export interface CliHardwareInfo {
   computeBackend?: "metal" | "cuda" | "rocm" | "vulkan" | "cpu" | "unknown";
 }
 
-export interface RecommendedModel {
+export interface RecommendedModel extends ModelEvidence {
   id: string;
   name: string;
   provider: string;
