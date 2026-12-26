@@ -40,7 +40,7 @@
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.0.3",
     "@webgpu/types": "0.1.74",
-    "cf": "1.2.0",
+    "cf": "1.4.0",
     "tsx": "4.23.15",
     "typescript": "7.0.2",
     "@types/bun": "1.5.0"
