@@ -123,6 +123,26 @@ runai ask -m qwen3-0.6b "What is a trie?"
 git diff | runai ask -m qwen3-0.6b "Review these changes"`}</code></pre>
       </section>
 
+      <section class="mt-10" aria-labelledby="api-runai">
+        <h2 id="api-runai" class="font-pixel text-base text-primary">Connect a local API client</h2>
+        <p class="mt-3 text-secondary">
+          The API listens on <code>127.0.0.1</code> and requires a bearer key.
+          If you upgraded from an older version, run <code>runai stop</code> first.
+          With the model above installed, list the models your client can use.
+        </p>
+        <pre class="mt-4 rounded-lg border border-edge bg-surface-card p-4 whitespace-pre-wrap wrap-anywhere"><code class="font-mono text-sm text-primary">{String.raw`runai serve --detach \
+  --model qwen3-0.6b
+
+runai api-key --header |
+  curl --noproxy '*' -H @- \
+  http://127.0.0.1:11435/v1/models`}</code></pre>
+        <p class="mt-3 text-sm leading-relaxed text-muted">
+          Press <kbd class="font-mono text-accent">Ctrl+A</kbd> on an installed model for a chat example.
+          Only share the key with trusted local clients.{' '}
+          <a class="text-accent underline underline-offset-4" href="https://github.com/midudev/canirun.ai/tree/main/packages/runai#local-api-security">Manage your API key</a>
+        </p>
+      </section>
+
       <section class="mt-10" aria-labelledby="uninstall-runai">
         <h2 id="uninstall-runai" class="font-pixel text-base text-primary">Uninstall</h2>
         <p class="mt-3 text-secondary">

@@ -148,6 +148,20 @@ pnpm() {
 }
 `;
 
+      // The pinned runtime must be verified before extraction, including on an upgrade.
+      const corruptRuntime = await runProcess("bash", [], {
+        input: tools + `
+bun() { if [ "$1" = -p ]; then echo "$PREBUILT_VERSION"; else echo 1.4.5; fi; }
+uname() { if [ "$1" = -s ]; then echo Darwin; else echo arm64; fi; }
+tar() { echo "unexpected extraction" >&2; exit 1; }
+` + readFileSync(PACKAGE_INSTALL_SCRIPT, "utf8"),
+        env: { HOME: home, PATH: "/usr/bin:/bin" },
+      });
+      expect(corruptRuntime.status).toBe(1);
+      expect(corruptRuntime.stderr).toContain("SHA-256 mismatch for runai-npm.tgz");
+      expect(corruptRuntime.stderr).not.toContain("unexpected extraction");
+      expect(existsSync(join(pnpmBinDir, "runai"))).toBe(false);
+
       // Simulate `runai doctor` attaching a reader to stdin when piped into bash.
       writeFileSync(
         join(checkoutBin, "runai"),

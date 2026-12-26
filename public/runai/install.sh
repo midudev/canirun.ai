@@ -5,6 +5,7 @@ umask 077
 # Bootstrap only verified release assets. Update the SHA-256 pins with the versions.
 BUN_VERSION=1.4.5
 PNPM_VERSION=12.29.0
+PREBUILT_VERSION=0.3.1
 REPO=https://github.com/midudev/canirun.ai.git
 case "$(uname -s)" in
   Darwin) os=darwin; export PNPM_HOME="${PNPM_HOME:-$HOME/Library/pnpm}" ;;
@@ -17,7 +18,9 @@ case "$(uname -m)" in
   *) echo "Unsupported CPU architecture." >&2; exit 1 ;;
 esac
 libc=""
-if [ "$os" = linux ] && ldd --version 2>&1 | grep -qi musl; then libc=-musl; fi
+if [ "$os" = linux ] && { [[ "$(ldd --version 2>&1 || true)" == *musl* ]] || compgen -G "/lib/ld-musl-*.so.1" >/dev/null; }; then
+  libc=-musl
+fi
 
 download() {
   if command -v curl >/dev/null 2>&1; then
@@ -30,6 +33,7 @@ download() {
 verified_asset() {
   local asset="$1" url="$2" hash actual
   case "$asset" in
+    runai-npm.tgz) hash=67feedb83caa545bef3280f944625b265288276d82ca8fd465549dce51621e7d ;;
     bun-darwin-aarch64.zip) hash=b5d6bc2e13caf14e57c89661e89efd073ff16165b41bfe43882616410609cd10 ;;
     bun-darwin-x64-baseline.zip) hash=fb0121739a7e80e7511b6bfe4d2116422b48ba18a013acadef0c425348e95891 ;;
     bun-linux-aarch64-musl.zip) hash=d655765d3a0c0fdf707e27c7aa1a4f2c84f1bbc1f759db7e6e3d3c5be414396c ;;
@@ -117,7 +121,36 @@ git -C "$src" checkout --quiet --detach "$revision" </dev/null
   fi
   pnpm install --frozen-lockfile --ignore-scripts --filter @canirun/runai... </dev/null
   pnpm --filter @canirun/compatibility --filter @canirun/models build </dev/null
-  pnpm --filter @canirun/runai build </dev/null
+  # Install only the native modules from the exact attested release. The CLI
+  # and catalog still come from the verified Git revision above.
+  version=$(bun -p 'require("./packages/runai/package.json").version' </dev/null)
+  build_script=build
+  if [ "$version" = "$PREBUILT_VERSION" ] && [ -z "$libc" ] && [ -z "${RUNAI_NATIVE_BACKEND:-}" ] &&
+     [ -z "${RUNAI_LLAMA_ARCHIVE:-}" ] && ! { command -v nvcc && command -v nvidia-smi; } >/dev/null; then
+    verified_asset runai-npm.tgz "https://github.com/midudev/canirun.ai/releases/download/runai-v$PREBUILT_VERSION"
+    backend=cpu
+    case "$os-$arch" in
+      darwin-arm64) targets=(mac-arm64-metal); backend=metal ;;
+      darwin-x64) targets=(mac-x64) ;;
+      linux-x64) targets=(linux-x64 linux-x64-vulkan) ;;
+      linux-arm64) targets=(linux-arm64) ;;
+    esac
+    builds=packages/runai/node_modules/node-llama-cpp/llama/localBuilds
+    mkdir -p "$builds"
+    entries=()
+    for target in "${targets[@]}"; do
+      for file in buildDone.status Release/llama-addon.node Release/_nlcBuildMetadata.json Release/LICENSE-llama.cpp; do
+        entries+=("package/dist/runtime/llama/localBuilds/$target/$file")
+      done
+    done
+    tar -xzf "$tmp/runai-npm.tgz" -C "$builds" --strip-components=5 "${entries[@]}"
+    if RUNAI_NATIVE_BACKEND="$backend" bun packages/runai/scripts/verify-native.ts </dev/null; then
+      build_script=build:cli
+    else
+      echo "This system needs a local build of the pinned runtime." >&2
+    fi
+  fi
+  pnpm --filter @canirun/runai "$build_script" </dev/null
 )
 ln -sfn "$src/packages/runai/bin/runai" "$bin_dir/runai"
 "$bin_dir/runai" doctor </dev/null || echo "Run 'runai doctor' to review the installation."
