@@ -58,10 +58,19 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.5.0
-      - if: matrix.backend == 'vulkan'
+      - name: Provide a headless Vulkan device with Mesa Lavapipe
+        if: matrix.backend == 'vulkan'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libvulkan-dev glslc
+          sudo apt-get install -y --no-install-recommends libvulkan-dev glslc mesa-vulkan-drivers vulkan-tools
+          drivers=(/usr/share/vulkan/icd.d/lvp_icd*.json)
+          test -f "${drivers[0]}"
+          export VK_DRIVER_FILES="${drivers[0]}"
+          export XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg"
+          mkdir -m 700 "$XDG_RUNTIME_DIR"
+          vulkaninfo --summary
+          # ggml otherwise ignores Vulkan devices backed by a CPU.
+          printf 'VK_DRIVER_FILES=%s\nXDG_RUNTIME_DIR=%s\nGGML_VK_VISIBLE_DEVICES=0\n' "$VK_DRIVER_FILES" "$XDG_RUNTIME_DIR" >> "$GITHUB_ENV"
       - run: pnpm install --filter @canirun/runai... --frozen-lockfile --ignore-scripts
       - name: Build and verify the pinned binding
         working-directory: packages/runai

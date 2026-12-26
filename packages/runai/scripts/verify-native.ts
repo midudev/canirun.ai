@@ -11,11 +11,10 @@ if (gpu !== false && gpu !== "metal" && gpu !== "vulkan" && gpu !== "cuda") {
 }
 const llama = await getLlama({
   gpu, logLevel: LlamaLogLevel.error, build: "never", skipDownload: true, usePrebuiltBinaries: false,
-  // The hosted Linux runner has the Vulkan loader but no physical GPU.
-  dryRun: gpu === "vulkan",
 });
 try {
   assert.deepEqual(llama.llamaCppRelease, { repo: native.repository, release: native.release });
+  assert.equal(llama.gpu, gpu);
   console.log(`Loaded ${native.repository} ${native.release} (${process.platform}/${process.arch}, ${backend}).`);
 } finally {
   await llama.dispose();
