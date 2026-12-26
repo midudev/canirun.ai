@@ -1,10 +1,14 @@
 // @ts-check
+import { contentDates, modelDates } from './scripts/content-dates.mjs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { defineConfig, fontProviders } from 'astro/config';
 import tailwindcss from '@tailwindcss/vite';
 import sitemap from '@astrojs/sitemap';
 import cloudflare from '@astrojs/cloudflare';
 import { astroRedirects, staticRulesFirst } from './src/lib/seo-pages.ts';
+
+const dates = contentDates('packages/models/src/index.ts', 'src/pages', 'src/lib/hardware.ts', 'src/lib/locales.ts');
+const perModel = modelDates();
 
 /** Google Fonts latin — enough for the English UI without latin-ext/CJK. */
 const LATIN_UNICODE_RANGE = [
@@ -110,7 +114,17 @@ export default defineConfig({
           item.url.length > 'https://canirun.ai/'.length && item.url.endsWith('/')
             ? item.url.slice(0, -1)
             : item.url;
-        // Omit lastmod until we have reliable per-page content timestamps.
+        const path = new URL(normalizedUrl).pathname;
+        const english = path.replace(/^\/(ko|ja|zh|tr)(?=\/|$)/, '') || '/';
+        const source = english === '/' ? 'index' : english.slice(1).replace(/^(model|device)\/.+$/, '$1/[id]').replace(/^models\/.+$/, 'models/[category]');
+        const lastmod = [
+          dates.get(path === english ? `src/pages/${source}.astro` : 'src/pages/[lang]/[...path].astro'),
+          english.startsWith('/model/') && perModel.get(english.slice(7)),
+          path !== english && dates.get('src/lib/locales.ts'),
+          /^\/(models|devices?|company|vram|releases)(\/|$)|^\/$/.test(english) && dates.get('packages/models/src/index.ts'),
+          english.startsWith('/device') && dates.get('src/lib/hardware.ts'),
+        ].filter(Boolean).sort().at(-1);
+        if (typeof lastmod === 'string') item.lastmod = lastmod;
         if (normalizedUrl === 'https://canirun.ai/') {
           return { ...item, url: normalizedUrl, priority: 1.0, changefreq: 'daily' };
         }

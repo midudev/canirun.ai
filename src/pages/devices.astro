@@ -1,4 +1,5 @@
 ---
+import MemoryPicks from "@/components/MemoryPicks.astro"
 import Layout from "@/layouts/Layout.astro"
 import NavHeader from "@/components/NavHeader.astro"
 import Footer from "@/components/Footer.astro"
@@ -19,7 +20,7 @@ const devices = getDeviceListings()
 const families = getDeviceFamilies(devices)
 const deviceCount = devices.length
 const pageUrl = "https://canirun.ai/devices"
-const title = "Best local AI models by GPU | CanIRun.ai"
+const title = "Best local AI models for every GPU and Mac (VRAM list)"
 const description =
   "Find the best open LLMs for your GPU, Apple Silicon, phone or Raspberry Pi. Browse RTX, Radeon, Intel Arc and M-series local AI compatibility."
 
@@ -128,7 +129,8 @@ const faqs = [
         see which open AI models it can run locally — including recommended
         sizes for chat, coding, image and video.
       </p>
-    </header>
+<MemoryPicks />
+          </header>
 
     <div class="mb-8 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
       <div class="relative max-w-md flex-1">

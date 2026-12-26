@@ -1,0 +1,25 @@
+---
+import { getDeviceListings } from "@/lib/devices"
+import { getDevicePreview } from "@/lib/device-preview"
+const category = Astro.props.coding ? "code" : "text"
+const cards = getDeviceListings().filter(d => d.memoryKind === "vram").sort((a,b) => b.bandwidth - a.bandwidth)
+const rows = [8,12,16,24].flatMap(gb => {
+  const card = cards.find(d => d.memoryGB === gb)
+  if (!card) return []
+  const pick = getDevicePreview(card).picks[category].find(m => m.status === "can-run")
+  return pick ? [{gb, card, pick}] : []
+})
+---
+<section class="my-4 max-w-2xl text-sm text-secondary">
+  <p>Start with a model that fits entirely in VRAM. These {category === "code" ? "coding" : "LLM"} picks leave room for context on the example cards.</p>
+  <div class="overflow-x-auto">
+    <table class="mt-2 w-full text-left">
+      <thead><tr><th>VRAM</th><th>Example GPU</th><th>Top pick</th><th>Estimate</th></tr></thead>
+      <tbody>{rows.map(({gb, card, pick}) => <tr class="border-t border-white/10">
+        <td class="py-1">{gb} GB</td><td><a href={`/device/${card.slug}`}>{card.name}</a></td>
+        <td><a class="text-accent" href={`/model/${pick.id}`}>{pick.name}</a></td>
+        <td>{pick.vramGB} GB · {pick.quant}</td>
+      </tr>)}</tbody>
+    </table>
+  </div>
+</section>

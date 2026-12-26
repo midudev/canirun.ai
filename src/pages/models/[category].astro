@@ -1,4 +1,5 @@
 ---
+import MemoryPicks from "@/components/MemoryPicks.astro"
 import Layout from "@/layouts/Layout.astro"
 import NavHeader from "@/components/NavHeader.astro"
 import ModelListContent from "@/components/ModelListContent.astro"
@@ -113,6 +114,7 @@ const pageUrl = `https://canirun.ai/models/${page.slug}`
       <p class="page-hero-lede max-w-2xl">
         {page.intro}
       </p>
+      {page.slug === "coding" && <MemoryPicks coding />}
       <nav aria-label="Other model categories" class="page-hero-links">
         {
           MODEL_CATEGORY_PAGES.filter((item) => item.slug !== page.slug).map(

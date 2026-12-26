@@ -1,4 +1,5 @@
 ---
+import { languages, languageCodes } from "@/lib/locales"
 import { Font } from "astro:assets";
 import { ClientRouter } from "astro:transitions";
 import "@/styles/global.css";
@@ -26,6 +27,10 @@ const normalizedPathname =
   rawPathname.length > 1 && rawPathname.endsWith("/")
     ? rawPathname.slice(0, -1)
     : rawPathname;
+const language = languageCodes.find(code => normalizedPathname.split("/")[1] === code)
+const english = language ? normalizedPathname.slice(language.length + 1) || "/" : normalizedPathname
+const localized = /^\/(models|model\/[^/]+)?$/.test(english) && !noindex
+const alternate = (code: string) => "/" + code + (english === "/" ? "" : english)
 const canonicalURL = new URL(normalizedPathname, Astro.site);
 const ogImageURL = new URL(image, Astro.site);
 const ogImageAlt = imageAlt ?? title;
@@ -35,7 +40,7 @@ const robotsContent = noindex
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={language ?? "en"}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -45,6 +50,10 @@ const robotsContent = noindex
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="sitemap" href="/sitemap-index.xml" />
+    {localized && <>
+      {["en", "x-default"].map(code => <link rel="alternate" hreflang={code} href={new URL(english, Astro.site)} />)}
+      {languageCodes.map(code => <link rel="alternate" hreflang={code} href={new URL(alternate(code), Astro.site)} />)}
+    </>}
     <link rel="canonical" href={canonicalURL.href} />
     <!-- Carbon Ads (components/CarbonAd.astro): script host, then the ad API it fetches -->
     <link rel="preconnect" href="https://cdn.carbonads.com" />
@@ -84,7 +93,7 @@ const robotsContent = noindex
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:site_name" content="CanIRun.ai" />
-    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale" content={language ? languages[language].locale : "en_US"} />
 
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:url" content={canonicalURL.href} />
@@ -102,6 +111,10 @@ const robotsContent = noindex
     <a href="#content" class="skip-link">Skip to content</a>
     <div id="content">
       <slot />
+      {localized && <nav aria-label="Languages" class="flex flex-wrap justify-center gap-4 p-5 text-sm text-secondary">
+        <a href={english} lang="en">English</a>
+        {languageCodes.map(code => <a lang={code} href={alternate(code)}>{languages[code].name}</a>)}
+      </nav>}
     </div>
     <script>
       let tooltipsInitialized = false;

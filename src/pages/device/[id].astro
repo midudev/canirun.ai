@@ -1,4 +1,5 @@
 ---
+import { recommendationModels } from "@/data/recommendations";
 import Layout from "@/layouts/Layout.astro";
 import NavHeader from "@/components/NavHeader.astro";
 import ModelListContent from "@/components/ModelListContent.astro";
@@ -40,18 +41,31 @@ const relatedDevices = devices
   .sort((a, b) => distance(a) - distance(b)
     || Math.abs(a.bandwidth - device.bandwidth) - Math.abs(b.bandwidth - device.bandwidth))
   .slice(0, 6);
+const neighbors = devices.filter(d => d.category === device.category && d.vendor === device.vendor && d.memoryKind === device.memoryKind)
+  .sort((a,b) => a.bandwidth - b.bandwidth);
+const position = neighbors.indexOf(device);
+const adjacent = [neighbors[position - 1], neighbors[position + 1]].filter(Boolean);
+const overBudget = recommendationModels.filter(m => m.uses.includes("chat") && m.vramGB > preview.hardware.ramGB)
+  .sort((a,b) => a.vramGB - b.vramGB)[0];
 const compareParams = new URLSearchParams({ a: device.key });
 const alternative = relatedDevices.find((item) => item.memoryGB);
 if (alternative) compareParams.set("b", alternative.key);
 const deviceFaqs = getDeviceFaqs(preview);
 const recommended = [...new Set(Object.values(preview.picks).flat())];
-const description = preview.picks.text.length
-  ? `Check ${preview.picks.text[0].name} and other local AI models on ${configuration}. Compare memory use, speed estimates and grades.`
+const firstPick = preview.picks.text[0];
+const lead = firstPick
+  ? `Check ${firstPick.name} and other local AI models on ${configuration}.`
   : `Check local AI model requirements and memory limits for ${configuration}.`;
+const description = [
+  firstPick && `${lead} Compare the ${firstPick.quant} estimate of ${firstPick.vramGB} GB with other quantizations and speed estimates.`,
+  `${lead} Compare memory use, generation speed and compatibility with other devices.`,
+  `${lead} Compare memory use, estimated speed and compatibility grades.`,
+  `${lead} Compare memory use, speed estimates and grades.`,
+].find((text) => text && text.length <= 155) || lead;
 ---
 
 <Layout
-  title={`Best local AI models for ${deviceName} | CanIRun.ai`}
+  title={deviceName.length > 22 ? `Local AI for ${deviceName}` : `Best local AI models for ${deviceName} | CanIRun.ai`}
   description={description}
 >
   <Fragment slot="head">
@@ -123,6 +137,10 @@ const description = preview.picks.text.length
       <p class="page-hero-lede">
         Open LLMs, coding, image and video models graded for {configuration}.
       </p>
+      <div class="mt-3 max-w-3xl space-y-2 text-sm text-secondary">
+        {overBudget && <p><a class="text-accent" href={`/model/${overBudget.id}`}>{overBudget.name}</a> needs {overBudget.vramGB} GB at {overBudget.quant}, above the {preview.hardware.ramGB} GB budget in this configuration. Try a smaller quantization or CPU offload.</p>}
+        {adjacent.length > 0 && <p>Nearby {device.vendor} devices by bandwidth ({deviceName} · {device.bandwidth} GB/s): {adjacent.map(d => <a class="mr-3 underline" href={`/device/${d.slug}`}>{d.name} · {formatMemory(d)} · {d.bandwidth} GB/s</a>)}</p>}
+      </div>
       <nav aria-label="Related guides" class="page-hero-links">
         {matchingVramPage && (
           <a href={`/vram/${matchingVramPage.slug}`} class="nav-pill">

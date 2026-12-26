@@ -1,4 +1,6 @@
 ---
+// Unknown asset paths reach the Worker so middleware can recover malformed backlinks.
+export const prerender = false;
 import Layout from "@/layouts/Layout.astro";
 import NavHeader from "@/components/NavHeader.astro";
 import Footer from "@/components/Footer.astro";

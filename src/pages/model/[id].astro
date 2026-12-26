@@ -113,9 +113,9 @@ const relatedModels = models
   .map((item) => item.candidate)
 
 const pageTitle =
-  `Can I run ${model.name} locally? VRAM & specs | CanIRun.ai`.length <= 64
+  `Can I run ${model.name} locally? VRAM & specs | CanIRun.ai`.length <= 60
     ? `Can I run ${model.name} locally? VRAM & specs | CanIRun.ai`
-    : `Can I run ${model.name} locally? | CanIRun.ai`
+    : `Can I run ${model.name} locally? VRAM`
 
 const modelFaqs = [
   {
@@ -133,7 +133,7 @@ const modelFaqs = [
 
 <Layout
   title={pageTitle}
-  description={`${model.name} by ${model.provider}: ${model.minRamGB} GB min, ${model.recommendedRamGB} GB recommended. Check if your GPU or Mac can run it locally.`}
+  description={`${model.name} needs about ${defaultQuant.vramGB} GB of VRAM at ${defaultQuant.name}. Compare quantizations, context memory and estimated speed on your GPU or Mac.`}
   image={`/og/${model.id}.jpg`}
   imageAlt={`${model.name} by ${model.provider} — local AI VRAM and hardware requirements on CanIRun.ai`}
 >
@@ -337,6 +337,7 @@ const modelFaqs = [
             } · {model.architecture === "moe" ? "Mixture of Experts" : "Dense"}
           </p>
           <p class="mt-3 text-base leading-relaxed text-secondary">
+            {model.name} needs about {defaultQuant.vramGB} GB of VRAM at {defaultQuant.name}. Longer contexts use more memory.
             {model.description.replace(/([^.!?])$/, "$1.")} Check if your GPU or Mac can run {model.name} locally
             — {model.minRamGB} GB min, {model.recommendedRamGB} GB recommended.
           </p>

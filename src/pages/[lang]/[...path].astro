@@ -1,0 +1,53 @@
+---
+import Layout from "@/layouts/Layout.astro"
+import { languages, languageCodes, type Language } from "@/lib/locales"
+import { models, publishedQuant } from "@/data/models"
+
+export function getStaticPaths() {
+  return languageCodes.flatMap(lang => [undefined, "models", ...models.map(m => "model/" + m.id)]
+    .map(path => ({params: {lang, path}})))
+}
+const lang = Astro.params.lang as Language
+const t = languages[lang]
+const path = Astro.params.path
+const current = models.find(m => path === "model/" + m.id)
+const list = current ? [current] : path ? models : models.filter(m => m.id === "qwen3.8-27b" || m.featured).slice(0, 12)
+const rows = list.flatMap(m => {
+  const quant = publishedQuant(m) ?? m.quants.find(q => q.name === "Q4_K_M") ?? m.quants[0]
+  return (current ? m.quants : [quant]).map(q => ({m, q}))
+}).sort((a,b) => a.q.vramGB - b.q.vramGB)
+const title = current ? `${current.name} · ${t.needs}` : path ? t.list : t.home
+const reference = rows.find(row => row.q.name === "Q4_K_M") ?? rows[0]
+const description = current ? `${current.name} · ${t.approx} ${reference.q.vramGB} GB (${reference.q.name}). ${t.guide}` : `${title} · ${t.lead}`
+---
+<Layout title={title} description={description}>
+  <main class="mx-auto max-w-4xl break-words space-y-6 px-5 py-10 text-secondary">
+    <nav class="flex flex-wrap gap-4 text-accent"><a href={`/${lang}`}>CanIRun.ai</a><a href={`/${lang}/models`}>{t.all}</a></nav>
+    <h1 class="page-hero-title">{title}</h1>
+    {current && <p>{t.approx} {reference.q.vramGB} GB ({reference.q.name}) · {current.provider} · {current.params} · {current.contextLength > 0 && <>{t.context} {current.contextLength.toLocaleString(lang)}</>}</p>}
+    <p>{t.lead} {t.guide}</p>
+    <label class="block">{t.memory} (GB) <input id="capacity" type="number" min="0" step="any" class="ml-2 w-24 rounded border p-2" /></label>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm [&_th]:pb-2 [&_th]:pr-3" data-ok={t.fits} data-over={t.exceeds}>
+        <thead><tr>{!current && <th>{t.model}</th>}<th>{t.quant}</th><th>{t.approx}</th><th>{t.memory}</th></tr></thead>
+        <tbody>{rows.map(({m,q}) => <tr class="border-t border-white/10">
+          {!current && <td class="py-2 pr-3"><a class="text-accent" href={`/${lang}/model/${m.id}`}>{m.name}</a></td>}
+          <td class="py-3 pr-3">{q.name}</td><td class="whitespace-nowrap pr-3">{q.vramGB} GB</td><td data-required={q.vramGB}></td>
+        </tr>)}</tbody>
+      </table>
+    </div>
+    <a class="text-accent underline" href={current ? '/model/'+current.id : '/'}>{t.more}</a>
+  </main>
+</Layout>
+<script>
+  document.addEventListener("astro:page-load", () => {
+    const input = document.querySelector<HTMLInputElement>("#capacity")
+    const table = document.querySelector<HTMLTableElement>("table[data-ok]")
+    if (!input || !table) return
+    input.oninput = () => {
+      for (const cell of table.querySelectorAll<HTMLElement>("[data-required]")) {
+        cell.textContent = !input.value ? "" : Number(cell.dataset.required) <= input.valueAsNumber ? table.dataset.ok! : table.dataset.over!
+      }
+    }
+  })
+</script>

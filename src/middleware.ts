@@ -8,6 +8,17 @@ import { json } from "./lib/api-response";
 const RATE_LIMIT_PERIOD_SECONDS = 10;
 
 export const onRequest = defineMiddleware(async (context, next) => {
+  if (!context.isPrerendered && /^\/(?:[^/]+)\/?$/.test(context.url.pathname)) {
+    let path = context.url.pathname
+    try {
+      path = decodeURIComponent(path)
+    } catch {
+      return next()
+    }
+    if (/^\/(?:[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3001-\u303f\uff01-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff65][^/]*|kullanın)\/?$/u.test(path)) {
+      return context.redirect("/", 301)
+    }
+  }
   if (
     context.isPrerendered ||
     context.request.method === "OPTIONS" ||

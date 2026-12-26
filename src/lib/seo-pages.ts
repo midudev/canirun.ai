@@ -62,7 +62,7 @@ export const MODEL_CATEGORY_PAGES: ModelCategoryPage[] = [
     slug: "coding",
     filter: "code",
     navLabel: "Coding",
-    title: "Best local coding models | CanIRun.ai",
+    title: "Best local coding LLMs in 2026, ranked by VRAM",
     h1: "Local coding models",
     description:
       "Best open coding models you can run locally. Compare Qwen Coder, Devstral, Ornith and other LLMs for your GPU or Mac.",

@@ -1,4 +1,5 @@
 ---
+import MemoryPicks from "@/components/MemoryPicks.astro"
 import Layout from "@/layouts/Layout.astro"
 import NavHeader from "@/components/NavHeader.astro"
 import ModelListContent from "@/components/ModelListContent.astro"
@@ -7,7 +8,7 @@ import { MODEL_CATEGORY_PAGES, VRAM_PAGES } from "@/lib/seo-pages"
 
 const modelCount = models.length
 const pageUrl = "https://canirun.ai/models"
-const title = "Local AI models you can run | CanIRun.ai"
+const title = "Local AI model directory: compare VRAM, speed and tasks"
 const description = `Browse ${modelCount} open LLMs, coding, image and video models. See which ones fit your GPU or Mac — VRAM, speed and compatibility grades.`
 ---
 
@@ -71,6 +72,7 @@ const description = `Browse ${modelCount} open LLMs, coding, image and video mod
       <p class="page-hero-lede">
         Search the full open catalog — graded for your GPU, Mac or other device.
       </p>
+      <MemoryPicks />
       <nav aria-label="Browse by task or VRAM" class="page-hero-links">
         <a href="/releases" class="nav-pill">Latest releases</a>
         {
