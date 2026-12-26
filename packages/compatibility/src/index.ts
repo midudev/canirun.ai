@@ -790,9 +790,8 @@ export function cleanGPUName(renderer: string): string {
     .replace(/\)$/, "")
     .replace(/, ?ANGLE Metal Renderer: ?/, " — ")
     .replace(/, ?Unspecified Version ?/i, "")
-    .replace(/, ?(?:Direct3D|OpenGL|Vulkan).*$/i, "")
+    .split(/, ?(?:Direct3D|OpenGL|Vulkan)|vs_\d+_\d/i, 1)[0]!
     .replace(/ Direct3D\d*/i, "")
-    .replace(/vs_\d+_\d+.*$/, "")
     .replace(/\(0x[0-9A-Fa-f]+\)/g, "")
     .replace(/ ?\(\d+ ?GB\)/gi, "")
     .replace(/ \d+ ?GB\b/gi, "")
