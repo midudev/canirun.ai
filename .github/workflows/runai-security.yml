@@ -29,7 +29,54 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  native:
+    name: Native · ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15, target: mac-arm64-metal, backend: metal }
+          - { runner: macos-15-intel, target: mac-x64, backend: cpu }
+          - { runner: ubuntu-24.04, target: linux-x64, backend: cpu }
+          - { runner: ubuntu-24.04-arm, target: linux-arm64, backend: cpu }
+          - { runner: ubuntu-24.04, target: linux-x64-vulkan, backend: vulkan }
+    env:
+      RUNAI_NATIVE_BACKEND: ${{ matrix.backend }}
+      RUNAI_TELEMETRY_DISABLED: "1"
+      RUNAI_UPDATE_CHECK: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+      - if: matrix.backend == 'vulkan'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libvulkan-dev glslc
+      - run: pnpm install --filter @canirun/runai... --frozen-lockfile --ignore-scripts
+      - name: Build and verify the pinned binding
+        working-directory: packages/runai
+        run: |
+          bun scripts/build-native.ts --portable
+          bun scripts/verify-native.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-${{ matrix.target }}
+          path: packages/runai/out/native/
+          if-no-files-found: error
+          retention-days: 1
+
   verify:
+    needs: native
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
@@ -50,8 +97,15 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm --filter @canirun/runai... audit --prod
       - run: pnpm --filter @canirun/runai... audit signatures
+      - name: Check the original llama.cpp commit against OSV
+        run: bun packages/runai/scripts/check-native.ts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: native-*
+          merge-multiple: true
+          path: packages/runai/out/native
       - run: pnpm packages:build
-      - run: pnpm --filter @canirun/runai build
+      - run: pnpm --filter @canirun/runai build:cli
       - run: pnpm test
       - name: Audit and smoke-test the standalone npm tarball
         run: pnpm --filter @canirun/runai run verify:npm

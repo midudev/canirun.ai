@@ -55,7 +55,7 @@ describe("recommendTopModels", () => {
     const profile = { ...hw, ramGB: 36, totalUsableRAM: 36, gpuRenderer: "Apple M4 Max", memoryBandwidth: 410 };
     const program = `import { recommendTopModels } from "./recommend.ts";
       console.log(JSON.stringify(recommendTopModels(${JSON.stringify(profile)}, 2)));`;
-    const result = Bun.spawnSync([process.execPath, "--define", "RUNAI_LLAMA_12=true", "-e", program], {
+    const result = Bun.spawnSync([process.execPath, "-e", program], {
       cwd: import.meta.dir + "/../src", env: cli.env,
     });
     expect(result.exitCode).toBe(0);
@@ -67,10 +67,9 @@ describe("recommendTopModels", () => {
 
   test("explains unsupported models but never offers them as downloads", async () => {
     for (const id of ["muse-glimmer-1.5-30b", "inkling-2-mini", "qwen4-35b-a3b"]) {
-      expect(runtimeRestriction(id, true)).toBeNull();
-      expect(runtimeRestriction(id, false)).toContain("llama.cpp");
+      expect(runtimeRestriction(id)).toBeNull();
     }
-    expect(runtimeRestriction("mistral-5-nano-preview", true)).toContain("NemoChonk");
+    expect(runtimeRestriction("mistral-5-nano-preview")).toContain("NemoChonk");
     expect(unavailableModel("qwen", hw)).toBeUndefined();
     expect(unavailableModel("Mistral 5 Nano", hw)).toMatchObject({
       status: "cannot-run", quant: "Q4_K_M", diskNeededGB: 49.4, memoryNeededGB: 54.9,

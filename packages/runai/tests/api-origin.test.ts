@@ -1,7 +1,7 @@
 import { expect, test, vi } from "bun:test";
 import { protectLocalApi } from "../src/api-origin";
 
-const protect = protectLocalApi(11435, "https://app.example.org");
+const protect = protectLocalApi(11435, "https://app.example.org", "test-only-key-for-origin");
 const url = "http://localhost:11435/health";
 
 test("native clients and same-origin requests work without wildcard CORS", async () => {
@@ -20,7 +20,7 @@ test("only explicit browser origins receive preflight and response headers", asy
   expect(result.headers.get("access-control-allow-origin")).toBe(origin);
   expect(result.headers.get("access-control-allow-methods")).toContain("POST");
   expect(result.headers.get("vary")).toBe("Origin");
-  expect(() => protectLocalApi(11435, "*")).toThrow();
+  expect(() => protectLocalApi(11435, "*", "test-only-key-for-origin")).toThrow(/RUNAI_ALLOWED_ORIGINS/);
 });
 
 const untrusted: Record<string, string>[] = [{ origin: "null" }, { origin: "https://other.example.org" }, { host: "other.example.org" }];

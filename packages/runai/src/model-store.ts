@@ -1,9 +1,10 @@
 import { basename, join } from "node:path";
-import { mkdir, readdir } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import { RUNAI_MODEL_DIR } from "./config";
+import { ensureStateDirectory } from "./private-files";
 
 export async function ensureModelDir(): Promise<string> {
-  await mkdir(RUNAI_MODEL_DIR, { recursive: true, mode: 0o700 });
+  ensureStateDirectory(RUNAI_MODEL_DIR);
   return RUNAI_MODEL_DIR;
 }
 

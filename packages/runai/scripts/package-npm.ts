@@ -1,10 +1,10 @@
 // Assemble the public distribution separately from the source installer.
-// Bun embeds our workspace packages. Keep the upstream JS loader at its original
-// relative paths so it can resolve each platform's official native binaries.
-import { cpSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+// Keep the upstream loader's relative paths and ship only our checked native builds.
+import { cpSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { isBuiltin } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import manifest from "../package.json";
+import native from "../native.json";
 
 const root = resolve(import.meta.dir, "..");
 const output = join(root, "out/npm");
@@ -22,10 +22,32 @@ rmSync(output, { recursive: true, force: true });
 mkdirSync(join(output, "dist/runtime/llama"), { recursive: true });
 for (const file of ["README.md", "bin/runai"]) cpSync(join(root, file), join(output, file));
 const runtime = join(output, "dist/runtime");
-for (const file of ["LICENSE", "llama/grammars", "llama/llama.cpp.info.json", "llama/binariesGithubRelease.json"]) {
+for (const file of ["LICENSE", "llama/grammars"]) {
   cpSync(join(upstream, file), join(runtime, file), { recursive: true });
 }
 cpSync(join(root, "third-party/llama.cpp-LICENSE"), join(runtime, "llama/LICENSE"));
+writeJson("dist/runtime/llama/llama.cpp.info.json", { tag: native.release, llamaCppGithubRepo: native.repository });
+writeJson("dist/runtime/llama/binariesGithubRelease.json", { release: native.release });
+const builds = join(root, "out/native");
+const targets = readdirSync(builds).sort();
+if (!targets.length) throw new Error("Build the pinned native runtime before packaging");
+for (const target of targets) {
+  if (!/^(?:mac-(?:x64|arm64-metal)|linux-(?:x64|arm64)(?:-cuda|-vulkan)?)$/.test(target)) {
+    throw new Error(`Unexpected native target: ${target}`);
+  }
+  const dir = join(builds, target);
+  const metadata = json(join(dir, "Release/_nlcBuildMetadata.json"));
+  const options = metadata.buildOptions;
+  const sha256 = new Bun.CryptoHasher("sha256").update(readFileSync(join(dir, "Release/llama-addon.node"))).digest("hex");
+  if (metadata.sha256 !== sha256 || !metadata.buildId.startsWith(`${binding.version}/${native.commit}/`) ||
+      options.llamaCpp.repo !== native.repository || options.llamaCpp.release !== native.release ||
+      [options.platform, options.arch, options.gpu].filter(Boolean).join("-") !== target) {
+    throw new Error(`Invalid native build for ${target}`);
+  }
+  for (const file of ["buildDone.status", "Release/llama-addon.node", "Release/_nlcBuildMetadata.json", "Release/LICENSE-llama.cpp"]) {
+    cpSync(join(dir, file), join(runtime, "llama/localBuilds", target, file));
+  }
+}
 writeJson("dist/runtime/package.json", {
   name: binding.name, version: binding.version, type: "module", license: binding.license,
 });
@@ -34,8 +56,7 @@ export { LlamaChatSession } from "./dist/evaluator/LlamaChatSession/LlamaChatSes
 export { LlamaLogLevel } from "./dist/bindings/types.js";
 export { readGgufFileInfo } from "./dist/gguf/readGgufFileInfo.js";
 export { GgufFileType } from "./dist/gguf/types/GgufMetadataTypes.js";
-import { getLlama as load } from "./dist/bindings/getLlama.js";
-export const getLlama = options => load({ ...options, build: "never", skipDownload: true });
+export { getLlama } from "./dist/bindings/getLlama.js";
 `;
 writeFileSync(join(runtime, "index.js"), entry);
 
@@ -90,5 +111,5 @@ writeJson("package.json", {
   name: manifest.npmName, version, description, type: "module",
   bin: { ...bin, "run-ai": bin.runai },
   engines, homepage, repository, bugs, keywords, publishConfig,
-  dependencies, optionalDependencies: binding.optionalDependencies,
+  dependencies,
 });

@@ -142,7 +142,7 @@ pnpm() {
   case "$1" in
     --version) echo 12.29.0 ;;
     bin) echo "${pnpmBinDir}" ;;
-    install) [[ "$2" == --frozen-lockfile ]] || exit 1; cat >/dev/null ;;
+    install) [[ "$2" == --frozen-lockfile && "$3" == --ignore-scripts ]] || exit 1; cat >/dev/null ;;
     *) cat >/dev/null ;;
   esac
 }

@@ -70,7 +70,10 @@ const llama = vi.hoisted(() => {
 vi.mock("node-llama-cpp", () => ({
   LlamaLogLevel: { error: "error" },
   LlamaChatSession: llama.LlamaChatSession,
-  getLlama: async () => ({ loadModel: async () => llama.fakeModel() }),
+  getLlama: async () => ({
+    llamaCppRelease: { repo: "ggml-org/llama.cpp", release: "v1.2.0" },
+    loadModel: async () => llama.fakeModel(),
+  }),
   readGgufFileInfo: async () => ({ metadata: { general: { architecture: "qwen35" } } }),
 }));
 

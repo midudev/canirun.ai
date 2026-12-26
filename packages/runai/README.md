@@ -12,7 +12,7 @@ runai doctor
 runai
 ```
 
-Use `brew upgrade midudev/tap/runai` to update. On Apple silicon, Homebrew builds a Metal binding with llama.cpp v1.2.0 for Muse Glimmer 1.5, Inkling 2 Mini and Qwen4. The prebuilt runtime skips models it cannot load. Search by model name to see a known compatibility issue and the file size. The catalog offers verified GGUFs. MLX and safetensors downloads in the same model family may need a different runtime.
+Use `brew upgrade midudev/tap/runai` to update. All distributions use llama.cpp v1.2.0, including Metal on Apple silicon. Search by model name to see a known compatibility issue and the file size. The catalog offers verified GGUFs. MLX and safetensors downloads in the same model family may need a different runtime.
 
 ## Install from the npm registry
 
@@ -26,7 +26,7 @@ run-ai
 
 The package provides both `runai` and `run-ai`. An unrelated CLI also uses the name `runai`. If you already have that command, use a local install and `pnpm exec run-ai` to avoid a global name conflict.
 
-The npm distribution includes the model catalog, compatibility checks and the runtime JavaScript from [node-llama-cpp](https://github.com/withcatai/node-llama-cpp) under its MIT license. It uses official prebuilt native packages, so keep optional dependencies enabled. No native compiler or postinstall script is required. For systems without a matching binary, such as musl Linux, use the [source installer](https://canirun.ai/runai/install.sh).
+The npm distribution includes the model catalog, compatibility checks and the runtime JavaScript from [node-llama-cpp](https://github.com/withcatai/node-llama-cpp) under its MIT license. CI builds the native bindings from the pinned upstream source for macOS and glibc Linux (x64 and ARM64), including Metal on Apple silicon and Vulkan on Linux x64. No native compiler or postinstall script is required. For CUDA or musl Linux, use the [source installer](https://canirun.ai/runai/install.sh).
 
 ## Explore models
 
@@ -59,6 +59,7 @@ With redirected input or output, `runai` prints up to five recommendations and e
 - Model recommendation quality is currently optimized for macOS/Apple Silicon.
 - [pnpm](https://pnpm.io/) installed.
 - [Bun](https://bun.sh/) 1.4.5 or later.
+- Source builds require Node.js with headers, CMake, a C++20 compiler, `tar` and `patch`. The first build verifies the pinned llama.cpp archive and compiles the binding. Subsequent builds reuse it. On Linux, set `RUNAI_NATIVE_BACKEND=cpu`, `cuda` or `vulkan` to choose a backend. GPU builds need the corresponding development toolkit.
 
 ## Development setup
 
@@ -134,7 +135,9 @@ runai stop
 
 In an interactive terminal, opening `runai` with installed models, installing a model or starting chat starts or reuses the background API at `http://127.0.0.1:11435/v1`. Press Ctrl+A on a local model for a curl example. The API loads weights on demand and keeps running after you exit the CLI. Use `runai stop` or the API menu to stop it. No login service is installed.
 
-Set `RUNAI_API_KEY` before startup to require authentication. Restart the server after changing its environment. To control startup manually, set `RUNAI_AUTO_SERVE=0` and use `runai serve --detach` for background operation or the following command for foreground operation.
+The API requires a bearer key. On the first start, runai creates one for you. After upgrading from a version that allowed anonymous requests, run `runai stop` and start the API again. Configure existing OpenAI clients with `OPENAI_API_KEY=$(runai api-key)`. If you already set `RUNAI_API_KEY`, keep using it in both the server and client environments.
+
+To control startup manually, set `RUNAI_AUTO_SERVE=0` and use `runai serve --detach` for background operation or the following command for foreground operation.
 
 ```bash
 pnpm run serve -- --model /path/to/model.gguf --port 11435
@@ -152,11 +155,12 @@ Endpoints:
 - `GET /v1/models`
 - `POST /v1/chat/completions`
 - `POST /v1/completions`
+- `POST /v1/embeddings`
 
 `chat.completions` example:
 
 ```bash
-curl -s http://localhost:11435/v1/chat/completions \
+runai api-key --header | curl --noproxy '*' -H @- -s http://127.0.0.1:11435/v1/chat/completions \
   -H "content-type: application/json" \
   -d '{
     "model":"auto",
@@ -168,7 +172,7 @@ curl -s http://localhost:11435/v1/chat/completions \
 Streaming example:
 
 ```bash
-curl -N http://localhost:11435/v1/chat/completions \
+runai api-key --header | curl --noproxy '*' -H @- -N http://127.0.0.1:11435/v1/chat/completions \
   -H "content-type: application/json" \
   -d '{
     "model":"auto",
@@ -189,11 +193,13 @@ pnpm run dev -- doctor --model /path/to/model.gguf
 
 ## Local API security
 
-The server listens on IPv4 loopback. Set `RUNAI_API_KEY` to a random secret of 16–512 printable ASCII characters without spaces to require `Authorization: Bearer <key>` on every `/v1` request. Supply it through the environment and configure your OpenAI client with the same key. Without a key, local applications can use the API. Browser origins are checked separately. CORS preflight and daemon discovery remain available. With a key, `/health` returns only service status and PID.
+The server listens on IPv4 loopback and checks `Authorization: Bearer <key>` on every `/v1` request. Browser origins are checked separately. CORS preflight and daemon discovery remain available. `/health` returns only service status and PID.
+
+The generated 256-bit key lives in `$RUNAI_HOME_DIR/api-key` (default `~/.runai/api-key`, mode `0600`). Processes running as your user can read it. Keep it private and only pass it to trusted local clients. The CLI reads it automatically when connecting to the private socket. `runai api-key` writes to a pipe or redirected output only. To rotate the generated key, stop all runai servers, remove that key file and restart the API. To manage your own key, set `RUNAI_API_KEY` before startup. The override is never written to disk by runai. Restart the server after changing it.
 
 Only installed models and the model selected when starting the server are available over HTTP. Requests are limited to 1 MiB, 1,024 chat messages, 128 prompts or embedding inputs and 16 stop sequences. One inference runs at a time. The deadline covers queueing and generation. Native loading and individual embedding operations can finish before cancellation takes effect.
 
-New state directories are private. The CLI restricts permissions on its database, logs, PID file and update cache. It strips credentials, query parameters and fragments from stored source URLs. Inference telemetry labels non-catalog models as `custom`.
+The CLI restricts its default directories to `0700`, including older installations, and its database, SQLite sidecars, logs, PID file and update cache to `0600`. It preserves permissions on custom parent directories. It strips credentials, query parameters and fragments from stored source URLs. Inference telemetry labels non-catalog models as `custom`.
 
 ## Environment Variables
 
@@ -205,6 +211,7 @@ New state directories are private. The CLI restricts permissions on its database
 - `RUNAI_MAX_TOKENS` caps output tokens per request (default 2048), bounded by `RUNAI_CONTEXT_SIZE` (default 4096).
 - `RUNAI_ALLOWED_ORIGINS` lists trusted HTTP(S) browser origins separated by commas, e.g. `http://localhost:5173`. By default only the local API's own origins and native clients without an Origin header are accepted. Keep the service on loopback.
 - `RUNAI_PORT`: default API port (default: `11435`).
+- `RUNAI_API_KEY` overrides the generated key. Use a random secret of 16–512 printable ASCII characters without spaces.
 - `RUNAI_AUTO_SERVE` defaults to interactive sessions. Set it to `0` to disable automatic startup or `1` to enable it for non-interactive model use too.
 - `RUNAI_MODEL` selects a default model for the API, chat and one-shot queries.
 - `RUNAI_KEEP_ALIVE` sets the idle time in seconds before freeing a loaded model. The default is 300. Set it to 0 to keep the model loaded.
@@ -213,7 +220,9 @@ New state directories are private. The CLI restricts permissions on its database
 
 ## Packaging
 
-The workspace package stays private under `@canirun/runai`. After a frozen workspace install and `pnpm packages:build`, run `pnpm --filter @canirun/runai run verify:npm` from the repository root. This builds `packages/runai/out/runai-npm.tgz`, installs it in a temporary project and checks its dependency audit, signatures, executables and native runtime. Publish only this checked tarball as `@midudev/runai`.
+The workspace package stays private under `@canirun/runai`. After the development build, run `pnpm --filter @canirun/runai run verify:npm` from the repository root. This builds a host-specific `packages/runai/out/runai-npm.tgz`, installs it in a temporary project and checks its dependency audit, signatures, executables and native runtime. Publish only the multi-platform tarball from the signed CI release as `@midudev/runai`.
+
+The native source tag, original commit, archive checksum and binding patch checksum are pinned in `native.json`. CI checks the original commit against OSV and records each binary's SHA-256 in `runai-components.json`. The runtime refuses mismatched releases and disables fallback downloads and automatic compilation.
 
 ## Package Scripts
 
@@ -251,7 +260,7 @@ macOS / Linux:
 ./install/install.sh
 ```
 
-The installer fetches the Git commit published at `https://canirun.ai/runai/revision.txt`, verifies the checkout and installs with the frozen lockfile. Missing build tools are bootstrapped from pinned upstream releases with SHA-256 verification. Existing local edits stop the update.
+The installer fetches the Git commit published at `https://canirun.ai/runai/revision.txt`, verifies the checkout and installs with the frozen lockfile. Missing Bun and pnpm executables are bootstrapped from pinned upstream releases with SHA-256 verification. Have the source build tools listed above installed first. Existing local edits stop the update.
 
 Use `runai update --check` to check GitHub Releases. The main branch package version is an informational fallback. For a managed installation, `runai update` fetches the corresponding official Git tag after confirmation. Use `--yes` for unattended upgrades. Developer checkouts are left untouched. For versions before 0.2.2, rerun the installer once to get the new updater.
 

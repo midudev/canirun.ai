@@ -1,5 +1,6 @@
 import { RUNAI_DEFAULT_PORT, RUNAI_REQUEST_TIMEOUT_MS } from "./config";
-import { getApiServerIdentity, type ApiServerIdentity } from "./process-manager";
+import { localApiKey } from "./api-key";
+import { getApiServerIdentity, requireProtectedServer, type ApiServerIdentity } from "./process-manager";
 import { runtimeSocket, type RuntimeStatus } from "./runtime-socket";
 import type { LlamaChatOptions, LlamaStreamChunk, PersistentChatSession } from "./llamacpp";
 import type { ChatMessage } from "./types";
@@ -30,9 +31,9 @@ export async function readRuntimeStream(
 }
 
 export function runtimeClient(port: number, identity: ApiServerIdentity) {
+  requireProtectedServer(identity, port);
   const unix = runtimeSocket(port, identity.pid);
-  const key = process.env.RUNAI_API_KEY;
-  if (identity.requiresKey && !key) throw new Error("Set RUNAI_API_KEY to use the running API.");
+  const key = localApiKey();
   async function request(action: string, body?: object, signal?: AbortSignal) {
     const timeout = AbortSignal.timeout(RUNAI_REQUEST_TIMEOUT_MS);
     const response = await fetch(`http://127.0.0.1:${port}/${action}`, {
@@ -42,7 +43,7 @@ export function runtimeClient(port: number, identity: ApiServerIdentity) {
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       headers: {
         "Content-Type": "application/json",
-        ...(identity.requiresKey ? { Authorization: `Bearer ${key}` } : {}),
+        Authorization: `Bearer ${key}`,
       },
       body: body && JSON.stringify(body),
     });

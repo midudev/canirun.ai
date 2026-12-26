@@ -83,7 +83,7 @@ export function selectExplorerAction(
       view.draw(renderExplorer(screen, width, height));
     };
     const view = new TerminalView(draw);
-    view.enter();
+    // Enable raw input before the first frame invites the user to type.
     const stop = listenForKeys((key, paste) => {
       const { state } = screen;
       const { query, installed, fit, sort } = state;
@@ -98,6 +98,7 @@ export function selectExplorerAction(
         screen.rows = visibleModels(catalog, state, screen.loadedPath);
       }
     }, draw);
+    view.enter();
     onReady(draw);
   });
 }

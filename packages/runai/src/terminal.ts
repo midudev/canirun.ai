@@ -210,7 +210,7 @@ const TS_JS_TYPES = new Set([
   "undefined", "unknown", "void",
 ]);
 
-const TS_JS_TOKEN_REGEX = /(\/\/.*$|\/\*.*?\*\/|`(?:\\.|[^`])*`|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:async|await|break|case|catch|class|const|continue|default|else|export|extends|finally|for|from|function|if|import|interface|let|new|return|switch|throw|try|type|var|while)\b|\b(?:any|boolean|never|null|number|object|string|undefined|unknown|void)\b|\b\d+(?:\.\d+)?\b)/g;
+const TS_JS_TOKEN_REGEX = /(\/\/.*$|\/\*.*?\*\/|`(?:\\.|[^`\\])*`|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:async|await|break|case|catch|class|const|continue|default|else|export|extends|finally|for|from|function|if|import|interface|let|new|return|switch|throw|try|type|var|while)\b|\b(?:any|boolean|never|null|number|object|string|undefined|unknown|void)\b|\b\d+(?:\.\d+)?\b)/g;
 
 export function createMarkdownRenderState(): MarkdownRenderState {
   return { inCodeBlock: false, codeLang: "", lineBuffer: "" };

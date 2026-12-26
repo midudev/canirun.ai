@@ -31,6 +31,7 @@ Usage:
   runai ask [question] [-m model]        Answer once using an installed model or piped input
   runai pull [model-or-url] [--quant Q4_K_M]  Download a compatible GGUF
   runai serve [--detach]                 Start the local OpenAI-compatible API
+  runai api-key [--header]               Pipe the local API key to a client
   runai list                             List installed models
   runai ps                               Show the model currently in memory
   runai stop                             Stop the background API
@@ -75,7 +76,7 @@ Environment:
   RUNAI_PORT              API server port (11435)
   RUNAI_AUTO_SERVE        Start the API on interactive model use (0 off, 1 also in scripts)
   RUNAI_MODEL             Default model for API
-  RUNAI_API_KEY           Optional bearer key for /v1 (16–512 non-space ASCII characters)
+  RUNAI_API_KEY           Override the generated bearer key (16–512 non-space ASCII characters)
   RUNAI_REQUEST_TIMEOUT   Request deadline in seconds (300)
   RUNAI_ALLOWED_ORIGINS   Comma-separated browser origins for the local API
   RUNAI_KEEP_ALIVE        Idle model unload time in seconds (300)
@@ -135,6 +136,11 @@ async function main(): Promise<void> {
   if (cmd === "pull") {
     const { handlePull } = await import("./commands/simple");
     await handlePull(args);
+    return;
+  }
+  if (cmd === "api-key") {
+    const { printApiKey } = await import("./api-key");
+    printApiKey(args);
     return;
   }
   if (cmd === "serve" || cmd === "api") {

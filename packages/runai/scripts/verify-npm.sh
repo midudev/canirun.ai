@@ -14,13 +14,15 @@ printf '{"name":"runai-consumer","private":true,"packageManager":"pnpm@%s"}\n' "
 pnpm add --ignore-scripts "$archive"
 pnpm audit --prod
 pnpm audit signatures
-if grep -Eq '^  (tar|cmake-js)@' pnpm-lock.yaml; then
-  echo "Unexpected native build dependencies in the public CLI package." >&2
+if grep -Eq "^  (tar@|cmake-js@|'?@node-llama-cpp/)" pnpm-lock.yaml; then
+  echo "Unexpected native build tools or unreviewed binaries in the public CLI package." >&2
   exit 1
 fi
 
 export HOME="$sandbox" RUNAI_HOME_DIR="$sandbox/.runai" RUNAI_MODEL_DIR="$sandbox/.runai/models"
 export RUNAI_DB_PATH="$RUNAI_HOME_DIR/runai.db" RUNAI_TELEMETRY_DISABLED=1 RUNAI_UPDATE_CHECK=0
+export RUNAI_AUTO_SERVE=0
+unset RUNAI_API_KEY RUNAI_MODEL
 cli=node_modules/.bin/runai
 test "$("$cli" --version)" = "$(node_modules/.bin/run-ai --version)"
 "$cli" --json >home.json
@@ -37,6 +39,7 @@ const json = path => JSON.parse(readFileSync(path, "utf8"));
 const pkg = json("node_modules/@midudev/runai/package.json");
 assert.equal(pkg.name, "@midudev/runai");
 assert.ok(!pkg.scripts?.postinstall);
+assert.ok(!pkg.optionalDependencies);
 assert.ok(json("home.json").recommendations.length <= 5);
 assert.ok(json("browse.json").matches.length);
 assert.ok(Array.isArray(json("recommend.json").recommendations));
@@ -46,5 +49,7 @@ assert.ok(plan.downloads.length <= 1);
 assert.deepEqual(json("list.json").models, []);
 const runtime = json("doctor.json").checks.find(check => check.name === "node-llama-cpp");
 assert.equal(runtime?.status, "ok", runtime?.detail);
+const expected = json("node_modules/@midudev/runai/dist/runtime/llama/llama.cpp.info.json");
+assert.ok(runtime.detail.startsWith(`llama.cpp ${expected.tag} ·`));
 console.log(pkg.name, pkg.version, runtime.detail);
 JS

@@ -3,6 +3,7 @@ import { chmodSync, existsSync, lstatSync, mkdtempSync, rmSync, writeFileSync } 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startRuntimeSocket } from "../src/runtime-server";
+import { localApiKey } from "../src/api-key";
 import { runtimeSocket } from "../src/runtime-socket";
 import { runtimeClient } from "../src/runtime-client";
 import { saveBenchmark, measuredSpeeds, closeDb } from "../src/db";
@@ -12,7 +13,7 @@ let home: string;
 let model: string | null;
 let path: string;
 const port = 31422;
-const identity = { pid: process.pid, requiresKey: false };
+const identity = { pid: process.pid, requiresKey: true };
 
 vi.mock("../src/config", async (original) => ({
   ...await original<typeof import("../src/config")>(),
@@ -49,7 +50,7 @@ afterEach(() => {
 });
 
 test("lifecycle actions share a private socket and reject unrelated files", async () => {
-  const server = startRuntimeSocket(port, path);
+  const server = startRuntimeSocket(port, path, localApiKey(true));
   const socket = runtimeSocket(port, process.pid);
   try {
     expect(lstatSync(join(home, "ipc")).mode & 0o077).toBe(0);
@@ -69,7 +70,7 @@ test("lifecycle actions share a private socket and reject unrelated files", asyn
 });
 
 test("a client disconnect during a reply leaves the runtime ready for new prompts", async () => {
-  const server = startRuntimeSocket(port, path);
+  const server = startRuntimeSocket(port, path, localApiKey(true));
   try {
     const client = runtimeClient(port, identity);
     const options = { modelPath: path, messages: [{ role: "user" as const, content: "Hi" }], params: {} };

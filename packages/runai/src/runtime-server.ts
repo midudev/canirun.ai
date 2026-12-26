@@ -50,7 +50,7 @@ function chatStream(body: ChatCompletionRequest & { noThink?: boolean }, modelPa
   return new Response(stream, { headers: { "Content-Type": "application/x-ndjson" } });
 }
 
-export function startRuntimeSocket(port: number, defaultPath: string, key?: string) {
+export function startRuntimeSocket(port: number, defaultPath: string, key: string) {
   function status(): RuntimeStatus {
     const path = getLoadedModelPath();
     const { activeRequests, queuedRequests } = getInferenceQueueSnapshot();

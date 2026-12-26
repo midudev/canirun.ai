@@ -1,4 +1,5 @@
 import { protectLocalApi } from "./api-origin";
+import { localApiKey } from "./api-key";
 import { startRuntimeSocket } from "./runtime-server";
 import { requestError, inferenceFailure } from "./api-limits";
 import { basename } from "node:path";
@@ -142,10 +143,8 @@ export function startServer(options: ServeOptions): void {
   const modelLabel = stripGguf(basename(modelPath));
   const port = options.port || RUNAI_DEFAULT_PORT;
 
-  const key = process.env.RUNAI_API_KEY;
+  const key = localApiKey(true);
   const protect = protectLocalApi(port, process.env.RUNAI_ALLOWED_ORIGINS, key);
-  // Keep daemon discovery independent of credentials. Never forward a key to a port being probed.
-  const health = protectLocalApi(port, process.env.RUNAI_ALLOWED_ORIGINS);
   const preflight = protect(optionsResponse);
   const server = Bun.serve({
     hostname: "127.0.0.1",
@@ -525,18 +524,7 @@ export function startServer(options: ServeOptions): void {
         OPTIONS: preflight,
       },
       "/health": {
-        GET: health(() => {
-          if (key) return json({ ok: true, service: "runai", pid: process.pid });
-          const queue = getInferenceQueueSnapshot();
-          return json({
-            ok: true,
-            service: "runai",
-            pid: process.pid,
-            model: modelLabel,
-            active_requests: queue.activeRequests,
-            queued_requests: queue.queuedRequests,
-          });
-        }),
+        GET: protect(() => json({ ok: true, service: "runai", pid: process.pid })),
         OPTIONS: preflight,
       },
     },
@@ -570,5 +558,5 @@ export function startServer(options: ServeOptions): void {
   console.log(`  POST http://localhost:${port}/v1/completions`);
   console.log(`  POST http://localhost:${port}/v1/embeddings`);
   console.log(`  GET  http://localhost:${port}/v1/models`);
-  console.log(`API key: ${key ? "required" : "disabled"}`);
+  console.log("Bearer key required. Use OPENAI_API_KEY=$(runai api-key) with your client.");
 }

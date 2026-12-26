@@ -1,10 +1,16 @@
 import { describe, expect, it } from "bun:test";
-import { models, getEvaluationOptions, getLicenseTier, getLineageSuccessor, isCommercialLicense, isCurrentInLineage } from "../src/data/models";
+import { models, getActiveParamsBillions, getEvaluationOptions, getLicenseTier, getLineageSuccessor, isCommercialLicense, isCurrentInLineage } from "../src/data/models";
 import { getLicenseByName } from "../src/data/licenses";
 import { getCompanyByProvider } from "../src/data/companies";
 import { matchesUseCategory, normalizeUseFilter } from "../src/lib/use-categories";
 import { modelSearchIndex, normalizeModelSearch } from "../src/lib/model-search";
 import { evaluateModelComplete, type HardwareInfo } from "../src/lib/hardware";
+
+it("reads decimal active parameter counts and defaults to total size for malformed metadata", () => {
+  const moe = { architecture: "moe", paramsBillions: 35 } as const;
+  expect(getActiveParamsBillions({ ...moe, activeParams: "about 3.25 B active" })).toBe(3.25);
+  expect(getActiveParamsBillions({ ...moe, activeParams: "3.2.5B" })).toBe(35);
+});
 
 function makeHW(overrides: Partial<HardwareInfo> = {}): HardwareInfo {
   return {

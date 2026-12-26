@@ -7,6 +7,12 @@ export interface ApiServerIdentity {
   requiresKey: boolean;
 }
 
+export function requireProtectedServer(identity: ApiServerIdentity, port: number) {
+  if (!identity.requiresKey) {
+    throw new Error(`The running API has no authentication. Run \`runai stop --port ${port}\` and restart it.`);
+  }
+}
+
 export async function getApiServerIdentity(
   port = RUNAI_DEFAULT_PORT,
 ): Promise<ApiServerIdentity | null> {

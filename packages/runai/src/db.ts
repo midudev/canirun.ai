@@ -1,5 +1,5 @@
 import { existsSync, statSync } from "node:fs";
-import { preparePrivateFile, publicSourceUrl } from "./private-files";
+import { preparePrivateDatabase, publicSourceUrl } from "./private-files";
 import { Database, type Statement } from "bun:sqlite";
 import { RUNAI_CONTEXT_SIZE, RUNAI_DB_PATH } from "./config";
 import type { CliHardwareInfo } from "./types";
@@ -47,7 +47,7 @@ let _stmtGetById: Statement | null = null;
 
 function getDb(): Database {
   if (dbInstance) return dbInstance;
-  preparePrivateFile(RUNAI_DB_PATH);
+  preparePrivateDatabase(RUNAI_DB_PATH);
   dbInstance = new Database(RUNAI_DB_PATH);
   dbInstance.exec("PRAGMA journal_mode = WAL;");
   if (!dbInitialized) {

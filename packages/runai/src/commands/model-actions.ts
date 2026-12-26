@@ -8,7 +8,7 @@ import { autoStartApi, ensureDaemon, handleStop } from "./daemon";
 
 const baseUrl = `http://127.0.0.1:${RUNAI_DEFAULT_PORT}/v1`;
 
-export function apiExample(path: string, requiresKey: boolean): string {
+export function apiExample(path: string): string {
   const model = stripGguf(basename(path));
   const body = `{
     "model": ${JSON.stringify(model)},
@@ -16,9 +16,8 @@ export function apiExample(path: string, requiresKey: boolean): string {
   }`;
   // Keep the sample safe to paste, even for imported filenames with quotes.
   const args = [
-    `curl ${baseUrl}/chat/completions`,
+    `runai api-key --header | curl --noproxy '*' -H @- ${baseUrl}/chat/completions`,
     "-H 'Content-Type: application/json'",
-    ...(requiresKey ? ['-H "Authorization: Bearer $RUNAI_API_KEY"'] : []),
     `-d '${body.replaceAll("'", "\\u0027")}'`,
   ];
   return args.join(" \\\n  ");
@@ -30,10 +29,10 @@ export function apiActionLabel(active: boolean): string {
 
 export async function showApi(path: string): Promise<void> {
   try {
-    const { requiresKey } = await ensureDaemon(path);
+    await ensureDaemon(path);
     p.log.info(`OpenAI-compatible API · ${baseUrl}`);
     // Keep borders and prompt prefixes out of the copyable command.
-    console.log(`\n${apiExample(path, requiresKey)}\n`);
+    console.log(`\n${apiExample(path)}\n`);
     p.log.info("Stop with runai stop");
   } catch (error) {
     p.log.warn(error instanceof Error ? error.message : "Local API unavailable.");

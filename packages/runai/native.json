@@ -1,0 +1,8 @@
+{
+  "repository": "ggml-org/llama.cpp",
+  "release": "v1.2.0",
+  "commit": "7b923e60af99239b876f33c192b736623ab573cf",
+  "sha256": "37b7738ab4410424bc0534720c39b9cfd0157f2ee99f971b2428f512c386f895",
+  "patch": "PR-22566.diff",
+  "patchSha256": "e5f4f94cf59e286992e14a967dd9b608b66096170fdf6f0ac4920efa61171b92"
+}

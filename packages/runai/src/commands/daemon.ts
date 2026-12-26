@@ -1,7 +1,7 @@
 import * as p from "@clack/prompts";
 import { readFile, unlink, writeFile } from "node:fs/promises";
 import { RUNAI_DEFAULT_PORT, RUNAI_DAEMON_PID_FILE, RUNAI_DAEMON_LOG_FILE } from "../config";
-import { getApiServerIdentity, isPortInUse, stopApiServerOnPort } from "../process-manager";
+import { getApiServerIdentity, isPortInUse, requireProtectedServer, stopApiServerOnPort } from "../process-manager";
 import { preparePrivateFile } from "../private-files";
 import { parseArgs } from "node:util";
 import { portNumber } from "../args";
@@ -42,6 +42,7 @@ export async function handleDaemon(args: string[]): Promise<void> {
     const { started } = await ensureDaemon(values.model, port);
     if (!started) p.log.info(`API server already running on port ${port}`);
     p.log.info(`API: http://127.0.0.1:${port}/v1 · Stop with runai stop`);
+    p.log.info("Bearer key required. Use OPENAI_API_KEY=$(runai api-key) with your client.");
     if (started) p.log.info(`Logs: ${RUNAI_DAEMON_LOG_FILE}`);
   } catch (error) {
     p.log.error(error instanceof Error ? error.message : "Could not start API.");
@@ -51,13 +52,11 @@ export async function handleDaemon(args: string[]): Promise<void> {
 
 // A detached server resolves installed models by ID on each request. One
 // server can serve every installation without eagerly loading any weights.
-export async function ensureDaemon(modelArg: string | undefined, port = RUNAI_DEFAULT_PORT, quiet = false) {
+export async function ensureDaemon(modelArg: string | undefined, port = RUNAI_DEFAULT_PORT) {
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid API port.");
   const active = await getApiServerIdentity(port);
   if (active) {
-    if (!quiet && process.env.RUNAI_API_KEY && !active.requiresKey) {
-      console.error("The running API does not require a key. Restart it to apply RUNAI_API_KEY.");
-    }
+    requireProtectedServer(active, port);
     return { ...active, started: false };
   }
   if (await isPortInUse(port)) {
@@ -85,6 +84,7 @@ export async function ensureDaemon(modelArg: string | undefined, port = RUNAI_DE
       await Bun.sleep(50);
       const identity = await getApiServerIdentity(port);
       if (identity?.pid !== pid) continue;
+      requireProtectedServer(identity, port);
       preparePrivateFile(RUNAI_DAEMON_PID_FILE);
       await writeFile(RUNAI_DAEMON_PID_FILE, JSON.stringify({ pid, port }));
       proc.unref();

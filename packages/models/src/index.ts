@@ -126,7 +126,7 @@ export function getActiveParamsBillions(
   if (model.moe?.activeParameters) {
     return model.moe.activeParameters / 1_000_000_000;
   }
-  const parsed = model.activeParams?.match(/([\d.]+)\s*B/i)?.[1];
+  const parsed = model.activeParams?.match(/(?:^|[^\d.])(\d+(?:\.\d+)?)\s*B/i)?.[1];
   const active = parsed ? Number.parseFloat(parsed) : Number.NaN;
   return Number.isFinite(active) && active > 0 ? active : model.paramsBillions;
 }

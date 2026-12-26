@@ -3,7 +3,8 @@ import { apiActionLabel, apiExample } from "../src/commands/model-actions";
 import { autoStartApi, ensureDaemon } from "../src/commands/daemon";
 import { getApiServerIdentity, isPortInUse } from "../src/process-manager";
 
-vi.mock("../src/process-manager", () => ({
+vi.mock("../src/process-manager", async (original) => ({
+  ...await original<typeof import("../src/process-manager")>(),
   getApiServerIdentity: vi.fn(),
   isPortInUse: vi.fn(),
 }));
@@ -21,19 +22,24 @@ describe("local API actions", () => {
 
   test("generates a pasteable request without exposing secrets or a local path", () => {
     vi.stubEnv("RUNAI_API_KEY", "example-not-a-real-key");
-    const example = apiExample("/models/Alice's model.GGUF", true);
-    expect(example).toContain("Authorization: Bearer $RUNAI_API_KEY");
+    const example = apiExample("/models/Alice's model.GGUF");
+    expect(example).toContain("runai api-key --header | curl --noproxy '*' -H @-");
     expect(example).not.toContain("example-not-a-real-key");
     expect(example).not.toContain("/models/");
     const body = example.split("-d '")[1]!.slice(0, -1);
     expect(body).not.toContain("'");
     expect(JSON.parse(body).model).toBe("Alice's model");
-    expect(apiExample("bonsai-27b.gguf", false)).not.toContain("Authorization");
   });
 
   test("reuses the running server and its authentication setting", async () => {
     vi.mocked(getApiServerIdentity).mockResolvedValue({ pid: 55, requiresKey: true });
     expect(await ensureDaemon("second.gguf")).toEqual({ pid: 55, requiresKey: true, started: false });
+    expect(isPortInUse).not.toHaveBeenCalled();
+  });
+
+  test("requires a restart instead of silently reusing an old unauthenticated daemon", async () => {
+    vi.mocked(getApiServerIdentity).mockResolvedValue({ pid: 55, requiresKey: false });
+    await expect(ensureDaemon("second.gguf", 12345)).rejects.toThrow("runai stop --port 12345");
     expect(isPortInUse).not.toHaveBeenCalled();
   });
 

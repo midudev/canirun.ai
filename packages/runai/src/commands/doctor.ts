@@ -27,7 +27,7 @@ function getBackendDetail(llama: unknown, hardware: CliHardwareInfo): {
 } {
   const runtime = llama as Record<string, unknown>;
   const rawGpu = runtime.gpu;
-  const backend = typeof rawGpu === "string" && rawGpu
+  const backend = rawGpu === false ? "cpu" : typeof rawGpu === "string" && rawGpu
     ? rawGpu
     : hardware.computeBackend ?? "unknown";
   const support = runtime.supportsGpuOffloading;
@@ -179,11 +179,8 @@ export async function handleDoctor(args: string[]): Promise<void> {
   const runtimeSpinner = asJson || !process.stdin.isTTY ? null : p.spinner();
   runtimeSpinner?.start("Checking node-llama-cpp runtime...");
   try {
-    const module = await import("node-llama-cpp");
-    if (typeof module.getLlama !== "function") {
-      throw new Error("node-llama-cpp loaded but getLlama() was not found");
-    }
-    const llama = await module.getLlama();
+    const { ensureLlama } = await import("../llamacpp");
+    const llama = await ensureLlama();
     runtimeSpinner?.stop("node-llama-cpp is ready");
     checks.push({ name: "node-llama-cpp", status: "ok", detail: `llama.cpp ${llama.llamaCppRelease.release} · native bindings loaded successfully` });
 
@@ -197,8 +194,8 @@ export async function handleDoctor(args: string[]): Promise<void> {
         detail: `${backend.backend}; GPU offloading ${backend.supportsGpuOffloading === null ? "not reported" : backend.supportsGpuOffloading ? "available" : "unavailable"}`,
         fix: expectsGpu && !hasGpuOffload
           ? hardware.isWsl
-            ? "Fix WSL GPU passthrough, then reinstall node-llama-cpp so its CUDA backend is available."
-            : "Install the matching GPU driver/toolchain and reinstall node-llama-cpp to enable GPU offloading."
+            ? "Check WSL GPU passthrough and build runai with the CUDA toolkit."
+            : "Install the matching GPU driver and build runai with the corresponding GPU toolkit."
           : undefined,
       });
     }
@@ -208,7 +205,7 @@ export async function handleDoctor(args: string[]): Promise<void> {
       name: "node-llama-cpp",
       status: "fail",
       detail: error instanceof Error ? error.message : "runtime init failed",
-      fix: "Include optional platform dependencies or use the source installer at https://canirun.ai/runai/install.sh.",
+      fix: "Reinstall runai or rebuild the pinned native runtime with pnpm --filter @canirun/runai build.",
     });
   }
 

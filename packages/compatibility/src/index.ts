@@ -674,8 +674,8 @@ function identifyAppleChip(signals: {
  */
 export function isSanitizedRenderer(renderer: string | null | undefined): boolean {
   if (!renderer) return false;
-  const name = renderer.trim();
-  return /,?\s*or similar\s*$/i.test(name) || /^generic renderer$/i.test(name);
+  const name = renderer.trim().toLowerCase();
+  return name.endsWith("or similar") || name === "generic renderer";
 }
 
 export interface SanitizedGpuFallback {
@@ -784,22 +784,22 @@ export function isAppleSiliconCheck(renderer: string): boolean {
 
 export function cleanGPUName(renderer: string): string {
   let name = renderer
-    .replace(/^ANGLE\s*\(\s*/, "")
-    .replace(/\)\s*$/, "")
-    .replace(/,\s*ANGLE Metal Renderer:\s*/, " — ")
-    .replace(/,\s*Unspecified Version\s*/i, "")
-    .replace(/,\s*Direct3D.*$/i, "")
-    .replace(/,\s*OpenGL.*$/i, "")
-    .replace(/,\s*Vulkan.*$/i, "")
-    .replace(/\s+Direct3D\d*/i, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^ANGLE ?\( ?/, "")
+    .replace(/\)$/, "")
+    .replace(/, ?ANGLE Metal Renderer: ?/, " — ")
+    .replace(/, ?Unspecified Version ?/i, "")
+    .replace(/, ?(?:Direct3D|OpenGL|Vulkan).*$/i, "")
+    .replace(/ Direct3D\d*/i, "")
     .replace(/vs_\d+_\d+.*$/, "")
     .replace(/\(0x[0-9A-Fa-f]+\)/g, "")
-    .replace(/\s*\(\d+\s*GB\)/gi, "")
-    .replace(/\s+\d+\s*GB\b/gi, "")
-    .replace(/^(NVIDIA|AMD|Intel),\s*\1\b/i, "$1")
+    .replace(/ ?\(\d+ ?GB\)/gi, "")
+    .replace(/ \d+ ?GB\b/gi, "")
+    .replace(/^(NVIDIA|AMD|Intel), ?\1\b/i, "$1")
     .replace(/\s{2,}/g, " ")
     .trim();
-  const metalMatch = name.match(/Apple\s*(?:—\s*)?(.+)/i);
+  const metalMatch = name.match(/Apple ?(?:— ?)?(.+)/i);
   if (metalMatch) {
     const appleName = metalMatch[1]?.trim();
     if (appleName) name = appleName;

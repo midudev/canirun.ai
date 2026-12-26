@@ -422,6 +422,11 @@ describe("parseVRAMFromName", () => {
 // ── cleanGPUName ─────────────────────────────────────────────
 
 describe("cleanGPUName", () => {
+  it("normalizes whitespace when removing renderer, VRAM and driver details", () => {
+    expect(cleanGPUName("  ANGLE ( AMD,  AMD Radeon\tRX 7900 XTX (24  GB),  Vulkan 1.3 )  ")).toBe("AMD Radeon RX 7900 XTX");
+    expect(isSanitizedRenderer("Radeon HD 3200 Graphics,  OR SIMILAR   ")).toBe(true);
+  });
+
   it("strips ANGLE wrapper", () => {
     expect(cleanGPUName("ANGLE (NVIDIA GeForce RTX 4090, Direct3D11)")).toBe(
       "NVIDIA GeForce RTX 4090"

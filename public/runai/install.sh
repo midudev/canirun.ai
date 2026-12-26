@@ -115,7 +115,7 @@ git -C "$src" checkout --quiet --detach "$revision" </dev/null
   if [ "${1:-}" = --release ]; then
     [ "$(bun -p 'require("./packages/runai/package.json").version' </dev/null)" = "$2" ] || exit 1
   fi
-  pnpm install --frozen-lockfile --filter @canirun/runai... </dev/null
+  pnpm install --frozen-lockfile --ignore-scripts --filter @canirun/runai... </dev/null
   pnpm --filter @canirun/compatibility --filter @canirun/models build </dev/null
   pnpm --filter @canirun/runai build </dev/null
 )

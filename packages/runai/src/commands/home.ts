@@ -16,16 +16,13 @@ import { ensureDaemon } from "./daemon";
 async function discoverRuntime(screen: ExplorerScreen, autoStart?: string) {
   try {
     const identity = autoStart && process.env.RUNAI_AUTO_SERVE !== "0"
-      ? await ensureDaemon(autoStart, RUNAI_DEFAULT_PORT, true)
+      ? await ensureDaemon(autoStart, RUNAI_DEFAULT_PORT)
       : await getApiServerIdentity();
     if (!identity) {
       screen.api = await isPortInUse() ? "busy" : "off";
       return;
     }
     screen.api = "active";
-    if (process.env.RUNAI_API_KEY && !identity.requiresKey) {
-      screen.notice = "Restart the API to apply RUNAI_API_KEY.";
-    }
     const status = await runtimeClient(RUNAI_DEFAULT_PORT, identity).status();
     screen.loadedPath = status.path;
     screen.runtimeContext = status.contextSize;

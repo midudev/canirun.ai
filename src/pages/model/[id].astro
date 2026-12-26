@@ -581,14 +581,14 @@ const modelFaqs = [
                   runai
                 </a>
                 <span class="rounded-full border border-accent/25 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-accent">
-                  {requiresLlama12(model.id) ? "Homebrew · Apple silicon" : "Recommended"}
+                  Recommended
                 </span>
               </div>
               <p class="mb-2 text-xs leading-relaxed text-secondary">
                 {runaiSource.kind === "ollama"
                   ? `Downloads the ${runaiSource.quant} GGUF (${(runaiSource.bytes / 1024 ** 3).toFixed(1)} GiB) from the Ollama library and starts a local chat. No Ollama installation required.`
                   : "Downloads a GGUF from the publisher on Hugging Face and starts a local chat."}
-                {requiresLlama12(model.id) && " Requires the Apple silicon Homebrew build of runai 0.3.0 or later."}
+                {requiresLlama12(model.id) && " Use runai 0.3.1 or later."}
               </p>
               <div class="flex items-center gap-2 rounded-md border border-edge bg-surface px-3 py-1.5">
                 <code class="min-w-0 flex-1 truncate font-mono text-[13px] text-primary">

@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import native from "../native.json";
 import {
   RUNAI_CONTEXT_SIZE,
   RUNAI_KEEP_ALIVE_MS,
@@ -250,10 +251,18 @@ async function assertMainChatModel(modelPath: string): Promise<void> {
   }
 }
 
-async function ensureLlama() {
+export async function ensureLlama() {
   if (!cachedLlama) {
     const { getLlama, LlamaLogLevel } = await requireLlamaModule();
-    cachedLlama = await getLlama({ logLevel: LlamaLogLevel.error });
+    // The binding's own prebuilt packages and bundled sources lag the reviewed release.
+    const llama = await getLlama({
+      logLevel: LlamaLogLevel.error, build: "never", skipDownload: true, usePrebuiltBinaries: false,
+    });
+    if (llama.llamaCppRelease?.repo !== native.repository || llama.llamaCppRelease.release !== native.release) {
+      await llama.dispose();
+      throw new Error(`This build requires llama.cpp ${native.release}. Reinstall runai before loading a model.`);
+    }
+    cachedLlama = llama;
   }
   return cachedLlama;
 }

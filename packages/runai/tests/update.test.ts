@@ -72,8 +72,7 @@ describe("isSourceCheckout", () => {
 describe("fetchLatestVersion", () => {
   test("uses npm when it returns a version", async () => {
     const fetchImpl = async (input: Parameters<typeof fetch>[0]) => {
-      const url = String(input);
-      if (url.includes("registry.npmjs.org")) {
+      if (new URL(String(input)).origin === "https://registry.npmjs.org") {
         return new Response(JSON.stringify({ version: "0.4.0" }), { status: 200 });
       }
       return new Response("missing", { status: 404 });
@@ -83,8 +82,7 @@ describe("fetchLatestVersion", () => {
 
   test("falls back to GitHub when npm is unavailable", async () => {
     const fetchImpl = async (input: Parameters<typeof fetch>[0]) => {
-      const url = String(input);
-      if (url.includes("github.com")) {
+      if (new URL(String(input)).origin === "https://api.github.com") {
         return new Response(JSON.stringify({ tag_name: "runai-v0.5.0" }), { status: 200 });
       }
       return new Response("down", { status: 503 });
@@ -133,7 +131,7 @@ describe("managed GitHub updates", () => {
     const calls: string[] = [];
     const fetchImpl = async (input: Parameters<typeof fetch>[0]) => {
       calls.push(String(input));
-      if (String(input).includes("raw.githubusercontent.com")) {
+      if (new URL(String(input)).origin === "https://raw.githubusercontent.com") {
         return Response.json({ name: "@canirun/runai", version: "0.2.2" });
       }
       return calls.length === 1 ? Response.json({ tag_name: "runai-v0.2.3" }) : new Response(null, { status: 404 });
@@ -141,6 +139,6 @@ describe("managed GitHub updates", () => {
     const options = { fetchImpl: Object.assign(fetchImpl, { preconnect: fetch.preconnect }), sourceCheckout: true };
     expect(await fetchLatestVersion(options)).toBe("0.2.3");
     expect(await fetchLatestVersion(options)).toBe("0.2.2");
-    expect(calls.some(url => url.includes("npmjs.org"))).toBe(false);
+    expect(calls.map(url => new URL(url).origin)).not.toContain("https://registry.npmjs.org");
   });
 });
