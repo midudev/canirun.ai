@@ -106,6 +106,9 @@ const profiles: Record<string, number> = {
   "nemotron-3.5-lightning-30b-a3b": kv(6, 2, 128),
   "nemotron-cascade-3-30b-a3b": kv(6, 2, 128),
   "nemotron-3.5-bolt-74b-a9b": kv(8, 2, 128),
+  "nemotron-cascade-2-30b-a3b": kv(6, 2, 128),
+  "nemotron-3-nano-omni-30b-a3b": kv(6, 2, 128),
+  "nemotron-3-super-120b-a12b": kv(8, 2, 128),
   // NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 text_config — 18 of 42 layers share cache.
   "nemotron-3.5-bolt-e4b": kv(4, 2, 512),
   "ornith-1.0-9b": kv(8, 4, 256),
