@@ -126,3 +126,12 @@ describe("context-aware API", () => {
     }
   });
 });
+
+describe("findModel", () => {
+  // gemma4-31b (base) normalizes to the same token as the gemma4:31b tag,
+  // which belongs to the instruct model.
+  it("resolves a literal Ollama tag before a normalized id", () => {
+    expect(findModel("gemma4:31b")?.id).toBe("gemma4-31b-it");
+    expect(findModel("gemma4-31b")?.id).toBe("gemma4-31b");
+  });
+});

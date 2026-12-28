@@ -247,10 +247,18 @@ function scoreModelQuery(entry: CatalogEntry, q: ReturnType<typeof normalizeQuer
   score: number;
 } | null {
   const { id, name, ollama, ollamaFamily, compactId, compactOllama, compactName, repo, ggufRepo } = entry;
-  if (id === q.raw || id === q.withoutLatest || compactId === q.compact) {
+  if (id === q.raw || id === q.withoutLatest) {
     return { kind: "exact", score: 1000 };
   }
-  if (ollama && (ollama === q.raw || ollama === q.withoutLatest || compactOllama === q.compact)) {
+  // A literal Ollama tag beats an id that only matches once punctuation is
+  // dropped: "gemma4:31b" is gemma4-31b-it's tag, not the gemma4-31b base model.
+  if (ollama && (ollama === q.raw || ollama === q.withoutLatest)) {
+    return { kind: "exact", score: 995 };
+  }
+  if (compactId === q.compact) {
+    return { kind: "exact", score: 992 };
+  }
+  if (ollama && compactOllama === q.compact) {
     return { kind: "exact", score: 990 };
   }
   if (repo && (repo === q.withoutLatest || repo === q.repo)) {

@@ -214,6 +214,49 @@ describe("Inkling 2 Mini", () => {
   });
 });
 
+// Tags from the official Ollama library: ollama.com/library/gemma4/tags and
+// ollama.com/library/ornith-1.5/tags.
+describe("Gemma 4 and Ornith 1.5 Ollama tags", () => {
+  it.each([
+    ["gemma4-e2b-it", "gemma4:e2b"],
+    ["gemma4-e4b-it", "gemma4:e4b"],
+    ["gemma4-12b-it", "gemma4:12b"],
+    ["gemma4-26b-a4b-it", "gemma4:26b-a4b"],
+    ["gemma4-31b-it", "gemma4:31b"],
+    ["ornith-1.5-9b", "ornith-1.5:9b"],
+    ["ornith-1.5-35b-a3b", "ornith-1.5:35b"],
+    ["ornith-1.5-122b", "ornith-1.5:122b"],
+    ["ornith-1.5-397b", "ornith-1.5:397b"],
+  ])("%s -> %s", (id, ollamaId) => {
+    expect(byId(id).ollamaId).toBe(ollamaId);
+  });
+
+  // Ollama only ships the instruct weights; the base model has no tag.
+  it("leaves the Gemma 4 31B base model without an Ollama tag", () => {
+    expect(byId("gemma4-31b").ollamaId).toBeUndefined();
+  });
+});
+
+describe("Ornith 1.5 397B", () => {
+  const model = byId("ornith-1.5-397b");
+
+  // 403.4B in the checkpoint, Qwen 3.5 397B-A17B architecture with 512
+  // experts and 10 routed per token.
+  // https://huggingface.co/ornith-ai/Ornith-1.5-397B
+  it("is a 403.4B MoE with 17B active", () => {
+    expect(model.architecture).toBe("moe");
+    expect(model.paramsBillions).toBe(403.4);
+    expect(getEvaluationOptions(model).activeParamsBillions).toBe(17);
+    expect(model.contextLength).toBe(262144);
+  });
+
+  it("uses official distribution channels", () => {
+    expect(model.url).toBe("https://huggingface.co/ornith-ai/Ornith-1.5-397B");
+    expect(model.ggufRepo).toBe("ornith-ai/Ornith-1.5-397B-GGUF");
+    expect(model.license).toBe("MIT");
+  });
+});
+
 describe("new releases supersede their predecessors", () => {
   it.each([
     ["ornith-1.0-9b", "ornith-1.5-9b"],
