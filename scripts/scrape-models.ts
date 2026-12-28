@@ -1,13 +1,13 @@
-#!/usr/bin/env -S pnpm exec tsx
+#!/usr/bin/env -S bunx tsx
 /**
  * HuggingFace model scraper for CanIRun.ai
  * Fetches model metadata and computes RAM/VRAM requirements.
  * Outputs data/models.json consumed by the Astro site.
  *
  * Usage:
- *   pnpm scrape
- *   pnpm scrape -- --discover
- *   pnpm scrape -- --discover -n 50
+ *   bun run scrape
+ *   bun run scrape --discover
+ *   bun run scrape --discover -n 50
  */
 
 import { writeFile } from "node:fs/promises";

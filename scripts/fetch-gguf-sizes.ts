@@ -1,9 +1,9 @@
-#!/usr/bin/env -S pnpm exec tsx
+#!/usr/bin/env -S bunx tsx
 /**
  * Fetches real GGUF file sizes from HuggingFace for all catalog models.
  * Outputs src/data/gguf-sizes.json consumed by models.ts to override estimated disk sizes.
  *
- * Usage: pnpm exec tsx scripts/fetch-gguf-sizes.ts
+ * Usage: bunx tsx scripts/fetch-gguf-sizes.ts
  */
 
 import { models } from "../src/data/models";

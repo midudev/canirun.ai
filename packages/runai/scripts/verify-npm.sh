@@ -3,18 +3,18 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-pnpm run package:npm
+bun run package:npm
 archive="$PWD/out/runai-npm.tgz"
-(cd out/npm && pnpm pack --out "$archive" --silent)
-pnpm_version=$(pnpm --version)
+(cd out/npm && bun pm pack --filename "$archive" --ignore-scripts --quiet)
 sandbox=$(mktemp -d)
 trap 'rm -r -- "$sandbox"' EXIT
 cd "$sandbox"
-printf '{"name":"runai-consumer","private":true,"packageManager":"pnpm@%s"}\n' "$pnpm_version" >package.json
-pnpm add --ignore-scripts "$archive"
-pnpm audit --prod
-pnpm audit signatures
-if grep -Eq "^  (tar@|cmake-js@|'?@node-llama-cpp/)" pnpm-lock.yaml; then
+printf '{"name":"runai-consumer","private":true}\n' >package.json
+# The hoisted layout lets npm check the registry signatures, which Bun does not do yet.
+bun add --ignore-scripts --linker hoisted "$archive"
+bun audit --prod
+npm audit signatures
+if grep -Eq '^    "(tar|cmake-js|@node-llama-cpp/[^"]+)": \[' bun.lock; then
   echo "Unexpected native build tools or unreviewed binaries in the public CLI package." >&2
   exit 1
 fi

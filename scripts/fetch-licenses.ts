@@ -1,9 +1,9 @@
-#!/usr/bin/env -S pnpm exec tsx
+#!/usr/bin/env -S bunx tsx
 /**
  * Fetch license information for all models from HuggingFace API.
  * Outputs src/data/licenses.json with { [modelId]: "license name" }
  *
- * Usage:  pnpm exec tsx scripts/fetch-licenses.ts
+ * Usage:  bunx tsx scripts/fetch-licenses.ts
  */
 
 const HF_API = "https://huggingface.co/api/models";

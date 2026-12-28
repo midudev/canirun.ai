@@ -8,10 +8,10 @@ Instructions for agents working in this repository.
 
 That includes, among others:
 
-- `pnpm astro check` / `astro check`
-- `tsc`, `tsc --noEmit`, `pnpm packages:typecheck`
-- `eslint`, `pnpm lint`, or any other lint command
-- `pnpm test` / `vitest` unless explicitly requested
+- `bun run astro check` / `astro check`
+- `tsc`, `tsc --noEmit`, `bun run packages:typecheck`
+- `eslint`, `bun run lint`, or any other lint command
+- `bun run test` / `vitest` unless explicitly requested
 
 Reason: these commands are slow in this project and rarely tell the agent anything that `ReadLints` on the edited files would not. Trust `ReadLints` and manual inspection unless the user asks otherwise.
 
@@ -19,7 +19,7 @@ If the user says something like "check types", "run the typecheck", "run the tes
 
 ## Package manager
 
-Always use `pnpm` unless a `bun.lock` exists in the subpackage (then use `bun`). Never `npm`.
+Always use `bun`. Never `npm`, `pnpm` or `yarn`.
 
 ## Model catalog: official sources only
 

@@ -6,11 +6,6 @@ import { checkForCliUpdate, isSourceCheckout, managedInstaller } from "../update
 
 const INSTALL_HINT = "curl -fsSL https://canirun.ai/runai/install.sh | bash";
 
-async function resolvePnpm(): Promise<string | null> {
-  const which = Bun.which("pnpm");
-  return which ?? null;
-}
-
 export async function handleUpdate(args: string[]): Promise<void> {
   const asJson = hasFlag(args, "--json");
   const checkOnly = hasFlag(args, "--check");
@@ -81,25 +76,16 @@ export async function handleUpdate(args: string[]): Promise<void> {
     if (await child.exited !== 0) throw new Error("Could not install the verified GitHub release.");
     return;
   }
-  const pnpm = await resolvePnpm();
-  if (!pnpm) {
-    p.log.error("pnpm was not found in PATH.");
-    p.log.info("Reinstall runai with:");
-    p.log.info(`  ${INSTALL_HINT}`);
-    process.exitCode = 1;
-    return;
-  }
-
   if (!/^\d+\.\d+\.\d+$/.test(update.latest)) throw new Error("Invalid release version");
   p.log.step(`Updating runai to ${update.latest}...`);
-  const proc = Bun.spawn([pnpm, "add", "--global", `${RUNAI_NPM_PACKAGE}@${update.latest}`], {
+  const proc = Bun.spawn([process.execPath, "add", "--global", `${RUNAI_NPM_PACKAGE}@${update.latest}`], {
     stdout: "inherit",
     stderr: "inherit",
     stdin: "ignore",
   });
   const exitCode = await proc.exited;
   if (exitCode !== 0) {
-    p.log.error(`pnpm exited with code ${exitCode}.`);
+    p.log.error(`Bun exited with code ${exitCode}.`);
     p.log.info("You can also reinstall with:");
     p.log.info(`  ${INSTALL_HINT}`);
     process.exitCode = 1;
@@ -107,5 +93,8 @@ export async function handleUpdate(args: string[]): Promise<void> {
   }
 
   p.log.success(`runai ${update.latest} installed.`);
+  if (/[\\/]pnpm[\\/]/.test(import.meta.path)) {
+    p.log.warn(`Remove the previous copy with \`pnpm remove --global ${RUNAI_NPM_PACKAGE}\`.`);
+  }
   p.log.info("Open a new terminal or run `runai --version` to confirm.");
 }

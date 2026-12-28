@@ -1,4 +1,4 @@
-#!/usr/bin/env -S pnpm exec tsx
+#!/usr/bin/env -S bunx tsx
 /**
  * Ultimate Ollama model catalog scraper.
  *
@@ -12,9 +12,9 @@
  * 4. Compare against src/data/models.ts and report missing models.
  *
  * Usage:
- *   pnpm exec tsx scripts/scrape-ollama.ts
- *   pnpm exec tsx scripts/scrape-ollama.ts --limit 10
- *   pnpm exec tsx scripts/scrape-ollama.ts --out src/data/ollama-catalog.json
+ *   bunx tsx scripts/scrape-ollama.ts
+ *   bunx tsx scripts/scrape-ollama.ts --limit 10
+ *   bunx tsx scripts/scrape-ollama.ts --out src/data/ollama-catalog.json
  */
 
 import { writeFileSync, mkdirSync, readFileSync, existsSync } from "fs";

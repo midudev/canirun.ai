@@ -20,7 +20,7 @@ When adding or updating a model in `packages/models/src/index.ts`:
 
 ## Local Development
 
-**Prerequisites:** [Node.js](https://nodejs.org) 24.22+ (24.x) and [pnpm](https://pnpm.io) 12
+**Prerequisites:** [Node.js](https://nodejs.org) 24.22+ (24.x) and [Bun](https://bun.sh)
 
 ```bash
 # Fork and clone the repository
@@ -28,13 +28,13 @@ git clone https://github.com/<your-username>/canirun.ai.git
 cd canirun.ai
 
 # Install dependencies
-pnpm install
+bun install
 
 # Create the local D1 database (first time only)
-pnpm db:migrate:local
+bun run db:migrate:local
 
 # Start the development server
-pnpm dev
+bun run dev
 ```
 
 The site will be available at [http://localhost:4321](http://localhost:4321).
