@@ -92,6 +92,14 @@ describe("recommendTopModels", () => {
     }
   });
 
+  // gemma4-31b (base) compacts to the same token as the gemma4:31b tag,
+  // which belongs to the instruct model.
+  test("resolves a literal Ollama tag before a compacted id", () => {
+    const big = { ...hw, ramGB: 128, totalUsableRAM: 128 };
+    expect(findModelByName("gemma4:31b", big)?.id).toBe("gemma4-31b-it");
+    expect(findModelByName("gemma4-31b", big)?.id).toBe("gemma4-31b");
+  });
+
   test("scores Meta's downloadable Glimmer weights independently of estimated web quants", () => {
     expect(findModelByName("muse-glimmer-1.5:30b", hw)).toMatchObject({
       id: "muse-glimmer-1.5-30b", quant: "Q4_K", diskNeededGB: 14.6,

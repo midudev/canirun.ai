@@ -76,6 +76,7 @@ const MODEL_HF_REPOS: Record<string, string> = {
   "nemotron-3.5-lightning-30b-a3b": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
   "ornith-1.5-35b-a3b": "ornith-ai/Ornith-1.5-35B-A3B",
   "ornith-1.5-122b": "ornith-ai/Ornith-1.5-122B",
+  "ornith-1.5-397b": "ornith-ai/Ornith-1.5-397B",
   "qwen3.8-flash-next": "Qwen/Qwen3.8-Flash-Next",
   "glm-5.3-flash": "zai-org/GLM-5.3-Flash",
   "deepseek-v4.1-flash": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
