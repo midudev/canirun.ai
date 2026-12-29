@@ -380,6 +380,10 @@ export const GPU_DB: Record<string, { vram: number; bw: number; cores: number }>
   "Radeon 660M": { vram: 0, bw: 77, cores: 384 },
   "Vega 8": { vram: 0, bw: 51, cores: 512 },
   "Vega 7": { vram: 0, bw: 51, cores: 448 },
+  // ASRock BC-250: cut-down PS5 APU (Cyan Skillfish, gfx1013), 16 GB GDDR6 shared by CPU and GPU,
+  // 24 of 40 CUs enabled (1,536 shaders). 256-bit @ 14 Gbps is ~448 GB/s peak; ~357 GB/s measured in the field.
+  // Source: BC-250 community docs and field reports (rowie.at/en/ki-box)
+  "BC-250": { vram: 0, bw: 357, cores: 1536 },
 
   // Intel Arc Laptop GPUs
   // Source: Intel official product specs
@@ -1869,7 +1873,7 @@ export function getGPUCategory(name: string): string {
   if (name.startsWith("RX 6")) return "AMD RX 6000";
   if (name.startsWith("RX 5")) return "AMD RX 5000";
   if (name === "Radeon VII") return "AMD Older";
-  if (name.startsWith("Radeon") || name.startsWith("Ryzen") || /^Vega \d$/.test(name)) return "AMD Integrated";
+  if (name.startsWith("Radeon") || name.startsWith("Ryzen") || name.startsWith("BC-250") || /^Vega \d$/.test(name)) return "AMD Integrated";
   if (name.startsWith("RX") || name.startsWith("Vega")) return "AMD Older";
   if (/^Arc (Graphics|B3\d0|1\d0[VT])$/.test(name)) return "Intel Integrated";
   if (name.startsWith("Arc")) return "Intel Arc";
