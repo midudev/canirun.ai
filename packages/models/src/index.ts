@@ -252,7 +252,7 @@ function diffusionRam(paramsB: number, companionGB: number): { min: number; rec:
 }
 
 // ── Real GGUF file sizes from HuggingFace ─────────────────
-// Run `pnpm exec tsx scripts/fetch-gguf-sizes.ts` to regenerate.
+// Run `bunx tsx scripts/fetch-gguf-sizes.ts` to regenerate.
 import ggufSizesData from "./gguf-sizes.json";
 import { publishedQuant } from "./runai.js";
 const ggufSizes: Record<string, Record<string, number>> = ggufSizesData;

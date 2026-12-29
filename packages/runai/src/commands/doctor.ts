@@ -205,7 +205,7 @@ export async function handleDoctor(args: string[]): Promise<void> {
       name: "node-llama-cpp",
       status: "fail",
       detail: error instanceof Error ? error.message : "runtime init failed",
-      fix: "Reinstall runai or rebuild the pinned native runtime with pnpm --filter @canirun/runai build.",
+      fix: "Reinstall runai or rebuild the pinned native runtime with bun run --filter @canirun/runai build.",
     });
   }
 

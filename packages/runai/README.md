@@ -16,15 +16,15 @@ Use `brew upgrade midudev/tap/runai` to update. All distributions use llama.cpp 
 
 ## Install from the npm registry
 
-Install [Bun](https://bun.sh/) 1.4.5 or later, then run
+Install [Bun](https://bun.sh/) 1.5.0 or later, then run
 
 ```bash
-pnpm add -g @midudev/runai
+bun add -g @midudev/runai
 run-ai doctor
 run-ai
 ```
 
-The package provides both `runai` and `run-ai`. An unrelated CLI also uses the name `runai`. If you already have that command, use a local install and `pnpm exec run-ai` to avoid a global name conflict.
+The package provides both `runai` and `run-ai`. An unrelated CLI also uses the name `runai`. If you already have that command, use a local install and `bun run run-ai` to avoid a global name conflict.
 
 The npm distribution includes the model catalog, compatibility checks and the runtime JavaScript from [node-llama-cpp](https://github.com/withcatai/node-llama-cpp) under its MIT license. CI builds the native bindings from the pinned upstream source for macOS and glibc Linux (x64 and ARM64), including Metal on Apple silicon and Vulkan on Linux x64. No native compiler or postinstall script is required. For CUDA or musl Linux, use the [source installer](https://canirun.ai/runai/install.sh).
 
@@ -57,8 +57,7 @@ With redirected input or output, `runai` prints up to five recommendations and e
 
 - Supported installer platforms: macOS, Linux, and WSL.
 - Model recommendation quality is currently optimized for macOS/Apple Silicon.
-- [pnpm](https://pnpm.io/) installed.
-- [Bun](https://bun.sh/) 1.4.5 or later.
+- [Bun](https://bun.sh/) 1.5.0 or later.
 - Source builds require Node.js with headers, CMake, a C++20 compiler, `tar` and `patch`. The first build verifies the pinned llama.cpp archive and compiles the binding. Subsequent builds reuse it. On Linux, set `RUNAI_NATIVE_BACKEND=cpu`, `cuda` or `vulkan` to choose a backend. GPU builds need the corresponding development toolkit.
 
 ## Development setup
@@ -66,16 +65,16 @@ With redirected input or output, `runai` prints up to five recommendations and e
 From the repository root, build and run the local executable without changing your installed CLI.
 
 ```bash
-pnpm install --frozen-lockfile
-pnpm packages:build
-pnpm --filter @canirun/runai build
+bun install --frozen-lockfile
+bun run packages:build
+bun run --filter @canirun/runai build
 ./packages/runai/bin/runai
 ```
 
 For subsequent edits to the CLI, run the source directly.
 
 ```bash
-pnpm --filter @canirun/runai dev
+bun run --filter @canirun/runai dev
 ```
 
 ## Quick start
@@ -140,13 +139,13 @@ The API requires a bearer key. On the first start, runai creates one for you. Af
 To control startup manually, set `RUNAI_AUTO_SERVE=0` and use `runai serve --detach` for background operation or the following command for foreground operation.
 
 ```bash
-pnpm run serve -- --model /path/to/model.gguf --port 11435
+bun run serve --model /path/to/model.gguf --port 11435
 ```
 
 Equivalent alias:
 
 ```bash
-pnpm run api -- --model /path/to/model.gguf
+bun run api --model /path/to/model.gguf
 ```
 
 Endpoints:
@@ -186,9 +185,9 @@ runai api-key --header | curl --noproxy '*' -H @- -N http://127.0.0.1:11435/v1/c
 Validates runtime, directory access, `node-llama-cpp`, and model consistency:
 
 ```bash
-pnpm run dev -- doctor
-pnpm run dev -- doctor --json
-pnpm run dev -- doctor --model /path/to/model.gguf
+bun run dev doctor
+bun run dev doctor --json
+bun run dev doctor --model /path/to/model.gguf
 ```
 
 ## Local API security
@@ -220,20 +219,20 @@ The CLI restricts its default directories to `0700`, including older installatio
 
 ## Packaging
 
-The workspace package stays private under `@canirun/runai`. After the development build, run `pnpm --filter @canirun/runai run verify:npm` from the repository root. This builds a host-specific `packages/runai/out/runai-npm.tgz`, installs it in a temporary project and checks its dependency audit, signatures, executables and native runtime. Publish only the multi-platform tarball from the signed CI release as `@midudev/runai`.
+The workspace package stays private under `@canirun/runai`. After the development build, run `bun run --filter @canirun/runai verify:npm` from the repository root. This builds a host-specific `packages/runai/out/runai-npm.tgz`, installs it in a temporary project and checks its dependency audit, signatures, executables and native runtime. Publish only the multi-platform tarball from the signed CI release as `@midudev/runai`.
 
 The native source tag, original commit, archive checksum and binding patch checksum are pinned in `native.json`. CI checks the original commit against OSV and records each binary's SHA-256 in `runai-components.json`. The runtime refuses mismatched releases and disables fallback downloads and automatic compilation.
 
 ## Package Scripts
 
 ```bash
-pnpm run dev
-pnpm run build
-pnpm run test
-pnpm run recommend
-pnpm run browse
-pnpm run serve
-pnpm run api
+bun run dev
+bun run build
+bun run test
+bun run recommend
+bun run browse
+bun run serve
+bun run api
 ```
 
 Run `bun scripts/update-gguf-sizes.ts` after changing the publisher GGUF repositories. Review the generated sizes and quantizations in `src/gguf-sizes.json`. The installer still verifies publisher metadata and file digests at download time.
@@ -260,7 +259,7 @@ macOS / Linux:
 ./install/install.sh
 ```
 
-The installer fetches the Git commit published at `https://canirun.ai/runai/revision.txt`, verifies the checkout and installs with the frozen lockfile. Missing Bun and pnpm executables are bootstrapped from pinned upstream releases with SHA-256 verification. Existing local edits stop the update.
+The installer fetches the Git commit published at `https://canirun.ai/runai/revision.txt`, verifies the checkout and installs with the frozen lockfile. If Bun is missing, it is bootstrapped from a pinned upstream release with SHA-256 verification. Existing local edits stop the update.
 
 On supported systems the installer verifies the SHA-256 of the matching release archive and extracts only the native modules for your platform. A checksum mismatch stops installation. CUDA, musl Linux, custom backends, incompatible binaries and source revisions without a matching release pin require the source build tools listed above.
 
@@ -286,4 +285,4 @@ To uninstall (macOS / Linux / WSL):
 curl -fsSL https://canirun.ai/runai/uninstall.sh | bash
 ```
 
-This also deletes downloaded models and data in `~/.runai`. Bun and pnpm are left installed.
+This also deletes downloaded models and data in `~/.runai`. Bun is left installed.

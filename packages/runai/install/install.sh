@@ -3,13 +3,12 @@ set -euo pipefail
 umask 077
 
 # Bootstrap only verified release assets. Update the SHA-256 pins with the versions.
-BUN_VERSION=1.4.5
-PNPM_VERSION=12.29.0
+BUN_VERSION=1.5.0
 PREBUILT_VERSION=0.3.1
 REPO=https://github.com/midudev/canirun.ai.git
 case "$(uname -s)" in
-  Darwin) os=darwin; export PNPM_HOME="${PNPM_HOME:-$HOME/Library/pnpm}" ;;
-  Linux) os=linux; export PNPM_HOME="${PNPM_HOME:-$HOME/.local/share/pnpm}" ;;
+  Darwin) os=darwin ;;
+  Linux) os=linux ;;
   *) echo "runai supports macOS, Linux and WSL." >&2; exit 1 ;;
 esac
 case "$(uname -m)" in
@@ -34,18 +33,12 @@ verified_asset() {
   local asset="$1" url="$2" hash actual
   case "$asset" in
     runai-npm.tgz) hash=67feedb83caa545bef3280f944625b265288276d82ca8fd465549dce51621e7d ;;
-    bun-darwin-aarch64.zip) hash=b5d6bc2e13caf14e57c89661e89efd073ff16165b41bfe43882616410609cd10 ;;
-    bun-darwin-x64-baseline.zip) hash=fb0121739a7e80e7511b6bfe4d2116422b48ba18a013acadef0c425348e95891 ;;
-    bun-linux-aarch64-musl.zip) hash=d655765d3a0c0fdf707e27c7aa1a4f2c84f1bbc1f759db7e6e3d3c5be414396c ;;
-    bun-linux-aarch64.zip) hash=18656a3bf0ea5641f5796ae4213b75255579a70a0fded2f337933785568cdf84 ;;
-    bun-linux-x64-baseline.zip) hash=dcb23a18a1c2fff12d57bcef696dbbb42eb67fde29f43816ecb595459a24c463 ;;
-    bun-linux-x64-musl-baseline.zip) hash=96fb94108eed872ff623ed39007d6b5699a83a5d0086fcfba84921c18145e3e6 ;;
-    pnpm-darwin-arm64.tar.gz) hash=4718bb2908ac21ceab16abc4d9d075d9ef4c4998982e95b334846f9386381a52 ;;
-    pnpm-darwin-x64.tar.gz) hash=432c7ca3b4b4789a176dd5760d881d45dc87fad1464eed3c838be2654c95dcb9 ;;
-    pnpm-linux-arm64-musl.tar.gz) hash=0743d9881b6fb531ed44c0c92fde9a064e77c0227d9762794e5efe4a5b7bad01 ;;
-    pnpm-linux-arm64.tar.gz) hash=62da1af9a1f23233c9871b5501cfc5ba380d985f9e584018871314d7359780e2 ;;
-    pnpm-linux-x64-musl.tar.gz) hash=c996895e2487dc6946336576d188f24ac2ed315759f109bea0ef529deeac3b06 ;;
-    pnpm-linux-x64.tar.gz) hash=a53b536f534d100d1b1d7e7409495910bd52b2014a73156ae1dd463db8b61eaf ;;
+    bun-darwin-aarch64.zip) hash=f194c2c97c18cf3b1e55b5be86bcc6f31d8fb614e196da266986df44027e6e67 ;;
+    bun-darwin-x64-baseline.zip) hash=4a680c67c2534ead464546ef32f541a74de6559790ff9876e029e937d0dfc4ec ;;
+    bun-linux-aarch64-musl.zip) hash=b5f0ded586b0df8b01e6ed6747c7e34fe3deed2f3e2a5600c5c43172b2af2d43 ;;
+    bun-linux-aarch64.zip) hash=24f0230bcb70747cf48920197a22ba4e057d67636381a3a764b6a77f7062f159 ;;
+    bun-linux-x64-baseline.zip) hash=95e57eecbe15d4570b0353bad0e9eee33656c8a4e533aee867781adbe2da701d ;;
+    bun-linux-x64-musl-baseline.zip) hash=a68553da0160d45be95d8eca6d4a34320877edf6e5b81286d69080cd956bfa74 ;;
     *) echo "No verified release for $asset" >&2; exit 1 ;;
   esac
   download "$url/$asset" >"$tmp/$asset"
@@ -75,19 +68,12 @@ if ! command -v bun >/dev/null; then
 fi
 bun_version=$(bun --version </dev/null)
 if ! [[ "$bun_version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] ||
-  (( BASH_REMATCH[1] < 1 || (BASH_REMATCH[1] == 1 && (BASH_REMATCH[2] < 4 || (BASH_REMATCH[2] == 4 && BASH_REMATCH[3] < 5))) )); then
+  (( BASH_REMATCH[1] < 1 || (BASH_REMATCH[1] == 1 && BASH_REMATCH[2] < 5) )); then
   echo "Upgrade Bun to $BUN_VERSION or newer before installing runai." >&2
   exit 1
 fi
 
-if [ "$(pnpm --version </dev/null 2>/dev/null || true)" != "$PNPM_VERSION" ]; then
-  asset="pnpm-$os-$arch$libc.tar.gz"
-  verified_asset "$asset" "https://github.com/pnpm/pnpm/releases/download/v$PNPM_VERSION"
-  mkdir -p "$tmp/pnpm-bin"
-  tar -xzf "$tmp/$asset" -C "$tmp/pnpm-bin"
-  export PATH="$tmp/pnpm-bin:$PATH"
-fi
-bin_dir=$(pnpm bin --global </dev/null 2>/dev/null || echo "$PNPM_HOME/bin")
+bin_dir="${BUN_INSTALL:-$HOME/.bun}/bin"
 mkdir -p "$bin_dir"
 if [ "${1:-}" = --release ]; then
   [[ "${2:-}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid release version." >&2; exit 1; }
@@ -119,8 +105,10 @@ git -C "$src" checkout --quiet --detach "$revision" </dev/null
   if [ "${1:-}" = --release ]; then
     [ "$(bun -p 'require("./packages/runai/package.json").version' </dev/null)" = "$2" ] || exit 1
   fi
-  pnpm install --frozen-lockfile --ignore-scripts --filter @canirun/runai... </dev/null
-  pnpm --filter @canirun/compatibility --filter @canirun/models build </dev/null
+  # Checkouts from runai 0.3.1 and earlier were installed with pnpm.
+  if [ -d node_modules/.pnpm ]; then rm -rf node_modules packages/*/node_modules; fi
+  bun install --frozen-lockfile --ignore-scripts --filter @canirun/runai </dev/null
+  bun run --filter @canirun/compatibility --filter @canirun/models build </dev/null
   # Install only the native modules from the exact attested release. The CLI
   # and catalog still come from the verified Git revision above.
   version=$(bun -p 'require("./packages/runai/package.json").version' </dev/null)
@@ -150,7 +138,7 @@ git -C "$src" checkout --quiet --detach "$revision" </dev/null
       echo "This system needs a local build of the pinned runtime." >&2
     fi
   fi
-  pnpm --filter @canirun/runai "$build_script" </dev/null
+  bun run --filter @canirun/runai "$build_script" </dev/null
 )
 ln -sfn "$src/packages/runai/bin/runai" "$bin_dir/runai"
 "$bin_dir/runai" doctor </dev/null || echo "Run 'runai doctor' to review the installation."

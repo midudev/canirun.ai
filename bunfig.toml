@@ -1,0 +1,3 @@
+# packages/runai/install and the native build rely on packages/runai/node_modules.
+[install]
+linker = "isolated"

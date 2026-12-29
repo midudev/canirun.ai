@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
 
-// Astro resolves the hashed sprite URL during pnpm build. The CLI-only CI
+// Astro resolves the hashed sprite URL during bun run build. The CLI-only CI
 // job runs the unit suite without generating the website.
 const assets = new URL("../.cloudflare/output/v1/workers/default/assets/", import.meta.url);
 const home = Bun.file(new URL("index.html", assets));

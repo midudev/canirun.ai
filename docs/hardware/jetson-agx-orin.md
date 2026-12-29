@@ -87,7 +87,7 @@ included the hardware-label and selected-name fixes.
 
 ### Reviewer browser checklist
 
-1. Run `pnpm dev` and open `/devices`; search for “Orin”.
+1. Run `bun run dev` and open `/devices`; search for “Orin”.
 2. Open each of these pages and inspect the hardware panel and recommendations:
    - `/device/nvidia-jetson-agx-orin-32-gb`
    - `/device/nvidia-jetson-agx-orin-64-gb`
