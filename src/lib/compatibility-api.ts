@@ -284,6 +284,9 @@ export function findModel(modelId: string): AIModel | null {
   if (!norm) return null;
   return (
     models.find((m) => m.id.toLowerCase() === modelId.toLowerCase()) ??
+    // A literal Ollama tag wins over an id that only matches once normalized:
+    // "gemma4:31b" is gemma4-31b-it's tag, not the gemma4-31b base model.
+    models.find((m) => m.ollamaId?.toLowerCase() === modelId.toLowerCase()) ??
     models.find((m) => normalizeId(m.id) === norm) ??
     models.find((m) => m.ollamaId && normalizeId(m.ollamaId) === norm) ??
     null

@@ -116,6 +116,7 @@ const profiles: Record<string, number> = {
   "ornith-1.0-35b": kv(10, 2, 256),
   "ornith-1.5-35b-a3b": kv(10, 2, 256),
   "ornith-1.5-122b": kv(12, 2, 256),
+  "ornith-1.5-397b": kv(15, 2, 256),
   "spark-x2.6-4b": kv(9, 4, 256),
   "mellum-2.1-12b-a2.5b": kv(7, 4, 128),
   "agents-a1": kv(10, 2, 256),
