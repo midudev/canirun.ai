@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Curated local AI model catalog and quantization metadata for CanIRun.ai",
   "type": "module",
-  "packageManager": "pnpm@12.29.0",
+  "packageManager": "bun@1.5.0",
   "sideEffects": false,
   "homepage": "https://canirun.ai",
   "repository": {
@@ -41,7 +41,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "bun check --no-script -p tsconfig.json",
-    "prepack": "pnpm run build"
+    "prepack": "bun run build"
   },
   "publishConfig": {
     "access": "public"

@@ -103,7 +103,7 @@ describe.concurrent("install/install.sh", () => {
     const home = mkdtempSync(join(tmpdir(), "runai-tools-"));
     try {
       const result = await runProcess("bash", [], {
-        input: "bun() { echo 1.4.5; }\npnpm() { echo 0; }\ncurl() { echo invalid; }\n" +
+        input: "unzip() { echo 'unexpected extraction' >&2; }\ncurl() { echo invalid; }\n" +
           readFileSync(PACKAGE_INSTALL_SCRIPT, "utf8"),
         env: { HOME: home, PATH: "/usr/bin:/bin" },
       });
@@ -119,9 +119,8 @@ describe.concurrent("install/install.sh", () => {
     const root = mkdtempSync(join(tmpdir(), "runai-install-"));
     try {
       const home = join(root, "home");
-      const pnpmBinDir = join(home, ".local", "share", "pnpm", "bin");
+      const binDir = join(home, ".bun", "bin");
       const checkoutBin = join(home, ".local", "share", "runai", "src", "packages", "runai", "bin");
-      mkdirSync(pnpmBinDir, { recursive: true });
       mkdirSync(join(home, ".local", "share", "runai", "src", ".git"), { recursive: true });
       mkdirSync(checkoutBin, { recursive: true });
 
@@ -129,7 +128,13 @@ describe.concurrent("install/install.sh", () => {
       // Shell functions keep this offline. Commands that consume stdin exercise
       // the same pipe boundary as the real installer.
       const tools = `
-bun() { echo 1.4.5; }
+bun() {
+  case "$1" in
+    --version) echo 1.5.0 ;;
+    install) [[ "$2" == --frozen-lockfile && "$3" == --ignore-scripts ]] || exit 1; cat >/dev/null ;;
+    *) cat >/dev/null ;;
+  esac
+}
 curl() { echo ${sha}; }
 git() {
   case "$3" in
@@ -138,20 +143,13 @@ git() {
     fetch|checkout) [[ "$*" == *"${sha}" ]] || exit 1; cat >/dev/null ;;
   esac
 }
-pnpm() {
-  case "$1" in
-    --version) echo 12.29.0 ;;
-    bin) echo "${pnpmBinDir}" ;;
-    install) [[ "$2" == --frozen-lockfile && "$3" == --ignore-scripts ]] || exit 1; cat >/dev/null ;;
-    *) cat >/dev/null ;;
-  esac
-}
+pnpm() { echo "pnpm must not be used" >&2; exit 1; }
 `;
 
       // The pinned runtime must be verified before extraction, including on an upgrade.
       const corruptRuntime = await runProcess("bash", [], {
         input: tools + `
-bun() { if [ "$1" = -p ]; then echo "$PREBUILT_VERSION"; else echo 1.4.5; fi; }
+bun() { if [ "$1" = -p ]; then echo "$PREBUILT_VERSION"; elif [ "$1" = --version ]; then echo 1.5.0; else cat >/dev/null; fi; }
 uname() { if [ "$1" = -s ]; then echo Darwin; else echo arm64; fi; }
 tar() { echo "unexpected extraction" >&2; exit 1; }
 ` + readFileSync(PACKAGE_INSTALL_SCRIPT, "utf8"),
@@ -160,7 +158,7 @@ tar() { echo "unexpected extraction" >&2; exit 1; }
       expect(corruptRuntime.status).toBe(1);
       expect(corruptRuntime.stderr).toContain("SHA-256 mismatch for runai-npm.tgz");
       expect(corruptRuntime.stderr).not.toContain("unexpected extraction");
-      expect(existsSync(join(pnpmBinDir, "runai"))).toBe(false);
+      expect(existsSync(join(binDir, "runai"))).toBe(false);
 
       // Simulate `runai doctor` attaching a reader to stdin when piped into bash.
       writeFileSync(
@@ -179,7 +177,7 @@ tar() { echo "unexpected extraction" >&2; exit 1; }
 
       expect(result.status).toBe(0);
       expect(result.stderr).toBe("");
-      expect(result.stdout).not.toContain("ERR_PNPM_FETCH_404");
+      expect(realpathSync(join(binDir, "runai"))).toBe(realpathSync(join(checkoutBin, "runai")));
       expect(result.stdout).toContain(`Installing runai from ${sha}`);
       expect(result.stdout).toContain("Doctor finished with warnings.");
       expect(result.stdout).toContain("Done.");

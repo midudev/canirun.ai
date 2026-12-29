@@ -1,9 +1,9 @@
-#!/usr/bin/env -S pnpm exec tsx
+#!/usr/bin/env -S bunx tsx
 /**
  * Fetches download counts and likes from HuggingFace API for all models.
  * Outputs src/data/hf-stats.json consumed at build time.
  *
- * Usage: pnpm exec tsx scripts/fetch-hf-stats.ts
+ * Usage: bunx tsx scripts/fetch-hf-stats.ts
  */
 
 import { models } from "../src/data/models";

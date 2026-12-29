@@ -187,7 +187,7 @@ estimated tokens/second). `useCase` and `limit` (1–25, default 5) are optional
 
 ## Getting Started
 
-**Prerequisites:** [Node.js](https://nodejs.org) 24.22+ (24.x) and [pnpm](https://pnpm.io) 12
+**Prerequisites:** [Node.js](https://nodejs.org) 24.22+ (24.x) and [Bun](https://bun.sh)
 
 ```bash
 # Clone the repo
@@ -195,13 +195,13 @@ git clone https://github.com/midudev/canirun.ai.git
 cd canirun.ai
 
 # Install dependencies
-pnpm install
+bun install
 
 # Create the local D1 database (first time only)
-pnpm db:migrate:local
+bun run db:migrate:local
 
 # Start dev server
-pnpm dev
+bun run dev
 ```
 
 Open [localhost:4321](http://localhost:4321) to see the site.
@@ -210,14 +210,14 @@ Open [localhost:4321](http://localhost:4321) to see the site.
 
 | Command | Action |
 |---|---|
-| `pnpm dev` | Start dev server at `localhost:4321` |
-| `pnpm build` | Build production site to `./.cloudflare/output/` |
-| `pnpm preview` | Preview production build locally (workerd) |
-| `pnpm run deploy` | Build and deploy to Cloudflare Workers (`cf deploy --prebuilt`) |
-| `pnpm db:migrate` | Apply D1 migrations (`migrations/`) to the remote database |
-| `pnpm db:migrate:local` | Apply D1 migrations to the local database |
-| `pnpm cf-typegen` | Regenerate `.cloudflare/types/index.d.ts` after changing `cloudflare.config.ts` |
-| `pnpm scrape` | Fetch model stats from HuggingFace |
+| `bun run dev` | Start dev server at `localhost:4321` |
+| `bun run build` | Build production site to `./.cloudflare/output/` |
+| `bun run preview` | Preview production build locally (workerd) |
+| `bun run deploy` | Build and deploy to Cloudflare Workers (`cf deploy --prebuilt`) |
+| `bun run db:migrate` | Apply D1 migrations (`migrations/`) to the remote database |
+| `bun run db:migrate:local` | Apply D1 migrations to the local database |
+| `bun run cf-typegen` | Regenerate `.cloudflare/types/index.d.ts` after changing `cloudflare.config.ts` |
+| `bun run scrape` | Fetch model stats from HuggingFace |
 | `bun scripts/update-intelligence.ts` | Preview changes to curated Artificial Analysis release mappings. Review the sources, then use `--write` to refresh the snapshot. |
 
 ## Project Structure

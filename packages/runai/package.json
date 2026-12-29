@@ -11,13 +11,13 @@
     "dist",
     "install"
   ],
-  "packageManager": "pnpm@12.29.0",
+  "packageManager": "bun@1.5.0",
   "bin": {
     "runai": "./bin/runai"
   },
   "scripts": {
     "dev": "bun src/cli.ts",
-    "build": "bun scripts/build-native.ts && pnpm run build:cli",
+    "build": "bun scripts/build-native.ts && bun run build:cli",
     "build:cli": "bun build ./src/cli.ts --target bun --packages external --outfile ./dist/cli.js",
     "build:native": "bun scripts/build-native.ts",
     "package:npm": "bun scripts/package-npm.ts",
@@ -39,7 +39,7 @@
     "node-llama-cpp": "3.22.4"
   },
   "engines": {
-    "bun": ">=1.4.5"
+    "bun": ">=1.5.0"
   },
   "homepage": "https://canirun.ai",
   "repository": {

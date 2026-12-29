@@ -26,7 +26,7 @@ export default defineConfig({
 			htmlHandling: "drop-trailing-slash",
 		},
 		env: {
-			// D1 migrations live in migrations/ (`pnpm db:migrate`, which passes --dir).
+			// D1 migrations live in migrations/ (`bun run db:migrate`, which passes --dir).
 			DB: bindings.d1({
 				name: "canirun-ai",
 				id: "7af52729-3912-42c8-945e-ef6ef82ca835",

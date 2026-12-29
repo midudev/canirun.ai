@@ -6,7 +6,7 @@ set -euo pipefail
 #   curl -fsSL https://canirun.ai/runai/uninstall.sh | bash
 #
 # Removes the runai command, its source checkout and ~/.runai (downloaded
-# models, database and logs). Bun and pnpm are left installed.
+# models, database and logs). Bun is left installed.
 
 RUNAI_SRC_ROOT="${HOME}/.local/share/runai"
 RUNAI_SRC="${RUNAI_SRC_ROOT}/src"
@@ -21,12 +21,14 @@ esac
 
 echo "Uninstalling runai..."
 
+# runai 0.3.1 and earlier were installed with pnpm. Clean up those copies too.
+BUN_BIN_DIR="${BUN_INSTALL:-${HOME}/.bun}/bin"
 if [ "$(uname -s)" = "Darwin" ]; then
   export PNPM_HOME="${PNPM_HOME:-${HOME}/Library/pnpm}"
 else
   export PNPM_HOME="${PNPM_HOME:-${HOME}/.local/share/pnpm}"
 fi
-export PATH="${PNPM_HOME}:${PNPM_HOME}/bin:${PATH}"
+export PATH="${BUN_BIN_DIR}:${PNPM_HOME}:${PNPM_HOME}/bin:${PATH}"
 
 # 1. Stop the background API, if it is running.
 if command -v runai >/dev/null 2>&1; then
@@ -34,6 +36,12 @@ if command -v runai >/dev/null 2>&1; then
 fi
 
 # 2. Remove the npm package, if runai was installed from npm.
+if command -v bun >/dev/null 2>&1 \
+  && bun pm ls --global </dev/null 2>/dev/null | grep -q "@midudev/runai"; then
+  echo "Removing the @midudev/runai global package..."
+  bun remove --global @midudev/runai </dev/null >/dev/null 2>&1 \
+    || echo "Could not remove it. Run: bun remove --global @midudev/runai" >&2
+fi
 if command -v pnpm >/dev/null 2>&1 \
   && pnpm list --global --depth 0 </dev/null 2>/dev/null | grep -q "@midudev/runai"; then
   echo "Removing the @midudev/runai global package..."
@@ -62,6 +70,7 @@ fi
 while IFS= read -r link; do
   [ -n "${link}" ] && remove_runai_link "${link}"
 done <<EOF
+${BUN_BIN_DIR}/runai
 ${PNPM_BIN_DIR:+${PNPM_BIN_DIR}/runai}
 ${PNPM_HOME}/runai
 ${PNPM_HOME}/bin/runai
@@ -89,7 +98,7 @@ if [ -n "${RUNAI_MODEL_DIR:-}" ] && [ -d "${RUNAI_MODEL_DIR}" ]; then
 fi
 
 echo ""
-echo "Done. Bun and pnpm were left installed."
+echo "Done. Bun was left installed."
 hash -r
 if command -v runai >/dev/null 2>&1; then
   echo "Another runai is still on your PATH: $(command -v runai)"

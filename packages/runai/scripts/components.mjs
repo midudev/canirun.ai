@@ -26,7 +26,7 @@ for (const name of ["linux-x64", "linux-x64-vulkan", "linux-arm64", "mac-arm64-m
 console.log(JSON.stringify({
   version: cli.version,
   revision: execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(),
-  lockfileSha256: sha256(new URL("../../pnpm-lock.yaml", root)),
+  lockfileSha256: sha256(new URL("../../bun.lock", root)),
   bun: cli.engines.bun,
   packageManager: cli.packageManager,
   nodeLlamaCpp: cpp.version,

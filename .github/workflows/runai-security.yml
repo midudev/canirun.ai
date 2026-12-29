@@ -5,8 +5,8 @@ on:
     paths:
       - packages/**
       - public/runai/**
-      - pnpm-lock.yaml
-      - pnpm-workspace.yaml
+      - bun.lock
+      - bunfig.toml
       - package.json
       - .github/workflows/runai-security.yml
   push:
@@ -14,8 +14,8 @@ on:
     paths:
       - packages/**
       - public/runai/**
-      - pnpm-lock.yaml
-      - pnpm-workspace.yaml
+      - bun.lock
+      - bunfig.toml
       - package.json
       - .github/workflows/runai-security.yml
   workflow_dispatch:
@@ -54,7 +54,6 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.5.0
@@ -71,7 +70,7 @@ jobs:
           vulkaninfo --summary
           # ggml otherwise ignores Vulkan devices backed by a CPU.
           printf 'VK_DRIVER_FILES=%s\nXDG_RUNTIME_DIR=%s\nGGML_VK_VISIBLE_DEVICES=0\n' "$VK_DRIVER_FILES" "$XDG_RUNTIME_DIR" >> "$GITHUB_ENV"
-      - run: pnpm install --filter @canirun/runai... --frozen-lockfile --ignore-scripts
+      - run: bun install --frozen-lockfile --ignore-scripts --filter @canirun/runai
       - name: Build and verify the pinned binding
         working-directory: packages/runai
         run: |
@@ -99,13 +98,11 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.5.0
-      - run: pnpm install --frozen-lockfile --ignore-scripts
-      - run: pnpm --filter @canirun/runai... audit --prod
-      - run: pnpm --filter @canirun/runai... audit signatures
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun audit --prod
       - name: Check the original llama.cpp commit against OSV
         run: bun packages/runai/scripts/check-native.ts
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -113,18 +110,18 @@ jobs:
           pattern: native-*
           merge-multiple: true
           path: packages/runai/out/native
-      - run: pnpm packages:build
-      - run: pnpm --filter @canirun/runai build:cli
-      - run: pnpm test
+      - run: bun run packages:build
+      - run: bun run --filter @canirun/runai build:cli
+      - run: bun run test
       - name: Audit and smoke-test the standalone npm tarball
-        run: pnpm --filter @canirun/runai run verify:npm
+        run: bun run --filter @canirun/runai verify:npm
       - name: Package source and native component inventory
         if: github.ref == 'refs/heads/main'
         run: |
           mkdir release
           cp packages/runai/out/runai-npm.tgz release/
           node packages/runai/scripts/components.mjs > release/runai-components.json
-          git archive --format=tar.gz --prefix=runai/ -o release/runai-source.tar.gz HEAD -- packages public/runai package.json pnpm-lock.yaml pnpm-workspace.yaml SECURITY.md
+          git archive --format=tar.gz --prefix=runai/ -o release/runai-source.tar.gz HEAD -- packages public/runai package.json bun.lock bunfig.toml SECURITY.md
           cd release
           sha256sum runai-source.tar.gz runai-components.json runai-npm.tgz > SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

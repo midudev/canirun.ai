@@ -92,7 +92,7 @@ Environment:
 
 async function main(): Promise<void> {
   const [, , cmd, ...args] = process.argv;
-  // pnpm forwards the separator for scripts that already include a command.
+  // Some package managers forward the separator for scripts that already include a command.
   if (args[0] === "--" && ["serve", "api", "browse", "recommend"].includes(cmd ?? "")) args.shift();
 
   if (!cmd && process.stdin.isTTY && process.stdout.isTTY && process.env.TERM !== "dumb") {
@@ -222,8 +222,8 @@ async function main(): Promise<void> {
   process.exit(1);
 }
 
-if (Bun.semver.order(Bun.version, "1.4.5") < 0) {
-  console.error("runai requires Bun 1.4.5 or newer.");
+if (Bun.semver.order(Bun.version, "1.5.0") < 0) {
+  console.error("runai requires Bun 1.5.0 or newer.");
   process.exit(1);
 }
 process.umask(0o077);
