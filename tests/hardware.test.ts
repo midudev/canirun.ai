@@ -475,6 +475,18 @@ describe("catalog additions and shared memory", () => {
     });
   });
 
+  it("adds the BC-250 as a shared-memory APU", () => {
+    expect(GPU_DB["BC-250"]).toEqual({ vram: 0, bw: 357, cores: 1536 });
+    expect(getGPUCategory("BC-250")).toBe("AMD Integrated");
+    expect(matchGPU("AMD BC-250 (RADV GFX1013)")).toEqual({ vram: 0, bw: 357, cores: 1536 });
+    expect(getDeviceOverrides("gpu:BC-250")).toMatchObject({
+      ramGB: 16,
+      memoryBandwidth: 357,
+      estimatedVRAM: null,
+      isUnifiedMemory: true,
+    });
+  });
+
   it("treats catalog iGPUs as one shared pool", () => {
     expect(getDeviceOverrides("gpu:Vega 7")).toMatchObject({
       ramGB: 16,
