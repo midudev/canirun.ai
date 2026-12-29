@@ -214,6 +214,40 @@ describe("Inkling 2 Mini", () => {
   });
 });
 
+describe("Nemotron 3 Super, Cascade 2 and Nano Omni", () => {
+  // Sizes from each publisher model.url: safetensors total, n_routed_experts
+  // and num_experts_per_tok in config.json (llm_config for Nano Omni).
+  it.each([
+    ["nemotron-3-super-120b-a12b", 123.6, 12, 512, 22],
+    ["nemotron-cascade-2-30b-a3b", 31.6, 3, 128, 6],
+    ["nemotron-3-nano-omni-30b-a3b", 33, 3, 128, 6],
+  ])("%s is a %fB MoE with %iB active", (id, total, active, experts, perToken) => {
+    const model = byId(id);
+    expect(model.architecture).toBe("moe");
+    expect(model.paramsBillions).toBe(total);
+    expect(getEvaluationOptions(model).activeParamsBillions).toBe(active);
+    expect(model.moe?.numExperts).toBe(experts);
+    expect(model.moe?.activeExperts).toBe(perToken);
+  });
+
+  // NVIDIA publishes no official GGUF for these models; Ollama tags from
+  // ollama.com/library/{nemotron-3-super,nemotron-cascade-2,nemotron3}/tags.
+  it.each([
+    ["nemotron-3-super-120b-a12b", "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16", "nemotron-3-super:120b-a12b"],
+    ["nemotron-cascade-2-30b-a3b", "https://huggingface.co/nvidia/Nemotron-Cascade-2-30B-A3B", "nemotron-cascade-2:30b-a3b"],
+    ["nemotron-3-nano-omni-30b-a3b", "https://huggingface.co/nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-BF16", "nemotron3:33b"],
+  ])("%s uses official distribution channels", (id, url, ollamaId) => {
+    const model = byId(id);
+    expect(model.url).toBe(url);
+    expect(model.ollamaId).toBe(ollamaId);
+    expect(model.ggufRepo).toBeUndefined();
+  });
+
+  it("understands images as input", () => {
+    expect(byId("nemotron-3-nano-omni-30b-a3b").useCase).toContain("vision");
+  });
+});
+
 // Tags from the official Ollama library: ollama.com/library/gemma4/tags and
 // ollama.com/library/ornith-1.5/tags.
 describe("Gemma 4 and Ornith 1.5 Ollama tags", () => {
@@ -263,6 +297,7 @@ describe("new releases supersede their predecessors", () => {
     ["ornith-1.0-35b", "ornith-1.5-35b-a3b"],
     ["lfm2-24b", "lfm2.5-24b-a2b"],
     ["nemotron-nano-30b", "nemotron-3.5-lightning-30b-a3b"],
+    ["nemotron-cascade-2-30b-a3b", "nemotron-cascade-3-30b-a3b"],
     ["minimax-m3", "minimax-m3.1-flash"],
   ])("%s -> %s", (older, newer) => {
     expect(getLineageSuccessor(byId(older), models)?.id).toBe(newer);
@@ -303,6 +338,19 @@ describe("new licenses and companies", () => {
     expect(model.license).toBe(license);
     expect(getLicenseByName(license)).toBeDefined();
     expect(getLicenseTier(license)).toBe("partial");
+    expect(isCommercialLicense(license)).toBe(true);
+  });
+
+  // Both NVIDIA texts confirm commercial use and add no acceptable use policy.
+  // https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-nemotron-open-model-license/
+  // https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-agreement/
+  it.each([
+    ["nemotron-3-super-120b-a12b", "NVIDIA Nemotron Open"],
+    ["nemotron-3-nano-omni-30b-a3b", "NVIDIA Open Model Agreement"],
+  ])("%s ships under %s, an open commercial license", (id, license) => {
+    expect(byId(id).license).toBe(license);
+    expect(getLicenseByName(license)?.tier).toBe("open");
+    expect(getLicenseTier(license)).toBe("open");
     expect(isCommercialLicense(license)).toBe(true);
   });
 
