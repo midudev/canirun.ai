@@ -57,6 +57,11 @@ describe("GGUF source resolution", () => {
     expect(pickBestGGUFFile([...partials, "full-Q5.gguf"], "Q4_K_M")).toBe("full-Q5.gguf");
   });
 
+  test("never installs the bundled speech module of an omnimodal model", () => {
+    const main = "MiniCPM-o-5_5-Q4_K_M.gguf";
+    expect(pickBestGGUFFile(["tts/MiniCPM-o-5_5-tts-F16.gguf", main], "F16")).toBe(main);
+  });
+
   test("prioritizes curated repos and caches metadata and file size", async () => {
     const fetchMock = vi.fn(async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
       const url = String(input);

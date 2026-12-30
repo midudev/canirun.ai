@@ -72,6 +72,7 @@ function isMainModelGGUF(fileName: string): boolean {
     "rerank",
     "tei",
     "vocoder",
+    "tts",
   ];
   return !blockedTokens.some((token) => normalized.includes(token));
 }
