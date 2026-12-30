@@ -8,7 +8,8 @@ const layers: Readonly<Record<string, Layer>> = ollamaLayers;
 
 // The v1.0 prebuilt engine predates these GGUF architectures or pre-tokenizers.
 export function requiresLlama12(id: string) {
-  return id === "inkling-2-mini" || id === "muse-glimmer-1.5-30b" || id === "qwen4-35b-a3b";
+  return id === "inkling-2-mini" || id === "muse-glimmer-1.5-30b" || id === "qwen4-35b-a3b"
+    || id === "minicpm5-15b-a2.5b";
 }
 
 export function getRunaiSource(model: AIModel) {

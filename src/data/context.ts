@@ -129,6 +129,15 @@ const profiles: Record<string, number> = {
   "bonsai-27b": kv(16, 4, 256),
   // Inkling's four global layers include two in the three-pass core.
   "inkling-2-mini": kv(2 + 2 * 3, 8, 128),
+  // Every sixth layer is global. The rest use a 1K window.
+  "inkling-2-small": kv(8, 8, 128),
+  // Every fourth layer is global. The rest use a 512-token window.
+  ergo: kv(16, 8, 128),
+  // Only the nine sparse-attention layers cache tokens. The other 63 are linear.
+  "ling-3.3-flash": latent(9),
+  "minicpm5-15b-a2.5b": kv(28, 2, 128),
+  "minicpm-o-5.5": kv(10, 2, 256),
+  "molmo3-8b": kv(36, 8, 128),
   "minimax-m3": kv(60, 4, 128),
   "minimax-m3.1-flash": kv(60, 4, 128),
 }

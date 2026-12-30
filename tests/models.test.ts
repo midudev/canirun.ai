@@ -165,6 +165,10 @@ describe("December 2026 releases", () => {
     ["glm-5.4", 754, 32],
     ["hy4.1-flash", 220, 12],
     ["nemotron-cascade-3-30b-a3b", 31.6, 3],
+    ["ling-3.3-flash", 564.5, 25],
+    ["intellect-4", 284, 13],
+    ["ergo", 1106, 55],
+    ["clef-2", 56.8, 3],
   ] as const)("uses total and active parameters separately for %s", (id, total, active) => {
     const model = byId(id);
     expect(model.paramsBillions).toBe(total);
@@ -299,6 +303,7 @@ describe("new releases supersede their predecessors", () => {
     ["nemotron-nano-30b", "nemotron-3.5-lightning-30b-a3b"],
     ["nemotron-cascade-2-30b-a3b", "nemotron-cascade-3-30b-a3b"],
     ["minimax-m3", "minimax-m3.1-flash"],
+    ["ideogram-4", "ideogram-4.6-dev"],
   ])("%s -> %s", (older, newer) => {
     expect(getLineageSuccessor(byId(older), models)?.id).toBe(newer);
     expect(isCurrentInLineage(byId(newer), models)).toBe(true);
@@ -331,6 +336,10 @@ describe("new licenses and companies", () => {
     ["mistral-5-flash-preview", "Mistral 5 Ecosystem"],
     ["glm-5.4", "GLM-5.4"],
     ["hy4.1-flash", "Tencent Hy"],
+    ["ergo", "Amazon Ergo"],
+    ["ltx-2.5", "LTX-2.x Community"],
+    ["flux3-image-klein", "FLUX Kommunity"],
+    ["ideogram-4.6-dev", "Ideogram 4.6 Non-Commercial"],
     ["mistral-large-4", "Mistral Ecosystem"],
     ["muse-spark-open", "Muse"],
   ])("%s ships under %s, a commercial license with conditions", (id, license) => {
@@ -357,6 +366,12 @@ describe("new licenses and companies", () => {
   it.each([
     ["mimo-v2.6-flash", "xiaomi"],
     ["mellum-2.1-12b-a2.5b", "jetbrains"],
+    ["minicpm5-15b-a2.5b", "openbmb"],
+    ["moss-image-sft", "openmoss"],
+    ["ling-3.3-flash", "ant-group"],
+    ["intellect-4", "prime-intellect"],
+    ["magi-2", "sand-ai"],
+    ["ergo", "amazon"],
   ])("%s belongs to %s", (id, slug) => {
     expect(getCompanyByProvider(byId(id).provider)?.slug).toBe(slug);
   });
@@ -364,7 +379,7 @@ describe("new licenses and companies", () => {
 
 describe("decision models", () => {
   const ids = [
-    "clef", "clef-flash", "clef-omni", "pplx-decider-v1.2", "pplx-decider-flash-v1.2",
+    "clef", "clef-flash", "clef-omni", "clef-2", "nemotron-3.5-decision-8b", "pplx-decider-v1.2", "pplx-decider-flash-v1.2",
     "d1-2b", "d1-omni-2b", "jev-35b", "jev-27b-vl", "laya",
     "strands-decider-2b", "strands-decider-e2b", "strands-decider-e4b", "strands-decider-12b", "strands-decider-26b-a4b",
   ];

@@ -71,6 +71,14 @@
   "nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-GGUF": {
     "IQ2_XXS": 22018326528
   },
+  "openbmb/MiniCPM-o-5_5-gguf": {
+    "Q4_K_M": 21166323776,
+    "Q8_0": 36902474176
+  },
+  "openbmb/MiniCPM5-15B-A2.5B-GGUF": {
+    "Q4_K_M": 9115883936,
+    "Q8_0": 15971711008
+  },
   "ornith-ai/Ornith-1.5-122B-GGUF": {
     "Q4_K_M": 75843911648,
     "Q5_K_M": 88710135776,

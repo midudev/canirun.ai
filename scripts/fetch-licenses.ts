@@ -142,6 +142,21 @@ const MODEL_HF_REPOS: Record<string, string> = {
   "wan2.2-t2v-a14b": "Wan-AI/Wan2.2-T2V-A14B",
   "hunyuan-video-1.5": "tencent/HunyuanVideo-1.5",
   "ltx-2.3": "Lightricks/LTX-2.3",
+  "ltx-2.5": "Lightricks/LTX-2.5",
+  "magi-2": "sand-ai/MAGI-2",
+  "flux3-image-klein": "black-forest-labs/flux-3-image-klein",
+  "qwen-image-2.1-turbo": "Qwen/Qwen-Image-2.1-Turbo",
+  "ideogram-4.6-dev": "ideogram-ai/Ideogram-4.6-dev",
+  "moss-image-sft": "OpenMOSS-Team/MOSS-Image-SFT",
+  "minicpm5-15b-a2.5b": "openbmb/MiniCPM5-15B-A2.5B",
+  "minicpm-o-5.5": "openbmb/MiniCPM-o-5_5",
+  "molmo3-8b": "allenai/Molmo3-8B",
+  "clef-2": "Cloudflare/clef-2",
+  "nemotron-3.5-decision-8b": "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16",
+  "inkling-2-small": "thinkingmachines/Inkling-2-Small",
+  "ling-3.3-flash": "inclusionAI/Ling-3.3-flash",
+  "intellect-4": "PrimeIntellect/INTELLECT-4",
+  "ergo": "Amazon-FMR/Ergo",
 };
 
 const LICENSE_DISPLAY: Record<string, string> = {

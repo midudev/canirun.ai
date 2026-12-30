@@ -15,12 +15,13 @@ const EDITORIAL: Record<RecCat, string[]> = {
   ],
   code: [],
   image: [
-    "qwen-image-2.1", "flux2-dev", "minimax-h3-image", "krea-2-turbo", "ideogram-4", "qwen-image-2512",
+    "qwen-image-2.1", "flux2-dev", "minimax-h3-image", "krea-2-turbo", "ideogram-4.6-dev", "flux3-image-klein",
+    "qwen-image-2.1-turbo", "ideogram-4", "qwen-image-2512",
     "hunyuan-image-3-instruct", "z-image-turbo", "ernie-image-turbo", "flux2-klein-9b",
-    "glm-image", "longcat-image", "flux2-klein-4b", "hunyuan-image-3",
+    "glm-image", "longcat-image", "moss-image-sft", "flux2-klein-4b", "hunyuan-image-3",
   ],
   video: [
-    "minimax-h3", "ltx-2.3", "wan2.2-t2v-a14b", "hunyuan-video-1.5",
+    "minimax-h3", "ltx-2.5", "ltx-2.3", "wan2.2-t2v-a14b", "hunyuan-video-1.5",
     "wan2.2-ti2v-5b", "wan2.1-t2v-1.3b",
   ],
   small: [

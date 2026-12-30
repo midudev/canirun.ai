@@ -163,9 +163,9 @@ export const ALL_COMPANIES: CompanyInfo[] = [
     name: "Allen AI",
     brand: "OLMo",
     providers: ["Allen AI"],
-    families: ["OLMo"],
+    families: ["OLMo", "Molmo"],
     description:
-      "The Allen Institute for AI develops OLMo, a fully open family released with its training data, code and research artifacts.",
+      "The Allen Institute for AI develops OLMo, a fully open family released with its training data, code and research artifacts, and the Molmo vision models.",
     website: "https://allenai.org/olmo",
     logo: "ai2",
   },
@@ -229,7 +229,7 @@ export const ALL_COMPANIES: CompanyInfo[] = [
     name: "Black Forest Labs",
     brand: "FLUX",
     providers: ["Black Forest Labs"],
-    families: ["FLUX.2"],
+    families: ["FLUX.3", "FLUX.2"],
     description:
       "Black Forest Labs develops the FLUX family of open image generation and editing models, from consumer Klein variants to the 32B FLUX.2 Dev checkpoint.",
     website: "https://bfl.ai",
@@ -242,7 +242,7 @@ export const ALL_COMPANIES: CompanyInfo[] = [
     providers: ["Lightricks"],
     families: ["LTX"],
     description:
-      "Lightricks develops LTX, an open video generation family with native audio, from the original LTX-Video models to LTX 2.3.",
+      "Lightricks develops LTX, an open video generation family with native audio, from the original LTX-Video models to LTX 2.5.",
     website: "https://ltx.video",
     logo: "ltx",
   },
@@ -263,7 +263,7 @@ export const ALL_COMPANIES: CompanyInfo[] = [
     providers: ["Ideogram"],
     families: ["Ideogram"],
     description:
-      "Ideogram builds image models known for typography and graphic design, and released Ideogram 4 as its first open-weight model.",
+      "Ideogram builds image models known for typography and graphic design, and released Ideogram 4 as its first open-weight model, followed by the Ideogram 4.6 Dev editing model.",
     website: "https://ideogram.ai",
   },
   {
@@ -399,6 +399,66 @@ export const ALL_COMPANIES: CompanyInfo[] = [
     description:
       "Convai Innovations builds Laya, a compact multilingual non-autoregressive decision model that returns calibrated typed answers on CPU or GPU.",
     website: "https://laya-ai.com",
+  },
+  {
+    slug: "openbmb",
+    name: "OpenBMB",
+    brand: "MiniCPM",
+    providers: ["OpenBMB"],
+    families: ["MiniCPM"],
+    description:
+      "OpenBMB builds MiniCPM, a family of compact open models for phones and PCs that covers on-device agents, vision and real-time voice.",
+    website: "https://www.openbmb.cn",
+  },
+  {
+    slug: "openmoss",
+    name: "OpenMOSS",
+    brand: "MOSS",
+    providers: ["OpenMOSS"],
+    families: ["MOSS"],
+    description:
+      "OpenMOSS releases the open MOSS models, including MOSS-Image for text-to-image generation with English and Chinese text.",
+    website: "https://openmoss.ai",
+  },
+  {
+    slug: "ant-group",
+    name: "Ant Group",
+    brand: "Ling",
+    providers: ["Ant Group"],
+    families: ["Ling"],
+    description:
+      "Ant Group publishes its open models as inclusionAI, including Ling, a family of large mixture-of-experts models with text, image and video input.",
+    website: "https://www.inclusion-ai.org",
+  },
+  {
+    slug: "prime-intellect",
+    name: "Prime Intellect",
+    brand: "INTELLECT",
+    providers: ["Prime Intellect"],
+    families: ["INTELLECT"],
+    description:
+      "Prime Intellect trains the INTELLECT series of open models for long-running agentic work and publishes the reinforcement learning tools behind them.",
+    website: "https://www.primeintellect.ai",
+  },
+  {
+    slug: "sand-ai",
+    name: "Sand AI",
+    brand: "MAGI",
+    providers: ["Sand AI"],
+    families: ["MAGI"],
+    description:
+      "Sand AI develops MAGI, a family of open-weight video generation models that produce picture and sound together.",
+    website: "https://sand.ai",
+  },
+  {
+    slug: "amazon",
+    name: "Amazon",
+    brand: "Ergo",
+    providers: ["Amazon"],
+    families: ["Ergo"],
+    description:
+      "Amazon releases Ergo, an open-weight mixture-of-experts model for software engineering and agentic workflows.",
+    website: "https://www.amazon.science",
   },
 ]
 
