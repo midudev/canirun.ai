@@ -466,41 +466,14 @@ const STATIC_MODELS: AIModel[] = [
 
 // ── License helpers ────────────────────────────────────────
 
-const COMMERCIAL_LICENSES = new Set([
-  "Apache 2.0", "MIT", "CC BY 4.0", "OpenMDW 1.1", "Gemma", "NVIDIA Open",
-  "NVIDIA Nemotron Open", "NVIDIA Open Model Agreement",
-  "Llama 3.1 Community", "Llama 3.2 Community", "Llama 3.3 Community", "Llama 4 Community",
-  "LTX-2 Community", "Qwen Community 1.0", "Mistral Ecosystem", "Mistral 5 Ecosystem", "Muse",
-  "GLM-5.4", "Tencent Hy", "Amazon Ergo",
-  "LTX-2.x Community", "FLUX Kommunity", "Ideogram 4.6 Non-Commercial",
-  "Modified MIT", "Kimi K3.1 Pro", "MiniMax Community",
-]);
-
-export function isCommercialLicense(license?: string): boolean {
-  if (!license) return false;
-  return COMMERCIAL_LICENSES.has(license);
-}
-
-export type LicenseTier = "open" | "partial" | "restricted";
-
-const OPEN_LICENSES = new Set([
-  "Apache 2.0", "MIT", "CC BY 4.0", "OpenMDW 1.1", "NVIDIA Nemotron Open", "NVIDIA Open Model Agreement",
-]);
-const PARTIAL_LICENSES = new Set([
-  "Gemma", "NVIDIA Open",
-  "Llama 3.1 Community", "Llama 3.2 Community", "Llama 3.3 Community", "Llama 4 Community",
-  "LTX-2 Community", "Qwen Community 1.0", "Mistral Ecosystem", "Mistral 5 Ecosystem", "Muse",
-  "GLM-5.4", "Tencent Hy", "Amazon Ergo",
-  "LTX-2.x Community", "FLUX Kommunity", "Ideogram 4.6 Non-Commercial",
-  "Modified MIT", "Kimi K3.1 Pro", "MiniMax Community",
-]);
-
-export function getLicenseTier(license?: string): LicenseTier {
-  if (!license) return "restricted";
-  if (OPEN_LICENSES.has(license)) return "open";
-  if (PARTIAL_LICENSES.has(license)) return "partial";
-  return "restricted";
-}
+export {
+  getLicensePolicy,
+  getLicenseTier,
+  isCommercialLicense,
+  LICENSE_POLICIES,
+  type LicensePolicy,
+  type LicenseTier,
+} from "./licenses.js";
 
 export const LICENSE_LIST = [...new Set(
   STATIC_MODELS.map(m => m.license).filter(Boolean) as string[]

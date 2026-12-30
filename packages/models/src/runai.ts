@@ -6,10 +6,17 @@ import ollamaLayers from "./runai-ollama.json";
 type Layer = { quant: string; bytes: number; sha256: string };
 const layers: Readonly<Record<string, Layer>> = ollamaLayers;
 
+const LLAMA12_MODELS = new Set([
+  "inkling-2-mini",
+  "muse-glimmer-1.5-30b",
+  "qwen4-35b-a3b",
+  "minicpm5-15b-a2.5b",
+  "minicpm-o-5.5",
+]);
+
 // The v1.0 prebuilt engine predates these GGUF architectures or pre-tokenizers.
 export function requiresLlama12(id: string) {
-  return id === "inkling-2-mini" || id === "muse-glimmer-1.5-30b" || id === "qwen4-35b-a3b"
-    || id === "minicpm5-15b-a2.5b";
+  return LLAMA12_MODELS.has(id);
 }
 
 export function getRunaiSource(model: AIModel) {

@@ -1,3 +1,5 @@
+import { getLicensePolicy } from "@canirun/models";
+
 export interface LicenseInfo {
   id: string;
   name: string;
@@ -16,15 +18,13 @@ function slug(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 }
 
-const LICENSES: LicenseInfo[] = [
+const LICENSE_DETAILS: Omit<LicenseInfo, "tier" | "commercialUse">[] = [
   {
     id: slug("Apache 2.0"),
     name: "Apache 2.0",
     fullName: "Apache License 2.0",
-    tier: "open",
     summary: "A permissive license that allows commercial use, modification, and distribution with patent protection.",
     url: "https://www.apache.org/licenses/LICENSE-2.0",
-    commercialUse: true,
     permissions: [
       "Commercial use — use the model in commercial products and services",
       "Modification — modify, fine-tune, and create derivative works",
@@ -46,10 +46,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("MIT"),
     name: "MIT",
     fullName: "MIT License",
-    tier: "open",
     summary: "The most permissive common license. Do almost anything you want as long as you include the original copyright notice.",
     url: "https://opensource.org/licenses/MIT",
-    commercialUse: true,
     permissions: [
       "Commercial use — use the model in commercial products and services",
       "Modification — modify, fine-tune, and create derivative works",
@@ -68,10 +66,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("CC BY 4.0"),
     name: "CC BY 4.0",
     fullName: "Creative Commons Attribution 4.0 International",
-    tier: "open",
     summary: "A permissive Creative Commons license that allows any use as long as you give appropriate credit.",
     url: "https://creativecommons.org/licenses/by/4.0/",
-    commercialUse: true,
     permissions: [
       "Commercial use — use the work for commercial purposes",
       "Modification — remix, adapt, and build upon the work",
@@ -93,10 +89,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("OpenMDW 1.1"),
     name: "OpenMDW 1.1",
     fullName: "OpenMDW License Agreement, version 1.1",
-    tier: "open",
     summary: "A permissive license for model weights, data and code that allows any use without restrictions on use or outputs.",
     url: "https://openmdw.ai/license/1-1/",
-    commercialUse: true,
     permissions: [
       "Commercial use — use the model in commercial products and services",
       "Modification — modify, fine-tune, and create derivative works",
@@ -118,10 +112,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("CC BY-NC 4.0"),
     name: "CC BY-NC 4.0",
     fullName: "Creative Commons Attribution-NonCommercial 4.0 International",
-    tier: "restricted",
     summary: "Allows sharing and adaptation for non-commercial purposes only, with attribution required.",
     url: "https://creativecommons.org/licenses/by-nc/4.0/",
-    commercialUse: false,
     permissions: [
       "Modification — remix, adapt, and build upon the work",
       "Distribution — copy and redistribute in any medium or format",
@@ -143,10 +135,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("Gemma"),
     name: "Gemma",
     fullName: "Gemma Terms of Use",
-    tier: "partial",
     summary: "Google's custom license for Gemma models. Allows commercial use with restrictions on scale and acceptable use.",
     url: "https://ai.google.dev/gemma/terms",
-    commercialUse: true,
     permissions: [
       "Commercial use — use in commercial products and services",
       "Modification — fine-tune, distill, and create derivative models",
@@ -171,10 +161,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("NVIDIA Open"),
     name: "NVIDIA Open",
     fullName: "NVIDIA Open Model License",
-    tier: "partial",
     summary: "NVIDIA's open license for AI models. Allows broad commercial use with an acceptable use policy.",
     url: "https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/",
-    commercialUse: true,
     permissions: [
       "Commercial use — use in commercial products and services",
       "Modification — fine-tune, modify, and create derivative works",
@@ -197,10 +185,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("NVIDIA Nemotron Open"),
     name: "NVIDIA Nemotron Open",
     fullName: "NVIDIA Nemotron Open Model License",
-    tier: "open",
     summary: "A permissive NVIDIA license for Nemotron models that allows commercial use, derivative works and redistribution, with no acceptable use policy.",
     url: "https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-nemotron-open-model-license/",
-    commercialUse: true,
     permissions: [
       "Commercial use — NVIDIA confirms the works are commercially usable",
       "Modification — modify, fine-tune, and create derivative works",
@@ -224,10 +210,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("NVIDIA Open Model Agreement"),
     name: "NVIDIA Open Model Agreement",
     fullName: "NVIDIA Open Model Agreement",
-    tier: "open",
     summary: "A permissive NVIDIA agreement that allows commercial use, derivative works and redistribution, with no acceptable use policy.",
     url: "https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-agreement/",
-    commercialUse: true,
     permissions: [
       "Commercial use — NVIDIA confirms the works are commercially usable",
       "Modification — modify, fine-tune, and create derivative works",
@@ -251,10 +235,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("Llama 3.1 Community"),
     name: "Llama 3.1 Community",
     fullName: "Llama 3.1 Community License Agreement",
-    tier: "partial",
     summary: "Meta's community license for Llama 3.1. Free for commercial use under 700M monthly active users.",
     url: "https://github.com/meta-llama/llama-models/blob/main/models/llama3_1/LICENSE",
-    commercialUse: true,
     permissions: [
       "Commercial use — free for organizations with <700M monthly active users",
       "Modification — fine-tune, modify, and create derivative works",
@@ -280,10 +262,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("Llama 3.2 Community"),
     name: "Llama 3.2 Community",
     fullName: "Llama 3.2 Community License Agreement",
-    tier: "partial",
     summary: "Meta's community license for Llama 3.2. Free for commercial use under 700M monthly active users.",
     url: "https://github.com/meta-llama/llama-models/blob/main/models/llama3_2/LICENSE",
-    commercialUse: true,
     permissions: [
       "Commercial use — free for organizations with <700M monthly active users",
       "Modification — fine-tune, modify, and create derivative works",
@@ -309,10 +289,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("Llama 3.3 Community"),
     name: "Llama 3.3 Community",
     fullName: "Llama 3.3 Community License Agreement",
-    tier: "partial",
     summary: "Meta's community license for Llama 3.3. Free for commercial use under 700M monthly active users.",
     url: "https://github.com/meta-llama/llama-models/blob/main/models/llama3_3/LICENSE",
-    commercialUse: true,
     permissions: [
       "Commercial use — free for organizations with <700M monthly active users",
       "Modification — fine-tune, modify, and create derivative works",
@@ -338,10 +316,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("Llama 4 Community"),
     name: "Llama 4 Community",
     fullName: "Llama 4 Community License Agreement",
-    tier: "partial",
     summary: "Meta's latest community license for Llama 4. Free for commercial use under 700M monthly active users.",
     url: "https://github.com/meta-llama/llama-models/blob/main/models/llama4/LICENSE",
-    commercialUse: true,
     permissions: [
       "Commercial use — free for organizations with <700M monthly active users",
       "Modification — fine-tune, modify, and create derivative works",
@@ -367,10 +343,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("MRL"),
     name: "MRL",
     fullName: "Mistral Research License",
-    tier: "restricted",
     summary: "Mistral's research license. Free for research and academic use but requires a commercial agreement for business use.",
     url: "https://mistral.ai/licenses/MRL-0.1.md",
-    commercialUse: false,
     permissions: [
       "Research use — use freely for academic and research purposes",
       "Modification — modify and create derivative works for research",
@@ -395,10 +369,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("GLM-4"),
     name: "GLM-4",
     fullName: "GLM-4 Model License",
-    tier: "restricted",
     summary: "Zhipu AI's license for GLM-4 models. Allows research and limited commercial use with registration.",
     url: "https://huggingface.co/THUDM/glm-4-9b/blob/main/LICENSE",
-    commercialUse: false,
     permissions: [
       "Research use — use freely for academic and research purposes",
       "Modification — fine-tune and modify for research",
@@ -424,10 +396,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("Qwen"),
     name: "Qwen",
     fullName: "Tongyi Qianwen License Agreement",
-    tier: "restricted",
     summary: "Alibaba's license for Qwen models. Allows commercial use for organizations under 100M monthly active users.",
     url: "https://huggingface.co/Qwen/Qwen2.5-72B-Instruct/blob/main/LICENSE",
-    commercialUse: false,
     permissions: [
       "Research use — use freely for academic and research purposes",
       "Modification — fine-tune, modify, and create derivative works",
@@ -453,10 +423,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("EXAONE AI"),
     name: "EXAONE AI",
     fullName: "EXAONE AI Model License Agreement 1.1 - NC",
-    tier: "restricted",
     summary: "LG AI Research's license for EXAONE models. Research and non-commercial use only.",
     url: "https://huggingface.co/LGAI-EXAONE/EXAONE-4.0-32B/blob/main/LICENSE",
-    commercialUse: false,
     permissions: [
       "Research use — use freely for academic and research purposes",
       "Modification — modify and create derivative works for non-commercial purposes",
@@ -481,10 +449,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("Liquid AI"),
     name: "Liquid AI",
     fullName: "Liquid AI Open Weights License",
-    tier: "restricted",
     summary: "Liquid AI's custom license. Allows research use; commercial use requires a separate agreement.",
     url: "https://huggingface.co/LiquidAI/LFM2-24B-A2B/blob/main/LICENSE.md",
-    commercialUse: false,
     permissions: [
       "Research use — use freely for academic and research purposes",
       "Modification — modify and create derivative works for research",
@@ -508,10 +474,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("Kimi"),
     name: "Kimi",
     fullName: "Kimi Model License Agreement",
-    tier: "restricted",
     summary: "Moonshot AI's license for Kimi models. Allows research and commercial use with acceptable use conditions.",
     url: "https://huggingface.co/moonshotai/Kimi-K2-Instruct/blob/main/LICENSE",
-    commercialUse: false,
     permissions: [
       "Research use — use freely for academic and research purposes",
       "Modification — fine-tune, modify, and create derivative works",
@@ -537,10 +501,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("FLUX Non-Commercial"),
     name: "FLUX Non-Commercial",
     fullName: "FLUX.2 Non-Commercial License",
-    tier: "restricted",
     summary: "Black Forest Labs' non-commercial license for FLUX.2 Dev and Klein 9B. Weights are open for research and personal use; commercial use needs a separate agreement.",
     url: "https://bfl.ai",
-    commercialUse: false,
     permissions: [
       "Research use — use freely for academic and research purposes",
       "Modification — fine-tune and adapt the model for non-commercial work",
@@ -565,10 +527,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("Tencent Hunyuan Community"),
     name: "Tencent Hunyuan Community",
     fullName: "Tencent Hunyuan Community License Agreement",
-    tier: "restricted",
     summary: "Tencent's community license for HunyuanImage. Allows research and commercial use outside the EU, UK and South Korea, with an acceptable-use policy.",
     url: "https://huggingface.co/tencent/HunyuanImage-3.0/blob/main/LICENSE",
-    commercialUse: true,
     permissions: [
       "Commercial use — allowed in the licensed territory",
       "Modification — fine-tune, distill and create derivative models",
@@ -594,10 +554,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("LTX-2 Community"),
     name: "LTX-2 Community",
     fullName: "LTX-2 Community License Agreement",
-    tier: "partial",
     summary: "Lightricks' community license for LTX-2. Commercial use is free under $10M annual revenue; larger companies need a paid agreement.",
     url: "https://huggingface.co/Lightricks/LTX-2.3/blob/main/LICENSE",
-    commercialUse: true,
     permissions: [
       "Commercial use — free for organizations under $10M annual revenue",
       "Modification — fine-tune, adapt and create derivative models",
@@ -621,10 +579,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("LTX-2.x Community"),
     name: "LTX-2.x Community",
     fullName: "LTX-2.x Community License Agreement",
-    tier: "partial",
     summary: "Lightricks' license for LTX 2.5. Commercial use is free below US$10 million in annual revenue. Larger companies need a paid agreement.",
     url: "https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2_x",
-    commercialUse: true,
     permissions: [
       "Commercial use for organizations with less than US$10 million in annual revenue, counting affiliates.",
       "Modify, fine-tune, distribute and host the model.",
@@ -645,10 +601,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("FLUX Kommunity"),
     name: "FLUX Kommunity",
     fullName: "FLUX Kommunity License v1.0",
-    tier: "partial",
     summary: "Free for non-commercial use. Users with less than US$5 million in annual revenue can also use the generated images commercially.",
     url: "https://huggingface.co/black-forest-labs/flux-3-image-klein/blob/main/LICENSE.md",
-    commercialUse: true,
     permissions: [
       "Use, modify and distribute the model for non-commercial purposes.",
       "If your gross annualized revenue is below US$5 million, counting affiliates, run the model in production to generate outputs for commercial use.",
@@ -669,10 +623,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("Qwen Research"),
     name: "Qwen Research",
     fullName: "Qwen Research License Agreement",
-    tier: "restricted",
     summary: "Alibaba's research license for Qwen Image 2.1. Weights are open for research and evaluation; commercial use needs a separate license from Qwen.",
     url: "https://huggingface.co/Qwen/Qwen-Image-2.1/blob/main/LICENSE",
-    commercialUse: false,
     permissions: [
       "Research use — use, copy and modify the model for research or evaluation",
       "Modification — fine-tune and create derivative works for non-commercial purposes",
@@ -697,10 +649,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("Krea 2 Community"),
     name: "Krea 2 Community",
     fullName: "Krea 2 Community License Agreement",
-    tier: "partial",
     summary: "Krea's community license for Krea 2 Raw and Turbo. Commercial use is free under $1M annual revenue; larger companies need an Enterprise License.",
     url: "https://krea.ai/krea-2-licensing",
-    commercialUse: true,
     permissions: [
       "Commercial use — free for companies under $1M annual revenue, including affiliates",
       "Modification — fine-tune, distill and create derivative models",
@@ -725,10 +675,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("Ideogram 4 Non-Commercial"),
     name: "Ideogram 4 Non-Commercial",
     fullName: "Ideogram 4 Non-Commercial License",
-    tier: "restricted",
     summary: "Ideogram's non-commercial license for the Ideogram 4 open weights. Free for research and personal use; commercial use is not granted.",
     url: "https://huggingface.co/ideogram-ai/ideogram-4-fp8/blob/main/LICENSE.md",
-    commercialUse: false,
     permissions: [
       "Research use — use the weights for research and evaluation",
       "Private use — generate images for personal, non-commercial projects",
@@ -747,10 +695,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("Ideogram 4.6 Non-Commercial"),
     name: "Ideogram 4.6 Non-Commercial",
     fullName: "Ideogram Non-Commercial Model Agreement (Ideogram 4.6)",
-    tier: "partial",
     summary: "Despite its name, it allows commercial use below US$1 million in annual revenue. Offering the model as an API or hosting service is excluded.",
     url: "https://github.com/ideogram-oss/ideogram4.6/blob/main/model_licenses/LICENSE-IDEOGRAM-4-6-NON-COMMERCIAL",
-    commercialUse: true,
     permissions: [
       "Use, modify and distribute the model for non-commercial purposes.",
       "Commercial use of the model and its outputs if annual revenue, counting affiliates, is below US$1 million.",
@@ -773,10 +719,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("MAGI Model Community"),
     name: "MAGI Model Community",
     fullName: "MAGI Model Community License Agreement v1.0",
-    tier: "restricted",
     summary: "Sand AI allows non-commercial use only. Any commercial use needs a written license, whatever the size of the company.",
     url: "https://huggingface.co/sand-ai/MAGI-2/blob/main/LICENSE",
-    commercialUse: false,
     permissions: [
       "Run, modify and share the model and its outputs for non-commercial purposes.",
       "Create fine-tunes, LoRAs and quantized versions for non-commercial purposes.",
@@ -796,10 +740,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("Qwen Community 1.0"),
     name: "Qwen Community 1.0",
     fullName: "Qwen Community License 1.0",
-    tier: "partial",
     summary: "An MIT-style license from Qwen that allows commercial use, except that Model-as-a-Service and AI work assistant businesses need a separate license.",
     url: "https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE",
-    commercialUse: true,
     permissions: [
       "Commercial use — use, sell, deploy and host the model in your own products",
       "Modification — fine-tune and create derivative works",
@@ -823,10 +765,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("Mistral Ecosystem"),
     name: "Mistral Ecosystem",
     fullName: "Mistral Ecosystem Open-Weight License",
-    tier: "partial",
     summary: "A modified MIT license from Mistral AI. Free for commercial use, except that Model-as-a-Service businesses need a separate commercial license.",
     url: "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/blob/main/LICENSE",
-    commercialUse: true,
     permissions: [
       "Commercial use — use the model in commercial products and services",
       "Modification — fine-tune, further train and create derivative works",
@@ -847,10 +787,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("Mistral 5 Ecosystem"),
     name: "Mistral 5 Ecosystem",
     fullName: "Mistral 5 Ecosystem Open-Weight License",
-    tier: "partial",
     summary: "Mistral 5 has separate licensing requirements for model hosting businesses and organizations above a revenue threshold.",
     url: "https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md",
-    commercialUse: true,
     permissions: [
       "Use, fine-tune, modify, distribute and sell the model or derivatives subject to the license conditions.",
       "Embed model capabilities in specific product features.",
@@ -866,10 +804,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("GLM-5.4"),
     name: "GLM-5.4",
     fullName: "GLM-5.4 License",
-    tier: "partial",
     summary: "Z.ai allows commercial use with a security review requirement for large Model as a Service providers.",
     url: "https://huggingface.co/zai-org/GLM-5.4/blob/main/LICENSE",
-    commercialUse: true,
     permissions: [
       "Run, fine-tune and modify the model.",
       "Distribute, sublicense and sell copies or derivative works.",
@@ -885,10 +821,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("Tencent Hy"),
     name: "Tencent Hy",
     fullName: "Tencent Hy License, Version 1.0",
-    tier: "partial",
     summary: "Tencent adds commercial conditions for large Model as a Service providers to an Apache-derived license.",
     url: "https://huggingface.co/tencent/Hy4.1-flash/blob/main/LICENSE",
-    commercialUse: true,
     permissions: [
       "Use, modify and distribute the model and derivative works.",
       "Use patents covered by the license subject to its patent terms.",
@@ -904,10 +838,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("Amazon Ergo"),
     name: "Amazon Ergo",
     fullName: "Amazon Ergo Open-Weights License",
-    tier: "partial",
     summary: "Amazon allows commercial use, with a separate agreement for larger companies that sell access to the model.",
     url: "https://huggingface.co/Amazon-FMR/Ergo/blob/main/LICENSE.md",
-    commercialUse: true,
     permissions: [
       "Use, run, fine-tune and modify the model.",
       "Distribute, sublicense and sell copies of the model.",
@@ -926,10 +858,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("Muse"),
     name: "Muse",
     fullName: "Muse Model License",
-    tier: "partial",
     summary: "Meta's MIT-style license for Muse Spark Open. Allows commercial use, with attribution, a usage policy and a revenue threshold for hosted model services.",
     url: "https://huggingface.co/meta-models/Muse-Spark-Open-816B-A42B/blob/main/LICENSE.md",
-    commercialUse: true,
     permissions: [
       "Commercial use — use the model in commercial products and self-hosted services",
       "Modification — fine-tune, distill, merge and create derivative models",
@@ -953,10 +883,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("Modified MIT"),
     name: "Modified MIT",
     fullName: "Modified MIT License (Moonshot AI)",
-    tier: "partial",
     summary: "The MIT license with one change from Moonshot AI: very large commercial products must show the model name in their interface.",
     url: "https://huggingface.co/moonshotai/Kimi-K2.7-Code/blob/main/LICENSE",
-    commercialUse: true,
     permissions: [
       "Commercial use — use, sell and deploy the model in your own products",
       "Modification — fine-tune and create derivative works",
@@ -976,10 +904,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("Kimi K3.1 Pro"),
     name: "Kimi K3.1 Pro",
     fullName: "Kimi K3.1-Pro License",
-    tier: "partial",
     summary: "An MIT-style license from Moonshot AI that allows commercial use, except that large Model-as-a-Service businesses need a separate agreement.",
     url: "https://huggingface.co/moonshotai/Kimi-K3.1-Pro/blob/main/LICENSE",
-    commercialUse: true,
     permissions: [
       "Commercial use — use, sell, deploy and fine-tune the model in your own products",
       "Modification — fine-tune and create derivative works",
@@ -1002,10 +928,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("MiniMax Community"),
     name: "MiniMax Community",
     fullName: "MiniMax Community License",
-    tier: "partial",
     summary: "MiniMax's license for the M3 models. Commercial use is allowed with a \"Built with MiniMax\" notice and a one-time notice to MiniMax, or written authorization above US$20M in yearly revenue.",
     url: "https://huggingface.co/MiniMaxAI/MiniMax-M3/blob/main/LICENSE",
-    commercialUse: true,
     permissions: [
       "Non-commercial use — use, modify and redistribute freely",
       "Commercial use — allowed under the conditions below",
@@ -1028,10 +952,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("MiniMax H3 Community"),
     name: "MiniMax H3 Community",
     fullName: "MiniMax H3 Community License Agreement",
-    tier: "restricted",
     summary: "MiniMax's license for the MiniMax H3 video model. Allows commercial use with attribution, but not in the EU, UK, South Korea or the United States.",
     url: "https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE",
-    commercialUse: true,
     permissions: [
       "Commercial use — allowed in the licensed territory",
       "Modification — fine-tune and create derivative models",
@@ -1057,10 +979,8 @@ const LICENSES: LicenseInfo[] = [
     id: slug("MiniMax-H3-Image Community"),
     name: "MiniMax-H3-Image Community",
     fullName: "MiniMax-H3-Image Community License Agreement",
-    tier: "restricted",
     summary: "MiniMax's license for the MiniMax-H3-Image model. Allows commercial use with attribution, but not in the EU, UK, South Korea or the United States, and larger businesses need MiniMax's authorization.",
     url: "https://huggingface.co/MiniMaxAI/MiniMax-H3-Image/blob/main/LICENSE",
-    commercialUse: true,
     permissions: [
       "Commercial use — allowed in the licensed territory",
       "Modification — fine-tune and create derivative models",
@@ -1083,6 +1003,11 @@ const LICENSES: LicenseInfo[] = [
     note: "Request authorization through platform.minimax.io/console/license. Review the full license if you or your users are in the EU, UK, South Korea or the United States.",
   },
 ];
+
+const LICENSES: LicenseInfo[] = LICENSE_DETAILS.map((license) => ({
+  ...license,
+  ...getLicensePolicy(license.name),
+}));
 
 export const LICENSE_MAP = new Map(LICENSES.map((l) => [l.name, l]));
 export const LICENSE_BY_ID = new Map(LICENSES.map((l) => [l.id, l]));

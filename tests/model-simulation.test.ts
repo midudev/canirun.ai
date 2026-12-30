@@ -50,6 +50,7 @@ describe("context estimates", () => {
   it("uses only the global layers, including distinct key and value dimensions", () => {
     expect(byId("mimo-v2.6-flash").cacheBytes).toBe(9 * 4 * (192 + 128) * 2)
     expect(byId("inkling-2-mini").cacheBytes).toBe(8 * 8 * 128 * 4)
+    expect(byId("intellect-4").cacheBytes).toBe(2 * (21 * (512 + 128) / 4 + 20 * 512 / 128))
   })
 
   it("does not estimate decode speed or KV cache for single-pass decisions", () => {
