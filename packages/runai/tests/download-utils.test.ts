@@ -62,6 +62,11 @@ describe("GGUF source resolution", () => {
     expect(pickBestGGUFFile(["tts/MiniCPM-o-5_5-tts-F16.gguf", main], "F16")).toBe(main);
   });
 
+  test("falls back to the only file when a repository contains just a speech module", () => {
+    const speech = "tts/MiniCPM-o-5_5-tts-F16.gguf";
+    expect(pickBestGGUFFile([speech], "F16")).toBe(speech);
+  });
+
   test("prioritizes curated repos and caches metadata and file size", async () => {
     const fetchMock = vi.fn(async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
       const url = String(input);

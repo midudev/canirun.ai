@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { models, getActiveParamsBillions, getEvaluationOptions, getLicenseTier, getLineageSuccessor, isCommercialLicense, isCurrentInLineage } from "../src/data/models";
-import { getLicenseByName } from "../src/data/licenses";
+import { models, getActiveParamsBillions, getEvaluationOptions, getLicenseTier, getLineageSuccessor, getRunaiSource, isCommercialLicense, isCurrentInLineage, LICENSE_POLICIES, requiresLlama12 } from "../src/data/models";
+import { ALL_LICENSES, getLicenseByName } from "../src/data/licenses";
 import { getCompanyByProvider } from "../src/data/companies";
 import { matchesUseCategory, normalizeUseFilter } from "../src/lib/use-categories";
 import { modelSearchIndex, normalizeModelSearch } from "../src/lib/model-search";
@@ -317,6 +317,20 @@ describe("new licenses and companies", () => {
     expect(missing).toEqual([]);
   });
 
+  it("license pages and catalog helpers share one policy", () => {
+    for (const license of ALL_LICENSES) {
+      expect(LICENSE_POLICIES[license.name]).toBeDefined();
+      expect(license.tier).toBe(getLicenseTier(license.name));
+      expect(license.commercialUse).toBe(isCommercialLicense(license.name));
+    }
+    for (const model of models) {
+      if (!model.license) continue;
+      const page = getLicenseByName(model.license);
+      expect(page?.tier).toBe(getLicenseTier(model.license));
+      expect(page?.commercialUse).toBe(isCommercialLicense(model.license));
+    }
+  });
+
   it.each([
     ["minimax-h3", "MiniMax H3 Community"],
     ["minimax-h3-image", "MiniMax-H3-Image Community"],
@@ -374,6 +388,19 @@ describe("new licenses and companies", () => {
     ["ergo", "amazon"],
   ])("%s belongs to %s", (id, slug) => {
     expect(getCompanyByProvider(byId(id).provider)?.slug).toBe(slug);
+  });
+});
+
+describe("runai engine requirements", () => {
+  it.each([
+    "inkling-2-mini",
+    "muse-glimmer-1.5-30b",
+    "qwen4-35b-a3b",
+    "minicpm5-15b-a2.5b",
+    "minicpm-o-5.5",
+  ])("%s requires llama 1.2 and has a runai source", (id) => {
+    expect(requiresLlama12(id)).toBe(true);
+    expect(getRunaiSource(byId(id))).not.toBeNull();
   });
 });
 

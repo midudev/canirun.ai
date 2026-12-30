@@ -63,6 +63,10 @@ const profiles: Record<string, number> = {
   "deepseek-r1-32b": kv(64, 8, 128),
   "deepseek-r1": latent(61),
   "deepseek-v3.2": latent(61),
+  // DeepSeek V4 Flash config: 21 CSA layers keep a 512-d KV plus a 128-d
+  // indexer key per 4 tokens; 20 HCA layers keep 512 d per 128 tokens.
+  // The two 128-token sliding layers already fit inside the 4K reference.
+  "intellect-4": 2 * (21 * (512 + 128) / 4 + 20 * 512 / 128),
   "kimi-k2.6": latent(61),
   "kimi-k2.7-code": latent(61),
   "kimi-k3": latent(24),
