@@ -12,7 +12,7 @@ runai doctor
 runai
 ```
 
-Use `brew upgrade midudev/tap/runai` to update. All distributions use llama.cpp v1.2.0, including Metal on Apple silicon. Search by model name to see a known compatibility issue and the file size. The catalog offers verified GGUFs. MLX and safetensors downloads in the same model family may need a different runtime.
+Use `brew upgrade midudev/tap/runai` to update. All distributions use llama.cpp v1.3.0, including Metal on Apple silicon. Search by model name to see a known compatibility issue and the file size. The catalog offers verified GGUFs. MLX and safetensors downloads in the same model family may need a different runtime.
 
 ## Install from the npm registry
 
