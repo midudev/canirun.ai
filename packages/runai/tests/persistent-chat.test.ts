@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, test, vi } from "bun:test";
+import native from "../native.json";
 
 const llama = vi.hoisted(() => {
   const loaded: Array<{ disposed: boolean }> = [];
@@ -71,7 +72,7 @@ vi.mock("node-llama-cpp", () => ({
   LlamaLogLevel: { error: "error" },
   LlamaChatSession: llama.LlamaChatSession,
   getLlama: async () => ({
-    llamaCppRelease: { repo: "ggml-org/llama.cpp", release: "v1.2.0" },
+    llamaCppRelease: { repo: "ggml-org/llama.cpp", release: native.release },
     loadModel: async () => llama.fakeModel(),
   }),
   readGgufFileInfo: async () => ({ metadata: { general: { architecture: "qwen35" } } }),
