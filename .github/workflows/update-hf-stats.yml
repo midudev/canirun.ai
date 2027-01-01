@@ -2,12 +2,11 @@ name: Update HF Stats
 
 on:
   schedule:
-    # Run daily at 06:00 UTC
-    - cron: "0 6 * * *"
+    # Mondays. Hugging Face counts downloads over 30 days, and each commit redeploys the site.
+    - cron: "23 5 * * 1"
   workflow_dispatch:
 
-permissions:
-  contents: write
+permissions: {}
 
 concurrency:
   group: update-hf-stats
@@ -15,31 +14,31 @@ concurrency:
 
 jobs:
   update-hf-stats:
+    if: github.repository == 'midudev/canirun.ai' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
+    permissions:
+      contents: write # Push the updated stats to main.
 
+    # This is the only job that can write to the repository. Do not install dependencies here,
+    # restore caches or expose the token before the last step.
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.5.0
-      - name: Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Build workspace packages
-        run: bun run packages:build
+          no-cache: true
 
       - name: Fetch Hugging Face stats
-        run: bunx tsx scripts/fetch-hf-stats.ts
+        run: bun scripts/fetch-hf-stats.ts
 
       - name: Commit and push if changed
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           if git diff --quiet -- src/data/hf-stats.json; then
             echo "No changes in src/data/hf-stats.json"
@@ -50,4 +49,4 @@ jobs:
           git config user.email "miduga@gmail.com"
           git add src/data/hf-stats.json
           git commit -m "chore(data): update hf-stats.json"
-          git push
+          git -c credential.helper='!gh auth git-credential' push

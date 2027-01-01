@@ -263,6 +263,8 @@ The installer fetches the Git commit published at `https://canirun.ai/runai/revi
 
 On supported systems the installer verifies the SHA-256 of the matching release archive and extracts only the native modules for your platform. A checksum mismatch stops installation. CUDA, musl Linux, custom backends, incompatible binaries and source revisions without a matching release pin require the source build tools listed above.
 
+CI builds, packages and attests a release only while `version` in `package.json` has no `runai-v<version>` tag. Other changes reuse the cached native binaries. To rebuild and attest a tagged version, run the `runai security` workflow manually on `main`.
+
 When publishing a release, verify the CI archive and attestations first. Then update `PREBUILT_VERSION` and the `runai-npm.tgz` checksum in both copies of `install.sh`.
 
 Use `runai update --check` to check GitHub Releases. The main branch package version is an informational fallback. For a managed installation, `runai update` fetches the corresponding official Git tag after confirmation. Use `--yes` for unattended upgrades. Developer checkouts are left untouched. For versions before 0.2.2, rerun the installer once to get the new updater.

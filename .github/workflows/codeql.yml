@@ -1,0 +1,46 @@
+name: CodeQL
+
+# Replaces the default setup, which cannot filter by path and also scans data, docs and .astro
+# commits. CodeQL does not read .astro files. Keep the default setup disabled: GitHub rejects
+# the results of this workflow while it is on.
+on:
+  pull_request:
+    branches: [main]
+    paths: &paths
+      - "**/*.ts"
+      - "**/*.js"
+      - "**/*.mjs"
+      - "!**/*.d.ts"
+      - .github/workflows/**
+  push:
+    branches: [main]
+    paths: *paths
+  schedule:
+    # Once a month, to apply new CodeQL queries to code that has not changed.
+    - cron: "41 5 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    if: github.event_name != 'schedule' || github.repository == 'midudev/canirun.ai'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write # Upload the results.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: actions, javascript-typescript
+          build-mode: none
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7

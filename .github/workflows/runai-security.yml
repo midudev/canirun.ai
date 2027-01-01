@@ -2,8 +2,9 @@ name: runai security
 
 on:
   pull_request:
-    paths:
+    paths: &paths
       - packages/**
+      - "!packages/**/*.md"
       - public/runai/**
       - bun.lock
       - bunfig.toml
@@ -11,13 +12,8 @@ on:
       - .github/workflows/runai-security.yml
   push:
     branches: [main]
-    paths:
-      - packages/**
-      - public/runai/**
-      - bun.lock
-      - bunfig.toml
-      - package.json
-      - .github/workflows/runai-security.yml
+    paths: *paths
+  # On main, build everything from scratch and attest it even if the version is already tagged.
   workflow_dispatch:
 
 permissions:
@@ -28,24 +24,22 @@ concurrency:
   group: runai-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  RUNAI_TELEMETRY_DISABLED: "1"
+  RUNAI_UPDATE_CHECK: "0"
+
+# Security: this workflow runs untrusted pull request code. Keep the read-only token, never use
+# pull_request_target or secrets, and download Bun instead of trusting the shared Actions cache.
 jobs:
-  native:
-    name: Native · ${{ matrix.target }}
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 35
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { runner: macos-15, target: mac-arm64-metal, backend: metal }
-          - { runner: macos-15-intel, target: mac-x64, backend: cpu }
-          - { runner: ubuntu-24.04, target: linux-x64, backend: cpu }
-          - { runner: ubuntu-24.04-arm, target: linux-arm64, backend: cpu }
-          - { runner: ubuntu-24.04, target: linux-x64-vulkan, backend: vulkan }
-    env:
-      RUNAI_NATIVE_BACKEND: ${{ matrix.backend }}
-      RUNAI_TELEMETRY_DISABLED: "1"
-      RUNAI_UPDATE_CHECK: "0"
+  # Run the cheap checks first. Most changes stop here and reuse the cached native binaries.
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    outputs:
+      release: ${{ steps.plan.outputs.release }}
+      key: ${{ steps.plan.outputs.key }}
+      cached: ${{ steps.native.outputs.cache-hit == 'true' }}
+      build: ${{ steps.plan.outputs.release == 'true' || steps.native.outputs.cache-hit != 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,6 +51,83 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.5.0
+          no-cache: true
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun audit --prod
+      - name: Check the original llama.cpp commit against OSV
+        run: bun packages/runai/scripts/check-native.ts
+      - run: bun run packages:build
+      - run: bun run --filter @canirun/runai build:cli
+      - run: bun run test
+      - name: Identify the native sources and unreleased versions
+        id: plan
+        env:
+          MAIN: ${{ github.ref == 'refs/heads/main' }}
+          MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          # Everything that changes the compiled binaries, including their locked dependencies.
+          locked=$(grep -E '^    "(node-llama-cpp|node-addon-api)": \[' bun.lock)
+          test "$(wc -l <<< "$locked")" -eq 2
+          key=$({
+            cat .github/workflows/runai-security.yml packages/runai/native.json \
+              packages/runai/scripts/build-native.ts packages/runai/scripts/verify-native.ts
+            echo "$locked"
+          } | sha256sum | cut -d ' ' -f 1)
+
+          # Only an unreleased version on main needs fresh binaries, a release archive and provenance.
+          release=false
+          if [ "$MAIN" = true ]; then
+            version=$(jq -er .version packages/runai/package.json)
+            tag=0
+            git ls-remote --exit-code --tags origin "refs/tags/runai-v$version" || tag=$?
+            case "$tag" in
+              0) release=$MANUAL ;;
+              2) release=true ;;
+              *) exit "$tag" ;;
+            esac
+          fi
+          printf 'key=%s\nrelease=%s\n' "$key" "$release" | tee -a "$GITHUB_OUTPUT"
+      # Pull requests cannot write to the cache of main. Releases never use these binaries.
+      - name: Reuse the native binaries built from the same sources
+        id: native
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: packages/runai/out/native
+          key: runai-native-${{ steps.plan.outputs.key }}
+          lookup-only: ${{ steps.plan.outputs.release == 'true' }}
+      - name: Audit and smoke-test the standalone npm tarball
+        if: steps.plan.outputs.release != 'true' && steps.native.outputs.cache-hit == 'true'
+        run: bun run --filter @canirun/runai verify:npm
+
+  native:
+    name: Native · ${{ matrix.target }}
+    needs: verify
+    if: needs.verify.outputs.build == 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15, target: mac-arm64-metal, backend: metal }
+          - { runner: macos-15-intel, target: mac-x64, backend: cpu }
+          - { runner: ubuntu-24.04, target: linux-x64, backend: cpu }
+          - { runner: ubuntu-24.04-arm, target: linux-arm64, backend: cpu }
+          - { runner: ubuntu-24.04, target: linux-x64-vulkan, backend: vulkan }
+    env:
+      RUNAI_NATIVE_BACKEND: ${{ matrix.backend }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+          no-cache: true
       - name: Provide a headless Vulkan device with Mesa Lavapipe
         if: matrix.backend == 'vulkan'
         run: |
@@ -83,13 +154,11 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  verify:
-    needs: native
+  # Runs only after a native build. Otherwise, verify already tested the tarball.
+  package:
+    needs: [verify, native]
     runs-on: ubuntu-latest
-    timeout-minutes: 12
-    env:
-      RUNAI_TELEMETRY_DISABLED: "1"
-      RUNAI_UPDATE_CHECK: "0"
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -101,22 +170,23 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.5.0
+          no-cache: true
       - run: bun install --frozen-lockfile --ignore-scripts
-      - run: bun audit --prod
-      - name: Check the original llama.cpp commit against OSV
-        run: bun packages/runai/scripts/check-native.ts
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: native-*
           merge-multiple: true
           path: packages/runai/out/native
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: needs.verify.outputs.cached != 'true'
+        with:
+          path: packages/runai/out/native
+          key: runai-native-${{ needs.verify.outputs.key }}
       - run: bun run packages:build
-      - run: bun run --filter @canirun/runai build:cli
-      - run: bun run test
       - name: Audit and smoke-test the standalone npm tarball
         run: bun run --filter @canirun/runai verify:npm
       - name: Package source and native component inventory
-        if: github.ref == 'refs/heads/main'
+        if: needs.verify.outputs.release == 'true'
         run: |
           mkdir release
           cp packages/runai/out/runai-npm.tgz release/
@@ -125,21 +195,21 @@ jobs:
           cd release
           sha256sum runai-source.tar.gz runai-components.json runai-npm.tgz > SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.ref == 'refs/heads/main'
+        if: needs.verify.outputs.release == 'true'
         with:
           name: runai-release
           path: release/
           if-no-files-found: error
 
   provenance:
-    needs: verify
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [verify, package]
+    if: needs.verify.outputs.release == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
-      id-token: write
-      attestations: write
+      id-token: write # Sign the release provenance. No project code runs in this job.
+      attestations: write # Store the signed provenance.
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

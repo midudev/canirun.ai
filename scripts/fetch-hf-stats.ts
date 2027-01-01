@@ -1,22 +1,24 @@
-#!/usr/bin/env -S bunx tsx
+#!/usr/bin/env bun
 /**
  * Fetches download counts and likes from HuggingFace API for all models.
  * Outputs src/data/hf-stats.json consumed at build time.
  *
- * Usage: bunx tsx scripts/fetch-hf-stats.ts
+ * Usage: bun scripts/fetch-hf-stats.ts
  */
 
-import { models } from "../src/data/models";
-import { writeFileSync } from "fs";
-import { join } from "path";
+// Read the source directly, so the scheduled workflow needs no install or build.
+import { models } from "../packages/models/src/index";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 interface HFStats {
   downloads: number;
   likes: number;
 }
 
-const RATE_LIMIT_MS = 100; // Be polite to HF API
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const CONCURRENCY = 4; // Be polite to HF API
+const outPath = join(import.meta.dirname, "../src/data/hf-stats.json");
+const previous: Record<string, HFStats> = JSON.parse(readFileSync(outPath, "utf8"));
 
 async function fetchStats(hfUrl: string): Promise<HFStats | null> {
   // Extract repo id from URL like https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
@@ -27,42 +29,39 @@ async function fetchStats(hfUrl: string): Promise<HFStats | null> {
   try {
     const res = await fetch(`https://huggingface.co/api/models/${repoId}`, {
       headers: { "User-Agent": "canirun-scraper/1.0" },
+      signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) return null;
     const data = await res.json();
     return {
-      downloads: data.downloads || 0,
-      likes: data.likes || 0,
+      downloads: Number(data.downloads) || 0,
+      likes: Number(data.likes) || 0,
     };
   } catch {
     return null;
   }
 }
 
-async function main() {
-  const stats: Record<string, HFStats> = {};
-  let done = 0;
-
-  for (const model of models) {
-    const result = await fetchStats(model.url);
-    if (result) {
-      stats[model.id] = result;
-      console.log(`[${++done}/${models.length}] ${model.id}: ${formatNum(result.downloads)} downloads, ${result.likes} likes`);
-    } else {
-      console.log(`[${++done}/${models.length}] ${model.id}: SKIP`);
-    }
-    await sleep(RATE_LIMIT_MS);
+const results: (HFStats | null)[] = new Array(models.length).fill(null);
+let next = 0;
+await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
+  while (next < models.length) {
+    const index = next++;
+    results[index] = await fetchStats(models[index].url);
   }
+}));
 
-  const outPath = join(import.meta.dirname, "../src/data/hf-stats.json");
-  writeFileSync(outPath, JSON.stringify(stats, null, 2));
-  console.log(`\nWrote ${Object.keys(stats).length} entries to ${outPath}`);
-}
+const fetched = results.filter(Boolean).length;
+if (!fetched) throw new Error("Hugging Face returned no stats");
 
-function formatNum(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
-  return String(n);
-}
+const stats: Record<string, HFStats> = {};
+models.forEach((model, index) => {
+  const result = results[index];
+  if (!result) console.log(`${model.id}: ${previous[model.id] ? "keeping previous stats" : "no stats"}`);
+  // A failed request must not drop a model from the popularity ranking.
+  const value = result ?? previous[model.id];
+  if (value) stats[model.id] = value;
+});
 
-main();
+writeFileSync(outPath, JSON.stringify(stats, null, 2));
+console.log(`Fetched ${fetched}/${models.length} models, wrote ${Object.keys(stats).length} entries`);
