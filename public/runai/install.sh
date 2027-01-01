@@ -4,7 +4,7 @@ umask 077
 
 # Bootstrap only verified release assets. Update the SHA-256 pins with the versions.
 BUN_VERSION=1.5.0
-PREBUILT_VERSION=0.3.1
+PREBUILT_VERSION=0.3.2
 REPO=https://github.com/midudev/canirun.ai.git
 case "$(uname -s)" in
   Darwin) os=darwin ;;
@@ -32,7 +32,7 @@ download() {
 verified_asset() {
   local asset="$1" url="$2" hash actual
   case "$asset" in
-    runai-npm.tgz) hash=67feedb83caa545bef3280f944625b265288276d82ca8fd465549dce51621e7d ;;
+    runai-npm.tgz) hash=5c09f3cedf05917ba4477e15b682713ff8c114023b1ff2df895bc370955a2ee4 ;;
     bun-darwin-aarch64.zip) hash=f194c2c97c18cf3b1e55b5be86bcc6f31d8fb614e196da266986df44027e6e67 ;;
     bun-darwin-x64-baseline.zip) hash=4a680c67c2534ead464546ef32f541a74de6559790ff9876e029e937d0dfc4ec ;;
     bun-linux-aarch64-musl.zip) hash=b5f0ded586b0df8b01e6ed6747c7e34fe3deed2f3e2a5600c5c43172b2af2d43 ;;
